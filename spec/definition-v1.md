@@ -4,7 +4,7 @@ Status: draft for fiscalclock 0.3.0. Last reviewed: 26 Nov 2026.
 
 A calendar definition is one JSON object that describes how a fiscal year is bounded, subdivided, divided into weeks and named, and, optionally, how that rule changes on a date. The library computes every answer from this object and holds no built-in calendars.
 
-This document is normative for the parts that fiscalclock implements on its `main` branch, which become 0.3.0. Parts of the format that are designed but not yet implemented are listed in [Reserved for later releases](#reserved-for-later-releases); a definition that uses them is rejected with `UNSUPPORTED_FEATURE`, so it never produces a silent wrong answer. [ADR-0032](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0032-year-rule-history-and-transitions) records the design of [`exceptions`](#exceptions), new in 0.2.0. Every definition that fiscalclock 0.1.0 accepts keeps its meaning, canonical form and `calendar_id`, and every successful output is byte-identical. Definitions that 0.1.0 rejected may now be valid (`exceptions`, `{yy_end}`), and some messages and hints changed (reserved features now name 0.3). The same holds from 0.2.0 to 0.3.0: table years and the `table` subdivision are new, and `year_number: "table"` changes from `UNSUPPORTED_FEATURE` to `INVALID_VALUE`, as [ADR-0022](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0022-table-years-with-period-boundaries) decides.
+This document is normative for the parts that fiscalclock implements on its `main` branch, which become 0.3.0. Parts of the format that are designed but not yet implemented are listed in [Reserved for later releases](#reserved-for-later-releases); a definition that uses them is rejected with `UNSUPPORTED_FEATURE`, so it never produces a silent wrong answer. [ADR-0032](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0032-year-rule-history-and-transitions) records the design of [`exceptions`](#exceptions), new in 0.2.0. Every definition that fiscalclock 0.1.0 accepts keeps its meaning, canonical form and `calendar_id`, and every successful output is byte-identical. Definitions that 0.1.0 rejected may now be valid (`exceptions`, `{yy_end}`), and some messages and hints changed (reserved features now name 0.3). The same holds from 0.2.0 to 0.3.0: table years and the `table` subdivision are new, and `year_number: "table"` changes from `UNSUPPORTED_FEATURE` to `INVALID_VALUE`, as [ADR-0022](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0022-table-years-with-period-boundaries) decides. Stub years, a `week_pattern` subdivision with `stub` inside a `fixed_date` year, are new too, and such a subdivision without `stub` changes from `UNSUPPORTED_COMBINATION` at `subdivision.type` to `MISSING_FIELD` at `subdivision.stub`, as [ADR-0024](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0024-stub-semantics) decides.
 
 The key words "must", "must not" and "may" are used as in RFC 2119.
 
@@ -106,7 +106,7 @@ There is one `week` block for the whole calendar, including every history entry 
 This gives, for each kind of fiscal year:
 
 - A `week_based` year starts on `starts_on` and has 364 or 371 days, so every week has 7 days. Weeks are numbered 1–52, or 1–53 in a year with an extra week.
-- In a `fixed_date` year, week 1 and the last week may be partial. A year has 53 or 54 weeks.
+- In a `fixed_date` year, week 1 and the last week may be partial. A year has 53 or 54 weeks. In a stub year (see [Stub years](#stub-years)) every period after the first starts on `starts_on`, so weeks nest inside its periods.
 - A transition (see [Transitions](#transitions)) has as many weeks as the rule gives for its dates. A `week_pattern` transition starts on `starts_on` and lasts whole weeks, so every week in it has 7 days.
 
 For a definition without `exceptions`, this is the same rule as in fiscalclock 0.1.0.
@@ -126,16 +126,44 @@ Period *k* (1–12) starts on `month_start_day` of the *k*-th month counted from
 
 ### `type: "week_pattern"`
 
-Valid only inside a `week_based` year. Inside a `fixed_date` year it needs `stub`, which is reserved, so it is rejected with `UNSUPPORTED_COMBINATION`, as it is inside a `table` year. A transition has its own `week_pattern` subdivision, without `extra_week`; see [Transitions](#transitions).
+Valid inside a `week_based` year, and inside a `fixed_date` year with `stub` (see [Stub years](#stub-years)). Inside a `fixed_date` year without `stub` it is `MISSING_FIELD` at `subdivision.stub`. Inside a `table` year it is `UNSUPPORTED_COMBINATION`. A transition has its own `week_pattern` subdivision, without `extra_week` or `stub`; see [Transitions](#transitions).
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `periods` | array of 12 or 13 positive integers | yes | Weeks in each period. Must sum to 52, otherwise `WEEKS_SUM_MISMATCH`. Any other length is `INVALID_VALUE`. |
+| `periods` | array of 4, 12 or 13 positive integers | yes | Weeks in each period. Must sum to 52, in a `fixed_date` year too, otherwise `WEEKS_SUM_MISMATCH`. Any other length is `INVALID_VALUE`. Four entries give one period per quarter. |
 | `quarters` | array of positive integers | yes | Number of periods in each quarter. Must sum to the length of `periods`, otherwise `QUARTERS_SUM_MISMATCH`. |
-| `extra_week` | object | yes | Where the 53rd week goes. Missing is `EXTRA_WEEK_MISSING`, because every week-based rule produces 53-week years (71 in every 400 years). |
+| `extra_week` | object | in a `week_based` year | Where the 53rd week goes. Missing in a `week_based` year is `EXTRA_WEEK_MISSING`, because every week-based rule produces 53-week years (71 in every 400 years). In a stub year, which has no 53rd week, it is `UNSUPPORTED_COMBINATION` at `subdivision.extra_week`. |
 | `extra_week.period` | integer | yes | The period that gains the extra week as its last week. Outside 1 … length of `periods` is `EXTRA_WEEK_OUT_OF_RANGE`. |
+| `stub` | object | in a `fixed_date` year | Where the week grid lies in a stub year, and which periods absorb the partial weeks. Inside a `week_based` year it is `STUB_WITHOUT_FIXED_YEAR`. `null` is `INVALID_TYPE`. |
+| `stub.anchor` | object | yes | `month` (1–12), `day` (1–28 or `"last"`) and `rule` (`"last"`, `"first"` or `"nearest"`), with the vocabulary and checks of a `week_based` year's [`anchor`](#type-week_based), but without `edge`: `edge` there is `UNKNOWN_FIELD`. |
+| `stub.absorb` | `"first_and_last"` | yes | The first and last periods absorb the partial weeks. It is the only value in spec version 1; any other is `INVALID_VALUE`. |
 
-In a 53-week year, period `extra_week.period` has one more week than `periods` says, and the extra week is that period's last week.
+In a 53-week year of a `week_based` rule, period `extra_week.period` has one more week than `periods` says, and the extra week is that period's last week.
+
+#### Stub years
+
+A `fixed_date` year with a `week_pattern` subdivision and `stub` is a stub year ([ADR-0024](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0024-stub-semantics)). Its periods are whole weeks laid on a week grid, except the first and the last, which absorb the partial weeks at the two ends of the year. In each fiscal year, with *n* the length of `periods`:
+
+1. The target date is the first (`anchor.month`, `anchor.day`) on or after the fiscal year's first day.
+2. The anchor date is the day before `week.starts_on` that `anchor.rule` picks from the target, as for `edge: "end"` in a `week_based` year: `"last"` on or before it, `"first"` on or after it, `"nearest"` either side.
+3. Period 1 runs from the fiscal year's first day to the anchor date, inclusive.
+4. Periods 2 to *n* − 1 have exactly `periods[k]` weeks each, one after the other.
+5. Period *n* runs from the next day to the fiscal year's last day.
+
+`periods[0]` and `periods[n − 1]` are the nominal lengths of the two stub periods. The [cross-block checks](#cross-block-checks) reject the definition if, in any fiscal year of the supported range, either stub period is empty or differs from its nominal length by seven days or more. A period of a stub year is not a whole number of weeks in general, so `weeks` is `null` for every period of a stub year ([`api-v1.md`](api-v1.md#period)). No period has an extra week.
+
+For example, a calendar year of four 13-week quarters whose first quarter ends on the Saturday nearest 1 April, with weeks from Sunday, fits the quarter ends that Vishay's 10-Qs report for 2024 to 2026 (the vector [`vishay-10q-quarter-ends.json`](../conformance/vectors/cited/vishay-10q-quarter-ends.json)). The filings give the dates, not the anchor, so the anchor is illustrative ([`research/filers/vishay.md`](../research/filers/vishay.md)):
+
+```json
+"year": {"type": "fixed_date", "start": {"month": 1, "day": 1}},
+"week": {"starts_on": "sunday", "numbering": "contains_start"},
+"subdivision": {
+  "type": "week_pattern",
+  "periods": [13, 13, 13, 13],
+  "quarters": [1, 1, 1, 1],
+  "stub": {"anchor": {"month": 4, "day": 1, "rule": "nearest"}, "absorb": "first_and_last"}
+}
+```
 
 ### `type: "table"`
 
@@ -305,6 +333,12 @@ Validation runs in three stages: block-level checks, then cross-block checks, th
 
 Only when the definition has no block-level error do the following checks run. Every error they find is reported.
 
+For every stub year rule (the top level, and every history entry with its paths prefixed by `exceptions.history[i].`), over every fiscal year it produces that lies wholly between 0001-01-02 and 9999-12-30, whether or not the regime uses that year:
+
+| Condition | Error |
+| --- | --- |
+| Period 1 or period *n* is empty, or differs from `periods[0]` or `periods[n − 1]` weeks by seven days or more | `STUB_OUT_OF_BOUNDS` at `subdivision.stub`, once; the message names the earliest such year |
+
 For every rule with a `table` subdivision (the top level, and every history entry with its paths prefixed by `exceptions.history[i].`), where *n* is the index of the last entry of `subdivision.boundaries`:
 
 | Condition | Error |
@@ -397,7 +431,7 @@ These parts of the format are designed in the [research proposal](https://github
 | Field or value | Planned |
 | --- | --- |
 | `subdivision.type: "anchored"` | 0.3, as decided in [ADR-0033](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0033-anchored-subdivision-and-rule-conflict) |
-| `subdivision.stub` | 0.3, as decided in [ADR-0024](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0024-stub-semantics) |
+| `subdivision.stub` in a `calendar_months` or `table` subdivision, or in a transition | Not scheduled: `stub` is implemented only in a `week_pattern` subdivision ([ADR-0024](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0024-stub-semantics)) |
 | `subdivision.special_periods` | 0.3, as decided in [ADR-0034](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0034-special-periods) |
 | `extra_week.standalone`, `extra_week.by_year` | Not scheduled ([ADR-0035](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0035-extra-week-standalone-and-by-year)) |
 | `week.numbering: "first_full"` | Not scheduled ([ADR-0036](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0036-first-full-week-numbering-deferred)) |

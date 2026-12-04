@@ -88,7 +88,6 @@ INVALID = [
     ("unsupported-feature-eras", edit(nrf, setp("naming.schemes.nrf.eras", [])), {"code": "UNSUPPORTED_FEATURE", "path": "naming.schemes.nrf.eras"}, "eras: Reserved (UNSUPPORTED_FEATURE)"),
     ("unsupported-feature-standalone", edit(nrf, setp("subdivision.extra_week.standalone", True)), {"code": "UNSUPPORTED_FEATURE", "path": "subdivision.extra_week.standalone"}, "extra_week.standalone is reserved for 0.2"),
     ("unsupported-combination-calendar-months", edit(nrf, setp("subdivision", calendar_months_in_week_based)), {"code": "UNSUPPORTED_COMBINATION", "path": "subdivision.type"}, "calendar_months inside a week_based year is rejected with UNSUPPORTED_COMBINATION"),
-    ("unsupported-combination-week-pattern", edit(fixed, setp("subdivision", week_pattern_in_fixed)), {"code": "UNSUPPORTED_COMBINATION", "path": "subdivision.type"}, "week_pattern inside a fixed_date year is rejected with UNSUPPORTED_COMBINATION"),
     ("weeks-sum-mismatch", edit(nrf, setp("subdivision.periods", [4, 5, 4, 4, 5, 4, 4, 5, 4, 4, 4, 4])), {"code": "WEEKS_SUM_MISMATCH", "path": "subdivision.periods"}, "periods must sum to 52, otherwise WEEKS_SUM_MISMATCH"),
     ("quarters-sum-mismatch-week-pattern", edit(nrf, setp("subdivision.quarters", [3, 3, 3, 4])), {"code": "QUARTERS_SUM_MISMATCH", "path": "subdivision.quarters"}, "quarters must sum to the length of periods, otherwise QUARTERS_SUM_MISMATCH"),
     ("quarters-sum-mismatch-calendar-months", edit(fixed, setp("subdivision.quarters", [4, 4, 3])), {"code": "QUARTERS_SUM_MISMATCH", "path": "subdivision.quarters"}, "calendar_months quarters must sum to 12, otherwise QUARTERS_SUM_MISMATCH"),
@@ -314,7 +313,6 @@ HISTORY_BLOCK = [
     ("history-from-before-range", edit(jul_to_apr(), both(hset("from", "0001-12-31"), hset("transition", None))), {"code": "INVALID_VALUE", "path": H0 + ".from"}, "history-entries", "A date before 0002-01-01 is INVALID_VALUE"),
     ("history-from-after-range", edit(jul_to_apr(), hset("from", "9999-01-01")), {"code": "INVALID_VALUE", "path": H0 + ".from"}, "history-entries", "A date after 9998-12-31 is INVALID_VALUE"),
     ("history-subdivision-stub", edit(jul_to_apr(), hset("subdivision.stub", {})), {"code": "UNSUPPORTED_FEATURE", "path": H0 + ".subdivision.stub"}, "reserved-for-later-releases", "A reserved field inside a history entry is rejected at the prefixed path, for example exceptions.history[0].subdivision.stub"),
-    ("history-unsupported-combination", edit(jul_to_apr(), hset("subdivision", copy.deepcopy(week_pattern_in_fixed))), {"code": "UNSUPPORTED_COMBINATION", "path": H0 + ".subdivision.type"}, "history-entries", "week_pattern inside an entry's fixed_date year is UNSUPPORTED_COMBINATION at the prefixed path"),
     ("history-subdivision-year-mismatch", edit(jul_to_apr(), hset("subdivision.month_start_day", 2)), {"code": "SUBDIVISION_YEAR_MISMATCH", "path": H0 + ".subdivision.month_start_day"}, "history-entries", "An entry's month_start_day must equal the entry's own year.start.day"),
     ("history-short-month-policy-missing", edit(jul_to_apr(), both(hset("year.start.day", 30), hset("subdivision.month_start_day", 30))), {"code": "SHORT_MONTH_POLICY_MISSING", "path": H0 + ".year.short_month"}, "history-entries", "An entry's fixed_date year with start.day 29-31 needs short_month"),
     ("history-extra-week-missing", edit(week_pattern_transition(), hdel("subdivision.extra_week")), {"code": "EXTRA_WEEK_MISSING", "path": H0 + ".subdivision.extra_week"}, "history-entries", "An entry's week_pattern needs extra_week, as at the top level; missing is EXTRA_WEEK_MISSING at the prefixed path"),
@@ -544,6 +542,69 @@ TABLE_NAMING = [
 ]
 
 
+STUB_SPEC = "spec/definition-v1.md, subdivision type week_pattern and stub (fiscalclock 0.3.0, ADR-0024), and spec/api-v1.md error catalogue"
+STUB_CHECKED = (
+    "Manual reading of the 0.3.0 text of " + SPEC_BASE + "definition-v1.md (subdivision type week_pattern, stub, Cross-block checks) and "
+    + SPEC_BASE + "api-v1.md#error-catalogue, 2026-12-04"
+)
+CHANGED_86 = "This vector replaces a 0.2.0 vector whose expected error changed in 0.3.0, as issue #86 explains"
+STUB = {"anchor": {"month": 4, "day": 1, "rule": "nearest"}, "absorb": "first_and_last"}
+QUARTER_STUB = {"type": "week_pattern", "periods": [13, 13, 13, 13], "quarters": [1, 1, 1, 1], "stub": STUB}
+quarter_stub = edit(fixed, both(setp("week.starts_on", "sunday"), setp("subdivision", QUARTER_STUB)))
+
+# (name, definition, expected error(s), section anchor in definition-v1.md, paraphrase of the spec rule)
+STUB_BLOCK = [
+    ("missing-field-stub", edit(fixed, setp("subdivision", week_pattern_in_fixed)), {"code": "MISSING_FIELD", "path": "subdivision.stub"}, "stub",
+     "A week_pattern subdivision inside a fixed_date year without stub is MISSING_FIELD at subdivision.stub. " + CHANGED_86 + ", definition-unsupported-combination-week-pattern, which expected UNSUPPORTED_COMBINATION at subdivision.type"),
+    ("history-missing-field-stub", edit(jul_to_apr(), hset("subdivision", copy.deepcopy(week_pattern_in_fixed))), {"code": "MISSING_FIELD", "path": H0 + ".subdivision.stub"}, "stub",
+     "An entry's subdivision is validated as the top-level one: week_pattern inside its fixed_date year without stub is MISSING_FIELD at the prefixed path. " + CHANGED_86 + ", definition-history-unsupported-combination, which expected UNSUPPORTED_COMBINATION"),
+    ("stub-without-fixed-year", edit(nrf, setp("subdivision.stub", STUB)), {"code": "STUB_WITHOUT_FIXED_YEAR", "path": "subdivision.stub"}, "stub",
+     "stub inside a week_based year is STUB_WITHOUT_FIXED_YEAR"),
+    ("stub-extra-week", edit(quarter_stub, setp("subdivision.extra_week", {"period": 4})), {"code": "UNSUPPORTED_COMBINATION", "path": "subdivision.extra_week"}, "stub",
+     "extra_week is not allowed in a stub year, which has no 53rd week: UNSUPPORTED_COMBINATION at subdivision.extra_week"),
+    ("stub-absorb-missing", edit(quarter_stub, delp("subdivision.stub.absorb")), {"code": "MISSING_FIELD", "path": "subdivision.stub.absorb"}, "stub",
+     "stub.absorb is required"),
+    ("stub-absorb-invalid", edit(quarter_stub, setp("subdivision.stub.absorb", "first")), {"code": "INVALID_VALUE", "path": "subdivision.stub.absorb"}, "stub",
+     "first_and_last is the only value of stub.absorb in spec version 1; any other is INVALID_VALUE"),
+    ("stub-anchor-edge", edit(quarter_stub, setp("subdivision.stub.anchor.edge", "end")), {"code": "UNKNOWN_FIELD", "path": "subdivision.stub.anchor.edge"}, "stub",
+     "stub.anchor has month, day and rule but no edge, so edge is UNKNOWN_FIELD"),
+    ("stub-anchor-day-29", edit(quarter_stub, setp("subdivision.stub.anchor.day", 29)), {"code": "INVALID_VALUE", "path": "subdivision.stub.anchor.day"}, "stub",
+     "stub.anchor.day follows a week_based anchor's day: above 28 is INVALID_VALUE, with a hint to use last"),
+    ("stub-in-calendar-months", edit(fixed, setp("subdivision.stub", STUB)), {"code": "UNSUPPORTED_FEATURE", "path": "subdivision.stub"}, "reserved-for-later-releases",
+     "stub stays reserved in a calendar_months or table subdivision and in a transition: UNSUPPORTED_FEATURE"),
+    ("weeks-sum-mismatch-stub", edit(quarter_stub, setp("subdivision.periods", [13, 13, 13, 14])), {"code": "WEEKS_SUM_MISMATCH", "path": "subdivision.periods"}, "stub",
+     "periods must sum to 52 inside a fixed_date year too, otherwise WEEKS_SUM_MISMATCH"),
+]
+
+STUB_CROSS = [
+    ("stub-out-of-bounds", edit(quarter_stub, setp("subdivision.stub.anchor", {"month": 6, "day": 1, "rule": "nearest"})), {"code": "STUB_OUT_OF_BOUNDS", "path": "subdivision.stub"},
+     "With the anchor near 1 June, period 1 of every year has about 152 days against a nominal 13 weeks, so the seven-day bound fails: STUB_OUT_OF_BOUNDS at subdivision.stub"),
+    ("history-stub-out-of-bounds", edit(jul_to_apr(), both(hset("year", {"type": "fixed_date", "start": {"month": 4, "day": 1}}), hset("subdivision", {**QUARTER_STUB, "stub": {"anchor": {"month": 4, "day": 1, "rule": "nearest"}, "absorb": "first_and_last"}}))),
+     {"code": "STUB_OUT_OF_BOUNDS", "path": H0 + ".subdivision.stub"},
+     "In a year from 1 April, an anchor near 1 April puts period 1 at 0 or about 7 days, or a whole year, against a nominal 13 weeks: STUB_OUT_OF_BOUNDS at the prefixed path"),
+]
+
+
+def stub_error_vectors() -> list[dict]:
+    out = []
+    for name, defn, expected, anchor, rule in STUB_BLOCK:
+        desc = (
+            f"Invalid definition (fiscalclock 0.3.0). Spec rule, paraphrased: {rule}. The definition has no other error, so the complete "
+            "error list is asserted (code and path of each error, sorted by path, then code)."
+        )
+        out.append(vector(f"definition-{name}", desc, source("errors", STUB_SPEC, STUB_CHECKED, f"{DEFINITION_URL}#{anchor}"), defn, [{"op": "validate", "args": {}, "expect_error": as_list(expected)}]))
+    for name, defn, expected, rule in STUB_CROSS:
+        got = [e.expect_error() for e in Calendar(defn).change_errors()]
+        assert got == as_list(expected), (name, got)
+        desc = (
+            "Invalid definition (fiscalclock 0.3.0), rejected by the cross-block checks, which run only when the definition has no block-level "
+            f"error. {rule}. The anchors are illustrative. The complete error list is asserted (code and path of each error, sorted by path, then code)."
+        )
+        src = source("errors", STUB_SPEC, STUB_CHECKED + "; conformance/generators/fiscal_oracle.py Calendar.change_errors gives the same codes, paths and order (asserted)", DEFINITION_URL + "#cross-block-checks")
+        out.append(vector(f"definition-{name}", desc, src, defn, [{"op": "validate", "args": {}, "expect_error": as_list(expected)}]))
+    return out
+
+
 def table_error_vectors() -> list[dict]:
     out = []
     for name, defn, expected, anchor, rule in TABLE_BLOCK:
@@ -574,4 +635,4 @@ def table_error_vectors() -> list[dict]:
 
 
 def build() -> list[dict]:
-    return invalid_definition_vectors() + naming_error_vectors() + runtime_vectors() + history_error_vectors() + table_error_vectors()
+    return invalid_definition_vectors() + naming_error_vectors() + runtime_vectors() + history_error_vectors() + table_error_vectors() + stub_error_vectors()

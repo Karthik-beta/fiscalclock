@@ -27,7 +27,7 @@ Every operation is defined once, in the Rust core, as JSON in and JSON out. The 
 | `index` | 1-based position within the fiscal year; `null` for a year. |
 | `start`, `end_exclusive`, `last_day` | Bounds. |
 | `days` | Number of days. |
-| `weeks` | Number of weeks, the period's `days` divided by 7, when the subdivision of the period's fiscal year is `week_pattern` (a `week_based` year, or a `week_pattern` transition); `null` otherwise, including for a `table` subdivision. |
+| `weeks` | Number of weeks, the period's `days` divided by 7, when the subdivision of the period's fiscal year is `week_pattern` in a `week_based` year or a `week_pattern` transition; `null` otherwise, including for a `table` subdivision and for every period of a stub year, whose first and last periods are not whole weeks. |
 | `has_extra_week` | For a year, quarter or period: true when it contains the extra week. For a week: true when it is the extra week. Only a 371-day year of a `week_based` regime whose subdivision is `week_pattern` has an extra week (a `table` subdivision has none), so this is always false in `fixed_date` years and in every period of a transition. |
 
 ### Location
@@ -68,6 +68,8 @@ Paths for common errors:
 | `SUBDIVISION_YEAR_MISMATCH` for a `week_pattern` transition | `exceptions.history[i].transition.subdivision.type` |
 | `QUARTERS_SUM_MISMATCH` for a transition | `exceptions.history[i].transition.subdivision.quarters` |
 | `WEEKS_SUM_MISMATCH` for a transition | `exceptions.history[i].transition.subdivision.periods` |
+| `STUB_WITHOUT_FIXED_YEAR`, `STUB_OUT_OF_BOUNDS` | `subdivision.stub` |
+| `UNSUPPORTED_COMBINATION` for `extra_week` in a stub year | `subdivision.extra_week` |
 | An invalid scheme name | `naming.schemes.<name>` |
 | `PERIOD_NOT_FOUND` from `period` for an index the fiscal year does not have | `index` (`OUT_OF_RANGE` from `period` is at `year`) |
 | `PERIOD_NOT_FOUND` from `period` for a year number between the first and last supported numbers that no fiscal year has (a number skipped at a change of rule) | `year` |
@@ -185,7 +187,7 @@ In JSON each row is an object with those keys in that order. CSV output follows 
 | `INVALID_VALUE` | validate | A value is outside its allowed set or range. |
 | `UNSUPPORTED_SPEC_VERSION` | validate | `spec_version` is not 1. |
 | `UNSUPPORTED_FEATURE` | validate | A reserved part of the format is used; the hint names the planned release, or says that none is scheduled. |
-| `UNSUPPORTED_COMBINATION` | validate | A subdivision type is not valid inside the year type. |
+| `UNSUPPORTED_COMBINATION` | validate | A subdivision type is not valid inside the year type, or `extra_week` is given in a stub year, which has no 53rd week. |
 | `WEEKS_SUM_MISMATCH` | validate | `periods` does not sum to 52, or a `week_pattern` transition's `periods` does not sum to the transition's number of weeks. |
 | `QUARTERS_SUM_MISMATCH` | validate | `quarters` does not sum to the number of periods, which for a `calendar_months` transition is its number of months, and for a `table` subdivision the number of listed periods in each fiscal year. |
 | `EXTRA_WEEK_MISSING` | validate | A week-based year has no `extra_week`. |
@@ -193,6 +195,8 @@ In JSON each row is an object with those keys in that order. CSV output follows 
 | `SHORT_MONTH_POLICY_MISSING` | validate | `start.day` is 29–31 and `short_month` is absent. |
 | `SUBDIVISION_YEAR_MISMATCH` | validate | `month_start_day` differs from `year.start.day`; or a `table` subdivision's first or last boundary is not a fiscal year boundary, or a fiscal year boundary between them is not listed; or a transition's subdivision does not fit its dates: a `calendar_months` transition's `month_start_day` differs from the day of `transition.start` or of `from`, or a `week_pattern` transition does not start on `week.starts_on` or is not a whole number of weeks. |
 | `TABLE_NOT_INCREASING` | validate | An entry of a `table` year's or `table` subdivision's `boundaries` is on or before the entry before it. |
+| `STUB_WITHOUT_FIXED_YEAR` | validate | `subdivision.stub` is given in a `week_based` year, which has no partial weeks. |
+| `STUB_OUT_OF_BOUNDS` | validate | In some fiscal year of the supported range, the first or last period of a stub year is empty, or differs from its length in `periods` by seven days or more. |
 | `DEFAULT_SCHEME_MISSING` | validate | `naming.default` is not a scheme name. |
 | `INVALID_TEMPLATE` | validate | A template has no year placeholder, an unknown or misplaced placeholder, or unbalanced braces. |
 | `CENTURY_PIVOT_MISSING` | validate | A two-digit year template has no `century_pivot`. |

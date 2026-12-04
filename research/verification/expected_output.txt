@@ -31,5 +31,6 @@
 [PASS] C17 Care.com reading note (informational): if 'prior to December 31' excludes 31 Dec, diverging years 2019-2028 are [2020, 2021, 2022, 2025, 2026, 2027]; inclusive reading over 2010-2035: [2010, 2014, 2015, 2020, 2021, 2025, 2026, 2027, 2031, 2032]
 [PASS] C20 Vishay Q1 ends 2024-2026 are the Saturday nearest 1 April, Q2 and Q3 are 13 weeks: Saturday nearest 1 April: ['2024-03-30', '2025-03-29', '2026-04-04']
 [PASS] C21 Vishay: 'Saturday nearest 31 March' misses a reported Q1 end: misses [2026]; 2026 gives 2026-03-28 against reported 2026-04-04
+[PASS] C22 Stub quarters stay within ADR-0024's seven-day bound for the anchors near 31 March and 1 April: days from 91 (Q1 min, Q1 max, Q4 min, Q4 max): Saturday nearest 31 March (-4, 3, -1, 5), Saturday nearest 1 April (-3, 4, -2, 4)
 [PASS] C18 date(9999,12,31) + 1 day raises OverflowError: OverflowError: date value out of range
-22 passed, 0 failed
+23 passed, 0 failed

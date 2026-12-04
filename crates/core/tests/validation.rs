@@ -188,7 +188,8 @@ fn unsupported_feature_for_every_reserved_part() {
     d["subdivision"]["type"] = json!("anchored");
     only(&d, ErrorCode::UnsupportedFeature, "subdivision.type");
 
-    let mut d = nrf();
+    // stub stays reserved outside a week_pattern subdivision (ADR-0024).
+    let mut d = fixed_date(1, 1, None, "monday", &[3, 3, 3, 3], "start");
     d["subdivision"]["stub"] = json!({});
     only(&d, ErrorCode::UnsupportedFeature, "subdivision.stub");
 
@@ -401,9 +402,59 @@ fn unsupported_combination_both_ways() {
         json!({"type": "calendar_months", "month_start_day": 1, "quarters": [3, 3, 3, 3]});
     only(&d, ErrorCode::UnsupportedCombination, "subdivision.type");
 
+    // A week_pattern inside a fixed_date year needs stub (ADR-0024).
     let mut d = fixed_date(1, 1, None, "monday", &[3, 3, 3, 3], "start");
     d["subdivision"] = nrf()["subdivision"].clone();
-    only(&d, ErrorCode::UnsupportedCombination, "subdivision.type");
+    only(&d, ErrorCode::MissingField, "subdivision.stub");
+}
+
+fn stub_year(anchor: Value) -> Value {
+    let mut d = fixed_date(1, 1, None, "sunday", &[3, 3, 3, 3], "start");
+    d["subdivision"] = json!({
+        "type": "week_pattern",
+        "periods": [13, 13, 13, 13],
+        "quarters": [1, 1, 1, 1],
+        "stub": {"anchor": anchor, "absorb": "first_and_last"}
+    });
+    d
+}
+
+#[test]
+fn stub_rules() {
+    let near_april = json!({"month": 4, "day": 1, "rule": "nearest"});
+    assert!(Definition::from_json(&stub_year(near_april.clone()).to_string()).is_ok());
+
+    let mut d = nrf();
+    d["subdivision"]["stub"] = json!({"anchor": near_april.clone(), "absorb": "first_and_last"});
+    only(&d, ErrorCode::StubWithoutFixedYear, "subdivision.stub");
+
+    let mut d = stub_year(near_april.clone());
+    d["subdivision"]["extra_week"] = json!({"period": 4});
+    only(
+        &d,
+        ErrorCode::UnsupportedCombination,
+        "subdivision.extra_week",
+    );
+
+    let mut d = stub_year(near_april.clone());
+    d["subdivision"]["stub"]["absorb"] = json!("last");
+    only(&d, ErrorCode::InvalidValue, "subdivision.stub.absorb");
+
+    let mut d = stub_year(near_april.clone());
+    d["subdivision"]["stub"]["anchor"]["edge"] = json!("end");
+    only(&d, ErrorCode::UnknownField, "subdivision.stub.anchor.edge");
+
+    let mut d = stub_year(near_april);
+    d["subdivision"]["periods"] = json!([13, 13, 13, 12]);
+    only(&d, ErrorCode::WeeksSumMismatch, "subdivision.periods");
+
+    // Period 1 would run to about 1 June, 152 days against a nominal 91.
+    let d = stub_year(json!({"month": 6, "day": 1, "rule": "nearest"}));
+    only(&d, ErrorCode::StubOutOfBounds, "subdivision.stub");
+    // The last Saturday on or before 31 March gives Q1 84 to 90 days, so Q4
+    // has 93 to 100 days, up to 9 more than its nominal 91.
+    let d = stub_year(json!({"month": 3, "day": "last", "rule": "last"}));
+    only(&d, ErrorCode::StubOutOfBounds, "subdivision.stub");
 }
 
 #[test]
@@ -820,8 +871,8 @@ fn exceptions_block_level_errors() {
         ),
         (
             pg_with(|e| e["subdivision"] = nrf()["subdivision"].clone()),
-            ErrorCode::UnsupportedCombination,
-            format!("{h}[0].subdivision.type"),
+            ErrorCode::MissingField,
+            format!("{h}[0].subdivision.stub"),
         ),
         (
             pg_with(|e| e["subdivision"]["quarters"] = json!([6, 6, 1])),

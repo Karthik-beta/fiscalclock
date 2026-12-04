@@ -44,6 +44,7 @@ A change to `expected_output.txt` needs a linked issue that explains why the res
 | C19 | The NRF rule gives exactly the 53-week years NRF publishes for 2006–2023 (2006, 2012, 2017 and 2023); NRF's page lists none after FY23, so 2028 (C03) is the rule's prediction only | Conformance vector `cited/nrf-53-week-years.json`; wiki Evidence |
 | C20 | Vishay's reported first-quarter ends for 2024–2026 are the Saturday nearest 1 April, and its second and third quarters are 13 weeks each | `research/filers/vishay.md`; ADR-0024 |
 | C21 | "Saturday nearest 31 March", the research documents' anchor for Vishay, gives 28 March 2026, not the reported 4 April 2026 | `research/filers/vishay.md`; wiki Evidence |
+| C22 | In a 1 January to 31 December year of four 13-week quarters, a first quarter ending on the Saturday nearest 31 March (ADR-0024's illustrative anchor) is 4 days shorter to 3 days longer than 91 days and the fourth quarter 1 day shorter to 5 days longer, in every year 1–9999; with the Saturday nearest 1 April both stay within 4 days. Both are inside the seven-day bound | ADR-0024; `spec/definition-v1.md` (`stub`) |
 
 ## Relationship to the conformance vectors
 

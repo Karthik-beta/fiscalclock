@@ -80,6 +80,21 @@ pub(crate) struct WeekBased {
     pub extra_period: u32,
 }
 
+/// A `fixed_date` year with a `week_pattern` subdivision and its `stub`
+/// (ADR-0024). Periods 2 to n − 1 are whole weeks laid on a grid that the
+/// anchor fixes; periods 1 and n absorb the partial weeks at either end.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct StubYear {
+    pub month: u32,
+    pub day: u32,
+    pub short_month: Option<ShortMonth>,
+    pub anchor_month: u32,
+    pub anchor_day: AnchorDay,
+    pub anchor_rule: Rule,
+    pub periods: Vec<u32>,
+    pub quarters: Vec<u32>,
+}
+
 /// The `year` block of a rule whose subdivision is a `table`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum YearRule {
@@ -115,6 +130,7 @@ pub(crate) enum Structure {
     FixedDate(FixedDate),
     WeekBased(WeekBased),
     Tabled(Tabled),
+    Stub(StubYear),
 }
 
 /// How a transition year is split into periods.
@@ -300,13 +316,11 @@ impl Definition {
         let ws = self.week_start;
         let mut errors = Vec::new();
         table_errors(&self.structure, ws, "", &mut errors);
+        stub_errors(&self.structure, ws, "", &mut errors);
         for (i, change) in self.history.iter().enumerate() {
-            table_errors(
-                &change.structure,
-                ws,
-                &format!("exceptions.history[{i}]"),
-                &mut errors,
-            );
+            let prefix = format!("exceptions.history[{i}]");
+            table_errors(&change.structure, ws, &prefix, &mut errors);
+            stub_errors(&change.structure, ws, &prefix, &mut errors);
         }
         // The previous regime's rule, its `from` (none for regime 0) and its name.
         let mut previous = (&self.structure, None, String::from("the top-level rule"));
@@ -403,6 +417,48 @@ impl Definition {
             );
         }
         errors
+    }
+}
+
+/// The seven-day bound of ADR-0024 for a stub year at `prefix`: in every
+/// fiscal year of the supported range, periods 1 and n are non-empty and
+/// differ from their nominal lengths in `periods` by fewer than seven days.
+/// It depends on `week.starts_on`, which places the anchor.
+fn stub_errors(structure: &Structure, ws: Weekday, prefix: &str, errors: &mut Vec<Error>) {
+    let Structure::Stub(s) = structure else {
+        return;
+    };
+    let n = s.periods.len();
+    let first_nominal = 7 * s.periods[0] as i32;
+    let last_nominal = 7 * s.periods[n - 1] as i32;
+    let interior: u32 = s.periods[1..n - 1].iter().sum();
+    let (lo, hi) = (Date::civil(1, 1, 2), Date::MAX);
+    for y in -1..=10_001 {
+        let (start, end) = crate::timeline::fixed_bounds(s.month, s.day, s.short_month, y);
+        if start < lo || end > hi {
+            continue;
+        }
+        let grid = crate::timeline::stub_anchor(s, ws, start).add(1);
+        let first = start.days_until(grid);
+        let last = grid.add(7 * interior as i32).days_until(end);
+        let bad = [(1, first, first_nominal), (n, last, last_nominal)]
+            .into_iter()
+            .find(|&(_, len, nominal)| len <= 0 || (len - nominal).abs() >= 7);
+        if let Some((k, len, nominal)) = bad {
+            errors.push(
+                Error::new(
+                    ErrorCode::StubOutOfBounds,
+                    join(prefix, "subdivision.stub"),
+                    format!(
+                        "in the fiscal year from {start} to {}, period {k} has {len} days, but periods gives it {} weeks ({nominal} days)",
+                        end.add(-1),
+                        nominal / 7
+                    ),
+                )
+                .hint("move stub.anchor so that the first and last periods stay within six days of their lengths in periods"),
+            );
+            return;
+        }
     }
 }
 
@@ -628,6 +684,34 @@ fn rule_values(structure: &Structure) -> (Value, Value) {
                 ("type", SubdivisionType::WeekPattern.name().into()),
             ]),
         ),
+        Structure::Stub(s) => (
+            fixed_year_value(s.month, s.day, s.short_month),
+            obj([
+                ("periods", s.periods.clone().into()),
+                ("quarters", s.quarters.clone().into()),
+                (
+                    "stub",
+                    obj([
+                        ("absorb", STUB_ABSORB.into()),
+                        (
+                            "anchor",
+                            obj([
+                                (
+                                    "day",
+                                    match s.anchor_day {
+                                        AnchorDay::Day(d) => d.into(),
+                                        AnchorDay::Last => "last".into(),
+                                    },
+                                ),
+                                ("month", s.anchor_month.into()),
+                                ("rule", s.anchor_rule.name().into()),
+                            ]),
+                        ),
+                    ]),
+                ),
+                ("type", SubdivisionType::WeekPattern.name().into()),
+            ]),
+        ),
         Structure::Tabled(t) => (
             match &t.year {
                 YearRule::Fixed {
@@ -744,12 +828,18 @@ fn join(path: &str, key: &str) -> String {
 
 const PLANNED: &str = "planned for fiscalclock 0.3";
 
+/// The only value of `subdivision.stub.absorb` in spec version 1.
+const STUB_ABSORB: &str = "first_and_last";
+
 /// The hint for a reserved field or value: its planned release, or none for
 /// the parts that ADRs 0035, 0036 and 0038 leave unscheduled.
 fn planned(name: &str) -> &'static str {
     match name {
         "standalone" | "by_year" | "first_full" | "overrides" => {
             "not scheduled for any release; see the reserved table in spec/definition-v1.md"
+        }
+        "stub" => {
+            "stub is valid only in a week_pattern subdivision of a fixed_date year, and is not scheduled for any other place"
         }
         _ => PLANNED,
     }
@@ -771,19 +861,31 @@ enum YearKind {
 }
 
 enum SubKind {
-    CalendarMonths { month_start_day: Option<u32> },
-    WeekPattern,
+    CalendarMonths {
+        month_start_day: Option<u32>,
+    },
+    /// Whether `stub` and `extra_week` are present, valid or not.
+    WeekPattern {
+        stub: bool,
+        extra: bool,
+    },
     Table,
 }
+
+/// A parsed `subdivision.stub.anchor`: month, day and rule.
+type StubAnchor = (u32, AnchorDay, Rule);
 
 enum SubSpec {
     CalendarMonths {
         quarters: Vec<u32>,
     },
+    /// `extra_period` and `stub` are `None` when absent; when present but
+    /// invalid, the whole spec is `None`.
     WeekPattern {
         periods: Vec<u32>,
         quarters: Vec<u32>,
-        extra_period: u32,
+        extra_period: Option<u32>,
+        stub: Option<StubAnchor>,
     },
     Table {
         boundaries: Vec<Date>,
@@ -879,10 +981,22 @@ impl Validator {
             .required(m, prefix, "subdivision")
             .map_or((None, None), |v| self.subdivision(v, &sub_path));
 
+        if let Some(SubKind::WeekPattern { extra: false, .. }) = &sub_kind {
+            if !matches!(year_kind, Some(YearKind::Fixed { .. })) {
+                self.push(
+                    Error::new(
+                        ErrorCode::ExtraWeekMissing,
+                        join(&sub_path, "extra_week"),
+                        "extra_week is missing, but every week-based rule produces 53-week years (71 in every 400 years)",
+                    )
+                    .hint("add \"extra_week\": {\"period\": N} naming the period that gains the 53rd week"),
+                );
+            }
+        }
         match (&year_kind, &sub_kind) {
             (
                 Some(YearKind::Table),
-                Some(SubKind::CalendarMonths { .. } | SubKind::WeekPattern),
+                Some(SubKind::CalendarMonths { .. } | SubKind::WeekPattern { .. }),
             ) => {
                 self.push(
                     Error::new(
@@ -894,14 +1008,42 @@ impl Validator {
                 );
                 return None;
             }
-            (Some(YearKind::Fixed { .. }), Some(SubKind::WeekPattern)) => {
+            (Some(YearKind::Fixed { .. }), Some(SubKind::WeekPattern { stub: false, .. })) => {
+                self.push(
+                    Error::new(
+                        ErrorCode::MissingField,
+                        join(&sub_path, "stub"),
+                        "a week_pattern subdivision inside a fixed_date year needs subdivision.stub",
+                    )
+                    .hint("add \"stub\": {\"anchor\": {\"month\": M, \"day\": D, \"rule\": R}, \"absorb\": \"first_and_last\"}, or use a week_based year"),
+                );
+                return None;
+            }
+            (
+                Some(YearKind::Fixed { .. }),
+                Some(SubKind::WeekPattern {
+                    stub: true,
+                    extra: true,
+                }),
+            ) => {
                 self.push(
                     Error::new(
                         ErrorCode::UnsupportedCombination,
-                        join(&sub_path, "type"),
-                        "a week_pattern subdivision inside a fixed_date year needs subdivision.stub, which is not supported yet",
+                        join(&sub_path, "extra_week"),
+                        "a fixed_date year has no 53rd week: its last period absorbs the extra days",
                     )
-                    .hint("use a week_based year, or calendar_months for a fixed_date year; stubs are planned for fiscalclock 0.3"),
+                    .hint("remove extra_week"),
+                );
+                return None;
+            }
+            (Some(YearKind::Week), Some(SubKind::WeekPattern { stub: true, .. })) => {
+                self.push(
+                    Error::new(
+                        ErrorCode::StubWithoutFixedYear,
+                        join(&sub_path, "stub"),
+                        "stub is valid only inside a fixed_date year, because a week_based year has no partial weeks",
+                    )
+                    .hint("remove stub, or use a fixed_date year"),
                 );
                 return None;
             }
@@ -969,7 +1111,8 @@ impl Validator {
                 SubSpec::WeekPattern {
                     periods,
                     quarters,
-                    extra_period,
+                    extra_period: Some(extra_period),
+                    stub: None,
                 },
             ) => Some(Structure::WeekBased(WeekBased {
                 edge,
@@ -979,6 +1122,28 @@ impl Validator {
                 periods,
                 quarters,
                 extra_period,
+            })),
+            (
+                YearRule::Fixed {
+                    month,
+                    day,
+                    short_month,
+                },
+                SubSpec::WeekPattern {
+                    periods,
+                    quarters,
+                    extra_period: None,
+                    stub: Some((anchor_month, anchor_day, anchor_rule)),
+                },
+            ) => Some(Structure::Stub(StubYear {
+                month,
+                day,
+                short_month,
+                anchor_month,
+                anchor_day,
+                anchor_rule,
+                periods,
+                quarters,
             })),
             _ => None,
         }
@@ -1275,19 +1440,19 @@ impl Validator {
             self.fields(
                 m,
                 path,
-                &["type", "periods", "quarters", "extra_week"],
-                &["stub", "special_periods"],
+                &["type", "periods", "quarters", "extra_week", "stub"],
+                &["special_periods"],
             );
             let periods_path = join(path, "periods");
             let mut periods = self
                 .required(m, path, "periods")
                 .and_then(|v| self.positive_array(v, &periods_path));
             if let Some(p) = &periods {
-                if p.len() != 12 && p.len() != 13 {
+                if ![4, 12, 13].contains(&p.len()) {
                     self.push(Error::new(
                         ErrorCode::InvalidValue,
                         periods_path,
-                        format!("periods has {} entries, expected 12 or 13", p.len()),
+                        format!("periods has {} entries, expected 4, 12 or 13", p.len()),
                     ));
                     periods = None;
                 } else {
@@ -1322,29 +1487,29 @@ impl Validator {
             }
             let quarters = self.pattern_quarters(m, path, periods.as_deref());
             let extra_path = join(path, "extra_week");
-            let extra = match m.get("extra_week") {
-                None => {
-                    self.push(
-                        Error::new(
-                            ErrorCode::ExtraWeekMissing,
-                            extra_path,
-                            "extra_week is missing, but every week-based rule produces 53-week years (71 in every 400 years)",
-                        )
-                        .hint("add \"extra_week\": {\"period\": N} naming the period that gains the 53rd week"),
-                    );
-                    None
-                }
-                Some(v) => self.extra_week(v, &extra_path, periods.as_ref().map(Vec::len)),
+            let extra = m
+                .get("extra_week")
+                .map(|v| self.extra_week(v, &extra_path, periods.as_ref().map(Vec::len)));
+            let stub = m.get("stub").map(|v| self.stub(v, &join(path, "stub")));
+            let kind = SubKind::WeekPattern {
+                stub: stub.is_some(),
+                extra: extra.is_some(),
             };
-            let spec = match (periods, quarters, extra) {
-                (Some(periods), Some(quarters), Some(extra_period)) => Some(SubSpec::WeekPattern {
+            let spec = match (periods, quarters, extra, stub) {
+                (
+                    Some(periods),
+                    Some(quarters),
+                    extra @ (None | Some(Some(_))),
+                    stub @ (None | Some(Some(_))),
+                ) => Some(SubSpec::WeekPattern {
                     periods,
                     quarters,
-                    extra_period,
+                    extra_period: extra.flatten(),
+                    stub: stub.flatten(),
                 }),
                 _ => None,
             };
-            (Some(SubKind::WeekPattern), spec)
+            (Some(kind), spec)
         }
     }
 
@@ -1375,6 +1540,46 @@ impl Validator {
             }
         }
         Some(quarters)
+    }
+
+    /// A `subdivision.stub` at `path`: `anchor` with `month`, `day` and `rule`
+    /// as in a week-based year's anchor but without `edge`, and `absorb`.
+    fn stub(&mut self, v: &Value, path: &str) -> Option<StubAnchor> {
+        let m = self.object(v, path)?;
+        self.fields(m, path, &["anchor", "absorb"], &[]);
+        let absorb_path = join(path, "absorb");
+        let absorb = self.required(m, path, "absorb").and_then(|v| {
+            let s = self.string(v, &absorb_path)?;
+            if s == STUB_ABSORB {
+                Some(())
+            } else {
+                self.push(
+                    Error::new(
+                        ErrorCode::InvalidValue,
+                        absorb_path.as_str(),
+                        format!("\"{s}\" is not a stub placement"),
+                    )
+                    .hint("use \"first_and_last\", the only placement in spec version 1"),
+                );
+                None
+            }
+        });
+        let ap = join(path, "anchor");
+        let anchor = self.required(m, path, "anchor").and_then(|a| {
+            let am = self.object(a, &ap)?;
+            self.fields(am, &ap, &["month", "day", "rule"], &[]);
+            let month = self
+                .required(am, &ap, "month")
+                .and_then(|v| self.int_in(v, &join(&ap, "month"), 1, 12).map(|n| n as u32));
+            let day = self
+                .required(am, &ap, "day")
+                .and_then(|v| self.anchor_day(v, &join(&ap, "day")));
+            let rule = self
+                .required(am, &ap, "rule")
+                .and_then(|v| self.choice(v, &join(&ap, "rule"), Rule::ALL, Rule::name, &[]));
+            Some((month?, day?, rule?))
+        });
+        absorb.and(anchor)
     }
 
     fn extra_week(&mut self, v: &Value, path: &str, n_periods: Option<usize>) -> Option<u32> {
