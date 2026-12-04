@@ -137,6 +137,30 @@ impl FiscalCalendar {
                     ),
                 )
             }
+            Division::Stub { week_totals, .. } => {
+                let base = nth_size(week_totals, k);
+                let n = fy.count(Level::Period);
+                let period = if k == 1 {
+                    format!(
+                        "period 1 runs from the fiscal year's first day to the anchor date that subdivision.stub gives, nominally {base} weeks"
+                    )
+                } else if k == n {
+                    format!(
+                        "period {k} runs from the end of period {} to the fiscal year's last day, nominally {base} weeks",
+                        k - 1
+                    )
+                } else {
+                    format!("period {k} has {base} weeks")
+                };
+                (
+                    period,
+                    format!(
+                        "weeks start on {}; week 1 runs from the fiscal year's first day to the day before the next {}",
+                        ws.title(),
+                        ws.title()
+                    ),
+                )
+            }
             Division::Table { .. } => (
                 format!("period {k} starts on the day subdivision.boundaries lists for it"),
                 format!(
@@ -186,6 +210,7 @@ impl FiscalCalendar {
     fn year_rule(&self, rule: &Structure) -> String {
         match rule {
             Structure::FixedDate(f) => fixed_rule(f.month, f.day, f.short_month),
+            Structure::Stub(s) => fixed_rule(s.month, s.day, s.short_month),
             Structure::WeekBased(w) => self.week_rule((w.edge, w.month, w.day, w.rule)),
             Structure::Tabled(t) => {
                 let year = match &t.year {

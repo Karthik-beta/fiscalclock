@@ -598,7 +598,7 @@ impl FiscalCalendar {
             )),
             Level::Quarter => Ok(self.make(Level::Year, &fy, None)),
             Level::Period => Ok(self.make(Level::Quarter, &fy, Some(fy.quarter_of_period(i)))),
-            Level::Week if fy.is_week_pattern() => {
+            Level::Week if fy.weeks_nest() => {
                 let k = fy.period_of(fy.week_bounds(i).0);
                 Ok(self.make(Level::Period, &fy, Some(k)))
             }
@@ -624,7 +624,7 @@ impl FiscalCalendar {
             )
             .hint("ask for a level below the period's level"));
         }
-        if !fy.is_week_pattern() && level == Level::Week && period.level != Level::Year {
+        if !fy.weeks_nest() && level == Level::Week && period.level != Level::Year {
             let year = match (fy.source, fy.division) {
                 (_, Division::Table { .. }) => "a table subdivision",
                 (Source::Transition(_), _) => "a calendar_months transition",
@@ -647,7 +647,7 @@ impl FiscalCalendar {
                 let (a, b) = fy.quarter_periods(i);
                 a..=b
             }
-            // Weeks of a quarter or period, in a year of whole weeks from its first day.
+            // Weeks of a quarter or period, which start and end on week boundaries.
             (Level::Quarter | Level::Period, _) => {
                 let (s, e) = if period.level == Level::Quarter {
                     let (a, b) = fy.quarter_periods(i);
@@ -655,9 +655,7 @@ impl FiscalCalendar {
                 } else {
                     fy.period_bounds(i)
                 };
-                let first = fy.start.days_until(s) as u32 / 7 + 1;
-                let last = fy.start.days_until(e) as u32 / 7;
-                first..=last
+                fy.week_of(s)..=fy.week_of(e.add(-1))
             }
             // Rejected above: nothing is below a week.
             (Level::Week, _) => return Ok(Vec::new()),

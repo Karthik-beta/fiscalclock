@@ -14,8 +14,8 @@ use alloc::vec::Vec;
 use crate::calendar::Level;
 use crate::date::{Date, Weekday, days_in_month};
 use crate::definition::{
-    AnchorDay, Definition, Edge, Rule, ShortMonth, Structure, Tabled, TransitionSubdivision,
-    YearRule,
+    AnchorDay, Definition, Edge, Rule, ShortMonth, Structure, StubYear, Tabled,
+    TransitionSubdivision, YearRule,
 };
 
 /// The internal identity of a fiscal year: an ordinal that increases by one
@@ -72,8 +72,37 @@ fn week_boundary(
     }
 }
 
+/// The anchor date of the stub year that starts on `start` (ADR-0024): the
+/// day before `week.starts_on` chosen by `anchor.rule` from the first
+/// occurrence of (`anchor.month`, `anchor.day`) on or after `start`. Period 1
+/// ends on it, and every later period starts on `week.starts_on`.
+pub(crate) fn stub_anchor(s: &StubYear, week_start: Weekday, start: Date) -> Date {
+    let target = |y: i32| {
+        let day = match s.anchor_day {
+            AnchorDay::Day(d) => d,
+            AnchorDay::Last => days_in_month(y, s.anchor_month),
+        };
+        Date::civil(y, s.anchor_month, day)
+    };
+    let y = if target(start.year()) >= start {
+        start.year()
+    } else {
+        start.year() + 1
+    };
+    week_boundary(
+        (Edge::End, s.anchor_month, s.anchor_day, s.anchor_rule),
+        week_start,
+        y,
+    )
+}
+
 /// `[start, end_exclusive)` of the fixed-date year with rule key `y`.
-fn fixed_bounds(month: u32, day: u32, short_month: Option<ShortMonth>, y: i32) -> (Date, Date) {
+pub(crate) fn fixed_bounds(
+    month: u32,
+    day: u32,
+    short_month: Option<ShortMonth>,
+    y: i32,
+) -> (Date, Date) {
     (
         month_start(day, short_month, month_index(y, month)),
         month_start(day, short_month, month_index(y + 1, month)),
@@ -188,6 +217,7 @@ impl Structure {
             Structure::FixedDate(f) => fixed_bounds(f.month, f.day, f.short_month, y),
             Structure::WeekBased(w) => week_bounds((w.edge, w.month, w.day, w.rule), week_start, y),
             Structure::Tabled(t) => t.year.bounds(week_start, y),
+            Structure::Stub(s) => fixed_bounds(s.month, s.day, s.short_month, y),
         }
     }
 
@@ -273,6 +303,10 @@ impl Shape {
                 rule: Structure::Tabled(t),
                 ..
             } => (&t.quarters, &[]),
+            Shape::Rule {
+                rule: Structure::Stub(s),
+                ..
+            } => (&s.quarters, &s.periods),
             Shape::Transition(TransitionSubdivision::CalendarMonths { quarters, .. }) => {
                 (quarters, &[])
             }
@@ -537,6 +571,13 @@ impl Timeline {
                             starts: &t.boundaries[first..=first + periods],
                         }
                     }
+                    Structure::Stub(s) => {
+                        let weeks = 7 * s.periods[0] as i32;
+                        Division::Stub {
+                            week_totals,
+                            grid: stub_anchor(s, self.week_start, start).add(1 - weeks),
+                        }
+                    }
                 };
                 (start, end, division)
             }
@@ -596,6 +637,15 @@ pub(crate) enum Division<'a> {
     /// Listed periods: period `k` runs from `starts[k - 1]` to the day before
     /// `starts[k]`; the last entry is the year's `end_exclusive`.
     Table { starts: &'a [Date] },
+    /// Runs of whole weeks with a stub at each end (ADR-0024): period `k`
+    /// ends the day before `grid + 7 × week_totals[k]`, except that period 1
+    /// starts with the year and the last period ends with it.
+    Stub {
+        /// As for [`Division::Weeks`].
+        week_totals: &'a [u32],
+        /// Where period 1 would start if it had its nominal length.
+        grid: Date,
+    },
 }
 
 /// Size `k` (from 1) of the sizes whose running totals are `totals` (see
@@ -630,9 +680,20 @@ impl FiscalYear<'_> {
         self.end.add(-1).year()
     }
 
-    /// Whether the year is split into runs of weeks (`week_pattern`).
+    /// Whether every period is a run of whole weeks, so that `weeks` is set:
+    /// a `week_based` year or a `week_pattern` transition.
     pub(crate) fn is_week_pattern(&self) -> bool {
         matches!(self.division, Division::Weeks { .. })
+    }
+
+    /// Whether weeks nest inside periods: every period after the first
+    /// starts on `week.starts_on`. True for every `week_pattern`
+    /// subdivision, including a stub year's.
+    pub(crate) fn weeks_nest(&self) -> bool {
+        matches!(
+            self.division,
+            Division::Weeks { .. } | Division::Stub { .. }
+        )
     }
 
     /// The period that holds this year's extra week, if it has one.
@@ -680,7 +741,7 @@ impl FiscalYear<'_> {
             Division::Weeks { week_totals, .. } => {
                 week_totals[k as usize] + u32::from(self.extra_period().is_some_and(|e| e <= k))
             }
-            Division::Months { .. } | Division::Table { .. } => 0,
+            Division::Months { .. } | Division::Table { .. } | Division::Stub { .. } => 0,
         }
     }
 
@@ -707,6 +768,14 @@ impl FiscalYear<'_> {
                 )
             }
             Division::Table { starts } => (starts[k as usize - 1], starts[k as usize]),
+            Division::Stub { week_totals, grid } => {
+                let n = self.count(Level::Period);
+                let at = |i: u32| grid.add(7 * week_totals[i as usize] as i32);
+                (
+                    if k == 1 { self.start } else { at(k - 1) },
+                    if k == n { self.end } else { at(k) },
+                )
+            }
         }
     }
 
@@ -748,6 +817,11 @@ impl FiscalYear<'_> {
             // The number of listed periods that start on or before the date.
             Division::Table { starts } => {
                 starts[..periods as usize].partition_point(|&d| d <= date) as u32
+            }
+            // One more than the number of interior boundaries on or before the date.
+            Division::Stub { week_totals, grid } => {
+                let ends = &week_totals[1..periods as usize];
+                1 + ends.partition_point(|&w| grid.add(7 * w as i32) <= date) as u32
             }
         }
     }

@@ -44,6 +44,11 @@ pub enum ErrorCode {
     SubdivisionYearMismatch,
     /// An entry of a `table`'s `boundaries` is on or before the one before it.
     TableNotIncreasing,
+    /// `subdivision.stub` is used outside a `fixed_date` year.
+    StubWithoutFixedYear,
+    /// A stub period is empty, or differs from its nominal length in
+    /// `periods` by seven days or more, in some fiscal year.
+    StubOutOfBounds,
     /// A history entry's change point is on or before the previous entry's `from`.
     ExceptionsOverlap,
     /// A history entry's change point is not the first day of a fiscal year
@@ -103,6 +108,8 @@ impl ErrorCode {
             ErrorCode::ShortMonthPolicyMissing => "SHORT_MONTH_POLICY_MISSING",
             ErrorCode::SubdivisionYearMismatch => "SUBDIVISION_YEAR_MISMATCH",
             ErrorCode::TableNotIncreasing => "TABLE_NOT_INCREASING",
+            ErrorCode::StubWithoutFixedYear => "STUB_WITHOUT_FIXED_YEAR",
+            ErrorCode::StubOutOfBounds => "STUB_OUT_OF_BOUNDS",
             ErrorCode::ExceptionsOverlap => "EXCEPTIONS_OVERLAP",
             ErrorCode::ChangeNotOnBoundary => "CHANGE_NOT_ON_BOUNDARY",
             ErrorCode::DefaultSchemeMissing => "DEFAULT_SCHEME_MISSING",

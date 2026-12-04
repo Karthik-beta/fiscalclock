@@ -261,6 +261,27 @@ def check_vishay() -> None:
     )
 
 
+def check_stub_bound() -> None:
+    # ADR-0024's seven-day bound for a 1 January to 31 December year of four 13-week quarters whose Q1 ends on a Saturday
+    # (weekday 5) picked by the anchor; Q2 and Q3 are 13 weeks and Q4 runs to 31 December. Every year from 1 to 9999.
+    def spread(target) -> tuple[int, int, int, int]:
+        q1, q4 = [], []
+        for y in range(1, 10000):
+            q1_end = weekday_nearest(target(y), 5)
+            q4_start = q1_end + timedelta(weeks=26, days=1)
+            q1.append((q1_end - date(y, 1, 1)).days + 1 - 91)
+            q4.append((date(y, 12, 31) - q4_start).days + 1 - 91)
+        return min(q1), max(q1), min(q4), max(q4)
+
+    march = spread(lambda y: date(y, 3, 31))
+    april = spread(lambda y: date(y, 4, 1))
+    check(
+        "C22 Stub quarters stay within ADR-0024's seven-day bound for the anchors near 31 March and 1 April",
+        march == (-4, 3, -1, 5) and all(abs(n) < 7 for n in march + april),
+        f"days from 91 (Q1 min, Q1 max, Q4 min, Q4 max): Saturday nearest 31 March {march}, Saturday nearest 1 April {april}",
+    )
+
+
 def check_python_overflow() -> None:
     try:
         date(9999, 12, 31) + timedelta(days=1)
@@ -280,6 +301,7 @@ def main() -> int:
     check_iso()
     check_care_com()
     check_vishay()
+    check_stub_bound()
     check_python_overflow()
     for claim_id, ok, detail in results:
         print(f"[{'PASS' if ok else 'FAIL'}] {claim_id}: {detail}")

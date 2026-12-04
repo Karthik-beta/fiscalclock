@@ -1,0 +1,70 @@
+{
+  "name": "definition-stub-anchor-day-29",
+  "description": "Invalid definition (fiscalclock 0.3.0). Spec rule, paraphrased: stub.anchor.day follows a week_based anchor's day: above 28 is INVALID_VALUE, with a hint to use last. The definition has no other error, so the complete error list is asserted (code and path of each error, sorted by path, then code).",
+  "source": {
+    "kind": "errors",
+    "citation": "spec/definition-v1.md, subdivision type week_pattern and stub (fiscalclock 0.3.0, ADR-0024), and spec/api-v1.md error catalogue",
+    "url": "https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md#stub",
+    "checked_by": "Manual reading of the 0.3.0 text of https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md (subdivision type week_pattern, stub, Cross-block checks) and https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md#error-catalogue, 2026-12-04"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 1,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "sunday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "week_pattern",
+      "periods": [
+        13,
+        13,
+        13,
+        13
+      ],
+      "quarters": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "stub": {
+        "anchor": {
+          "month": 4,
+          "day": 29,
+          "rule": "nearest"
+        },
+        "absorb": "first_and_last"
+      }
+    },
+    "naming": {
+      "default": "fy",
+      "schemes": {
+        "fy": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect_error": [
+        {
+          "code": "INVALID_VALUE",
+          "path": "subdivision.stub.anchor.day"
+        }
+      ]
+    }
+  ]
+}

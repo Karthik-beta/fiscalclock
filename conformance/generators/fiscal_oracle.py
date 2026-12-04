@@ -14,6 +14,10 @@ positions in that list.
 
 Table years and the `table` subdivision (fiscalclock 0.3.0, ADR-0022) follow the 0.3.0 text of the spec:
 a rule with a `table` subdivision produces only the fiscal years between its first and last entry.
+
+Stub years (a `week_pattern` subdivision with `stub` inside a `fixed_date` year, fiscalclock 0.3.0,
+ADR-0024) follow the 0.3.0 text of the spec: period 1 ends on the anchor date, the middle periods
+are whole weeks, and the last period ends with the fiscal year.
 """
 
 from __future__ import annotations
@@ -137,8 +141,16 @@ class Rule:
             self.month = year["start"]["month"]
             self.day = year["start"]["day"]
             self.short_month = year.get("short_month")
+            self.stub = None
             if self.sub_kind == "calendar_months":
                 assert sub["month_start_day"] == self.day and sum(self.quarters) == 12
+            elif self.sub_kind == "week_pattern":
+                self.stub = sub["stub"]["anchor"]
+                assert sub["stub"]["absorb"] == "first_and_last" and "extra_week" not in sub
+                self.period_weeks = list(sub["periods"])
+                assert sum(self.period_weeks) == 52 and sum(self.quarters) == len(self.period_weeks)
+                # Period 1 ends on the day before the week start, as for edge "end".
+                self.stub_qual = (week_start - 1) % 7
             else:
                 assert self.sub_kind == "table"
         self._bounds: dict[int, tuple[int, int]] = {}
@@ -153,6 +165,52 @@ class Rule:
         if self.rule == "first":
             return after
         return before if t - before <= 3 else after
+
+    def stub_end(self, s: int) -> int:
+        """The last day of period 1 of the stub year starting on ordinal s.
+
+        The target is the first (stub month, stub day) on or after s; the qualifying weekday is
+        picked from it by the stub rule, counting days directly rather than with weekday offsets.
+        """
+        a = self.stub
+        first = date.fromordinal(s)
+        y = first.year
+        while True:
+            d = days_in_month(y, a["month"]) if a["day"] == "last" else a["day"]
+            t = ymd_ord(y, a["month"], d)
+            if t >= s:
+                break
+            y += 1
+        candidates = [t + n for n in range(-6, 7) if weekday_of(t + n) == self.stub_qual]
+        before = max(c for c in candidates if c <= t)
+        after = min(c for c in candidates if c >= t)
+        if a["rule"] == "last":
+            return before
+        if a["rule"] == "first":
+            return after
+        return before if t - before < after - t or before == after else after
+
+    def stub_starts(self, k: int) -> list[int]:
+        """Each period's first day in the stub year with key k, then the year's end_exclusive."""
+        s, e = self.bounds(k)
+        out, cur = [s], self.stub_end(s) + 1
+        for w in self.period_weeks[1:-1]:
+            out.append(cur)
+            cur += 7 * w
+        return out + [cur, e]
+
+    def stub_errors(self, base: str) -> list[FiscalError]:
+        """The seven-day bound of ADR-0024 over every fiscal year in the supported range."""
+        first_nominal, last_nominal = 7 * self.period_weeks[0], 7 * self.period_weeks[-1]
+        for k in range(0, 10001):
+            s, e = self.bounds(k)
+            if s < MIN_ORD or e - 1 > MAX_ORD:
+                continue
+            st = self.stub_starts(k)
+            first, last = st[1] - st[0], st[-1] - st[-2]
+            if first <= 0 or abs(first - first_nominal) >= 7 or last <= 0 or abs(last - last_nominal) >= 7:
+                return [FiscalError("STUB_OUT_OF_BOUNDS", base + "subdivision.stub")]
+        return []
 
     def adjusted(self, y: int, m: int, d: int) -> int:
         dim = days_in_month(y, m)
@@ -281,6 +339,8 @@ class Calendar:
         for r, rule in enumerate(self.rules):
             if rule.table is not None:
                 errors += rule.table_errors("" if r == 0 else f"exceptions.history[{r - 1}].")
+            if getattr(rule, "stub", None) is not None:
+                errors += rule.stub_errors("" if r == 0 else f"exceptions.history[{r - 1}].")
         for i, ch in enumerate(self.history):
             base = f"exceptions.history[{i}]"
             prev, own = self.rules[i], self.rules[i + 1]
@@ -370,6 +430,11 @@ class Calendar:
             return fy.transition["type"] == "week_pattern"
         return self.rules[fy.regime].sub_kind == "week_pattern"
 
+    def whole_weeks(self, k: int) -> bool:
+        """Whether every period of fiscal year k is whole weeks, so that `weeks` is set: week_pattern without a stub."""
+        fy = self.seq[k]
+        return self.week_pattern(k) and (fy.regime is None or self.rules[fy.regime].kind == "week_based")
+
     # Year numbers -------------------------------------------------------
 
     def scheme_number(self, k: int, scheme: str) -> int | None:
@@ -456,7 +521,7 @@ class Calendar:
     def _make_spans(self, k: int, level: str) -> list[Span]:
         fy = self.seq[k]
         s, e = fy.start, fy.end
-        pattern = self.week_pattern(k)
+        pattern = self.whole_weeks(k)
         if level == "year":
             long_year = pattern and fy.regime is not None and (e - s) // 7 == 53
             return [Span("year", None, s, e, (e - s) // 7 if pattern else None, long_year)]
@@ -503,6 +568,10 @@ class Calendar:
             i0, i1 = bisect.bisect_left(t, s), bisect.bisect_left(t, e)
             assert t[i0] == s and t[i1] == e
             return [Span("period", j + 1, t[i0 + j], t[i0 + j + 1], None, False) for j in range(i1 - i0)]
+        if getattr(rule, "stub", None) is not None:
+            st = rule.stub_starts(fy.key)
+            assert st[0] == s and st[-1] == e and all(a < b for a, b in zip(st, st[1:]))
+            return [Span("period", i + 1, st[i], st[i + 1], None, False) for i in range(len(st) - 1)]
         if rule.kind == "week_based":
             long_year = (e - s) // 7 == 53
             out, cur = [], s
@@ -525,10 +594,10 @@ class Calendar:
         """Week 1 runs from the year's first day to the day before the next week start; the last week ends with the year."""
         fy = self.seq[k]
         s, e = fy.start, fy.end
-        pattern = self.week_pattern(k)
+        pattern = self.whole_weeks(k)
         rule = self.rules[fy.regime] if fy.regime is not None else None
         extra_idx = None
-        if rule is not None and rule.sub_kind == "week_pattern" and (e - s) // 7 == 53:
+        if rule is not None and rule.kind == "week_based" and rule.sub_kind == "week_pattern" and (e - s) // 7 == 53:
             extra_idx = sum(rule.period_weeks[: rule.extra_period]) + 1
         out, cur, i = [], s, 1
         while cur < e:
@@ -538,7 +607,7 @@ class Calendar:
             cur, i = nxt, i + 1
         if pattern:
             assert all(w.end - w.start == 7 for w in out)
-        if rule is not None and rule.sub_kind == "calendar_months":
+        if rule is not None and rule.kind == "fixed_date" and rule.sub_kind != "table":
             assert 53 <= len(out) <= 54
         return out
 
