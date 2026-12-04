@@ -1,5 +1,5 @@
 {
-  "last_reviewed": "2026-11-21",
+  "last_reviewed": "2026-12-04",
   "cspell_ignore": [
     "Sakura",
     "Akaunting",
@@ -1294,6 +1294,19 @@
       "method": "script check",
       "status": "verified",
       "verified_on": "2026-11-21"
+    },
+    {
+      "id": "E092",
+      "topic": "checks",
+      "claim": "Stub quarters anchored on the Saturday nearest 31 March or 1 April stay within ADR-0024's seven-day bound in every year 1-9999",
+      "source_label": "verify_claims.py",
+      "source_url": "https://github.com/Karthik-beta/fiscalclock/blob/main/research/verification/README.md",
+      "quote": null,
+      "evidence": "Nearest 31 March: Q1 -4 to +3 days and Q4 -1 to +5 days from 91; nearest 1 April: both within 4 days",
+      "check": "C22",
+      "method": "script check",
+      "status": "verified",
+      "verified_on": "2026-12-04"
     },
     {
       "id": "E089",
