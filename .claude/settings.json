@@ -1,0 +1,5 @@
+{
+  "permissions": {
+    "allow": ["Bash(gh issue:*)", "Bash(gh pr:*)", "Bash(gh api:*)"]
+  }
+}
