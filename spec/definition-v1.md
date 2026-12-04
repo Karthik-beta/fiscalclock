@@ -152,7 +152,7 @@ A `fixed_date` year with a `week_pattern` subdivision and `stub` is a stub year 
 
 `periods[0]` and `periods[n − 1]` are the nominal lengths of the two stub periods. The [cross-block checks](#cross-block-checks) reject the definition if, in any fiscal year of the supported range, either stub period is empty or differs from its nominal length by seven days or more. A period of a stub year is not a whole number of weeks in general, so `weeks` is `null` for every period of a stub year ([`api-v1.md`](api-v1.md#period)). No period has an extra week.
 
-For example, a calendar year of four 13-week quarters whose first quarter ends on the Saturday nearest 1 April, with weeks from Sunday, fits the quarter ends that Vishay Intertechnology's 10-Qs report for 2024 to 2026 (the vector [`vishay-10q-quarter-ends.json`](../conformance/vectors/cited/vishay-10q-quarter-ends.json)). The filings give the dates, not the anchor, so the anchor is illustrative ([`research/filers/vishay.md`](../research/filers/vishay.md)):
+For example, a calendar year of four 13-week quarters whose first quarter ends on the Saturday nearest 1 April, with weeks from Sunday, fits the quarter ends that Vishay's 10-Qs report for 2024 to 2026 (the vector [`vishay-10q-quarter-ends.json`](../conformance/vectors/cited/vishay-10q-quarter-ends.json)). The filings give the dates, not the anchor, so the anchor is illustrative ([`research/filers/vishay.md`](../research/filers/vishay.md)):
 
 ```json
 "year": {"type": "fixed_date", "start": {"month": 1, "day": 1}},
