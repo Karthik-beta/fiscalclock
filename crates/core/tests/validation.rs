@@ -184,21 +184,15 @@ fn unsupported_feature_for_every_reserved_part() {
         json!({"overrides": null, "history": [changes::entry("2030-04-01", 4, None)]});
     only(&d, ErrorCode::UnsupportedFeature, "exceptions.overrides");
 
-    let mut d = nrf();
-    d["subdivision"]["type"] = json!("anchored");
-    only(&d, ErrorCode::UnsupportedFeature, "subdivision.type");
-
-    let mut d = nrf();
+    // stub stays reserved outside a week_pattern subdivision (ADR-0024).
+    let mut d = fixed_date(1, 1, None, "monday", &[3, 3, 3, 3], "start");
     d["subdivision"]["stub"] = json!({});
     only(&d, ErrorCode::UnsupportedFeature, "subdivision.stub");
 
+    // special_periods is implemented in 0.3 (ADR-0034).
     let mut d = nrf();
     d["subdivision"]["special_periods"] = json!([]);
-    only(
-        &d,
-        ErrorCode::UnsupportedFeature,
-        "subdivision.special_periods",
-    );
+    only(&d, ErrorCode::InvalidType, "subdivision.special_periods");
 
     let mut d = nrf();
     d["subdivision"]["extra_week"]["standalone"] = json!(true);
@@ -225,14 +219,10 @@ fn unsupported_feature_for_every_reserved_part() {
     // No longer reserved: ADR-0022 numbers table years by start, end or majority.
     only(&d, ErrorCode::InvalidValue, "naming.schemes.fy.year_number");
 
+    // eras is implemented in 0.3 (ADR-0037): null means absent.
     let mut d = nrf();
     d["naming"]["schemes"]["fy"]["eras"] = json!(null);
-    only(&d, ErrorCode::UnsupportedFeature, "naming.schemes.fy.eras");
-
-    let e = &Definition::from_json(&d.to_string())
-        .unwrap_err()
-        .into_vec()[0];
-    assert!(e.hint.as_deref().unwrap().contains("0.3"));
+    assert!(Definition::from_json(&d.to_string()).is_ok());
 
     // ADR-0036 leaves first_full unscheduled; the hint for a reserved value says so.
     let mut d = nrf();
@@ -401,9 +391,59 @@ fn unsupported_combination_both_ways() {
         json!({"type": "calendar_months", "month_start_day": 1, "quarters": [3, 3, 3, 3]});
     only(&d, ErrorCode::UnsupportedCombination, "subdivision.type");
 
+    // A week_pattern inside a fixed_date year needs stub (ADR-0024).
     let mut d = fixed_date(1, 1, None, "monday", &[3, 3, 3, 3], "start");
     d["subdivision"] = nrf()["subdivision"].clone();
-    only(&d, ErrorCode::UnsupportedCombination, "subdivision.type");
+    only(&d, ErrorCode::MissingField, "subdivision.stub");
+}
+
+fn stub_year(anchor: Value) -> Value {
+    let mut d = fixed_date(1, 1, None, "sunday", &[3, 3, 3, 3], "start");
+    d["subdivision"] = json!({
+        "type": "week_pattern",
+        "periods": [13, 13, 13, 13],
+        "quarters": [1, 1, 1, 1],
+        "stub": {"anchor": anchor, "absorb": "first_and_last"}
+    });
+    d
+}
+
+#[test]
+fn stub_rules() {
+    let near_april = json!({"month": 4, "day": 1, "rule": "nearest"});
+    assert!(Definition::from_json(&stub_year(near_april.clone()).to_string()).is_ok());
+
+    let mut d = nrf();
+    d["subdivision"]["stub"] = json!({"anchor": near_april.clone(), "absorb": "first_and_last"});
+    only(&d, ErrorCode::StubWithoutFixedYear, "subdivision.stub");
+
+    let mut d = stub_year(near_april.clone());
+    d["subdivision"]["extra_week"] = json!({"period": 4});
+    only(
+        &d,
+        ErrorCode::UnsupportedCombination,
+        "subdivision.extra_week",
+    );
+
+    let mut d = stub_year(near_april.clone());
+    d["subdivision"]["stub"]["absorb"] = json!("last");
+    only(&d, ErrorCode::InvalidValue, "subdivision.stub.absorb");
+
+    let mut d = stub_year(near_april.clone());
+    d["subdivision"]["stub"]["anchor"]["edge"] = json!("end");
+    only(&d, ErrorCode::UnknownField, "subdivision.stub.anchor.edge");
+
+    let mut d = stub_year(near_april);
+    d["subdivision"]["periods"] = json!([13, 13, 13, 12]);
+    only(&d, ErrorCode::WeeksSumMismatch, "subdivision.periods");
+
+    // Period 1 would run to about 1 June, 152 days against a nominal 91.
+    let d = stub_year(json!({"month": 6, "day": 1, "rule": "nearest"}));
+    only(&d, ErrorCode::StubOutOfBounds, "subdivision.stub");
+    // The last Saturday on or before 31 March gives Q1 84 to 90 days, so Q4
+    // has 93 to 100 days, up to 9 more than its nominal 91.
+    let d = stub_year(json!({"month": 3, "day": "last", "rule": "last"}));
+    only(&d, ErrorCode::StubOutOfBounds, "subdivision.stub");
 }
 
 #[test]
@@ -756,7 +796,7 @@ fn exceptions_block_level_errors() {
         ),
         (
             pg_with(|e| e["transition"]["subdivision"]["type"] = json!("anchored")),
-            ErrorCode::UnsupportedFeature,
+            ErrorCode::UnsupportedCombination,
             format!("{h}[0].transition.subdivision.type"),
         ),
         (
@@ -771,7 +811,7 @@ fn exceptions_block_level_errors() {
         ),
         (
             pg_with(|e| e["transition"]["subdivision"]["special_periods"] = json!([])),
-            ErrorCode::UnsupportedFeature,
+            ErrorCode::UnsupportedCombination,
             format!("{h}[0].transition.subdivision.special_periods"),
         ),
         (
@@ -820,8 +860,8 @@ fn exceptions_block_level_errors() {
         ),
         (
             pg_with(|e| e["subdivision"] = nrf()["subdivision"].clone()),
-            ErrorCode::UnsupportedCombination,
-            format!("{h}[0].subdivision.type"),
+            ErrorCode::MissingField,
+            format!("{h}[0].subdivision.stub"),
         ),
         (
             pg_with(|e| e["subdivision"]["quarters"] = json!([6, 6, 1])),
@@ -1176,4 +1216,213 @@ fn majority_tie_covers_a_transition_without_a_majority_year() {
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert_eq!(errors[0].code, ErrorCode::MajorityTie);
     assert_eq!(errors[0].details, Some(Details::Years(vec![2023])));
+}
+
+/// The broadcast calendar's `anchored` subdivision (ADR-0033), with the year
+/// anchor that agrees with it.
+fn broadcast() -> Value {
+    json!({
+        "spec_version": 1,
+        "year": {"type": "week_based", "anchor": {"month": 12, "day": "last", "rule": "last", "edge": "end"}},
+        "week": {"starts_on": "monday", "numbering": "contains_start"},
+        "subdivision": {
+            "type": "anchored",
+            "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+            "anchor": {"day": "last", "rule": "last"},
+            "quarters": [3, 3, 3, 3]
+        },
+        "naming": {"default": "fy", "schemes": {"fy": {"year_number": "end", "templates": {"year": "FY{yyyy}"}}}}
+    })
+}
+
+#[test]
+fn anchored_subdivision_block_checks() {
+    assert!(Definition::from_json(&broadcast().to_string()).is_ok());
+
+    let mut d = broadcast();
+    d["year"] = json!({"type": "fixed_date", "start": {"month": 1, "day": 1}});
+    only(&d, ErrorCode::UnsupportedCombination, "subdivision.type");
+
+    let mut d = broadcast();
+    d["year"] = json!({"type": "table", "boundaries": ["2024-01-01", "2025-01-01"]});
+    only(&d, ErrorCode::UnsupportedCombination, "subdivision.type");
+
+    let mut d = broadcast();
+    d["subdivision"]["months"] = json!([3, 6, 9, 12, 1]);
+    assert_eq!(
+        errors_of(&d),
+        [(ErrorCode::InvalidValue, String::from("subdivision.months"))]
+    );
+
+    let mut d = broadcast();
+    d["subdivision"]["months"] = json!("monthly");
+    only(&d, ErrorCode::InvalidType, "subdivision.months");
+
+    let mut d = broadcast();
+    d["subdivision"]["months"][0] = json!(0);
+    only(&d, ErrorCode::InvalidValue, "subdivision.months[0]");
+
+    let mut d = broadcast();
+    d["subdivision"]["quarters"] = json!([4, 4, 4, 1]);
+    only(&d, ErrorCode::QuartersSumMismatch, "subdivision.quarters");
+
+    let mut d = broadcast();
+    d["subdivision"]["extra_week"] = json!({"period": 12});
+    only(&d, ErrorCode::UnknownField, "subdivision.extra_week");
+
+    let mut d = broadcast();
+    d["subdivision"]["anchor"]["edge"] = json!("end");
+    only(&d, ErrorCode::UnknownField, "subdivision.anchor.edge");
+
+    let mut d = broadcast();
+    d["subdivision"]["anchor"]["rule"] = json!("closest");
+    only(&d, ErrorCode::InvalidValue, "subdivision.anchor.rule");
+
+    let mut d = broadcast();
+    d["subdivision"]["special_periods"] = json!(2);
+    assert!(Definition::from_json(&d.to_string()).is_ok());
+}
+
+#[test]
+fn special_periods_checks() {
+    for n in [1, 4] {
+        let mut d = nrf();
+        d["subdivision"]["special_periods"] = json!(n);
+        assert!(Definition::from_json(&d.to_string()).is_ok());
+    }
+    // null means absent and keeps the canonical form and calendar_id.
+    let mut d = nrf();
+    d["subdivision"]["special_periods"] = json!(null);
+    let with_null = Definition::from_json(&d.to_string()).unwrap();
+    let without = Definition::from_json(&nrf().to_string()).unwrap();
+    assert_eq!(with_null.calendar_id(), without.calendar_id());
+    let mut d = nrf();
+    d["subdivision"]["special_periods"] = json!(2);
+    let with = Definition::from_json(&d.to_string()).unwrap();
+    assert!(with.canonical_json().contains("\"special_periods\":2"));
+    assert_ne!(with.calendar_id(), without.calendar_id());
+
+    for (v, code) in [
+        (json!(0), ErrorCode::InvalidValue),
+        (json!(5), ErrorCode::InvalidValue),
+        (json!(1.5), ErrorCode::InvalidType),
+        (json!("2"), ErrorCode::InvalidType),
+    ] {
+        let mut d = nrf();
+        d["subdivision"]["special_periods"] = v;
+        only(&d, code, "subdivision.special_periods");
+    }
+    let mut d = fixed_date(1, 1, None, "monday", &[3, 3, 3, 3], "start");
+    d["subdivision"]["special_periods"] = json!(3);
+    assert!(Definition::from_json(&d.to_string()).is_ok());
+    d["exceptions"] = json!({"history": [{
+        "from": "2026-01-01",
+        "year": d["year"],
+        "subdivision": {"type": "calendar_months", "month_start_day": 1, "quarters": [3, 3, 3, 3], "special_periods": 9}
+    }]});
+    only(
+        &d,
+        ErrorCode::InvalidValue,
+        "exceptions.history[0].subdivision.special_periods",
+    );
+}
+
+#[test]
+fn rule_conflict_lists_every_conflicting_year_at_the_prefixed_path() {
+    // Care.com's rules as written (ADR-0033): the quarter rule's last
+    // period ends on the Saturday nearest 31 December, the year on the last
+    // Saturday on or before it.
+    let mut care = broadcast();
+    care["week"]["starts_on"] = json!("sunday");
+    care["subdivision"] = json!({
+        "type": "anchored",
+        "months": [3, 6, 9, 12],
+        "anchor": {"day": "last", "rule": "nearest"},
+        "quarters": [1, 1, 1, 1]
+    });
+    let errors = Definition::from_json(&care.to_string())
+        .unwrap_err()
+        .into_vec();
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].code, ErrorCode::RuleConflict);
+    assert_eq!(errors[0].path, "subdivision.anchor");
+    let Some(fiscalclock::Details::Conflicts(years)) = &errors[0].details else {
+        panic!("RULE_CONFLICT without its years");
+    };
+    let d = |s: &str| fiscalclock::Date::parse_iso(s).unwrap();
+    assert!(years.contains(&fiscalclock::RuleConflict {
+        start: d("2024-12-29"),
+        end_exclusive: d("2025-12-28"),
+        subdivision_end_exclusive: Some(d("2026-01-04")),
+    }));
+    assert_eq!(years.len(), 4275);
+    assert_eq!(years.last().unwrap().subdivision_end_exclusive, None);
+
+    // In a history entry the path is prefixed.
+    let mut d = broadcast();
+    d["exceptions"] = json!({"history": [{
+        "from": "2024-01-01",
+        "year": care["year"],
+        "subdivision": care["subdivision"]
+    }]});
+    d["week"]["starts_on"] = json!("sunday");
+    d["year"] = care["year"].clone();
+    d["subdivision"] = json!({"type": "week_pattern", "periods": [13, 13, 13, 13], "quarters": [1, 1, 1, 1], "extra_week": {"period": 4}});
+    let errors = errors_of(&d);
+    assert!(
+        errors.contains(&(
+            ErrorCode::RuleConflict,
+            String::from("exceptions.history[0].subdivision.anchor")
+        )),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn era_checks() {
+    let eras = json!({"year_one": "元", "list": [
+        {"name": "平成", "year_one": 1989, "first_year": 1989},
+        {"name": "令和", "year_one": 2019, "first_year": 2019}
+    ]});
+    let mut d = fixed_date(4, 1, None, "monday", &[3, 3, 3, 3], "start");
+    d["naming"]["schemes"]["fy"]["eras"] = eras.clone();
+    d["naming"]["schemes"]["fy"]["templates"] =
+        json!({"year": "{era}{era_year}年度", "quarter": "{era_year}{era}Q{q}"});
+    let with = Definition::from_json(&d.to_string()).unwrap();
+    assert!(
+        with.canonical_json()
+            .contains("\"eras\":{\"list\":[{\"first_year\":1989")
+    );
+
+    // Templates with eras keep {yyyy} too.
+    d["naming"]["schemes"]["fy"]["templates"]["year"] = json!("{yyyy} {era}{era_year}");
+    assert!(Definition::from_json(&d.to_string()).is_ok());
+
+    for (template, ok) in [
+        ("{era}年度", false),
+        ("{era_year}年度", false),
+        ("FY{yyyy}", true),
+    ] {
+        d["naming"]["schemes"]["fy"]["templates"]["year"] = json!(template);
+        let got = Definition::from_json(&d.to_string());
+        assert_eq!(got.is_ok(), ok, "{template}");
+    }
+    d["naming"]["schemes"]["fy"]["templates"]["year"] = json!("{era}{era_year}年度");
+    let mut e = d.clone();
+    e["naming"]["schemes"]["fy"]["eras"]["list"][0]["year_one"] = json!("1989");
+    only(
+        &e,
+        ErrorCode::InvalidType,
+        "naming.schemes.fy.eras.list[0].year_one",
+    );
+    let mut e = d.clone();
+    e["naming"]["schemes"]["fy"]["eras"]["extra"] = json!(1);
+    only(&e, ErrorCode::UnknownField, "naming.schemes.fy.eras.extra");
+    let mut e = d.clone();
+    e["naming"]["schemes"]["fy"]["eras"]["list"][1]["name"] = json!("");
+    only(
+        &e,
+        ErrorCode::InvalidValue,
+        "naming.schemes.fy.eras.list[1].name",
+    );
 }

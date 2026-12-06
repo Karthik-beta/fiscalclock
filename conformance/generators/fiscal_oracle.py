@@ -14,6 +14,20 @@ positions in that list.
 
 Table years and the `table` subdivision (fiscalclock 0.3.0, ADR-0022) follow the 0.3.0 text of the spec:
 a rule with a `table` subdivision produces only the fiscal years between its first and last entry.
+
+Stub years (a `week_pattern` subdivision with `stub` inside a `fixed_date` year, fiscalclock 0.3.0,
+ADR-0024) follow the 0.3.0 text of the spec: period 1 ends on the anchor date, the middle periods
+are whole weeks, and the last period ends with the fiscal year.
+
+Anchored subdivisions (an `anchored` subdivision inside a `week_based` year, fiscalclock 0.3.0, ADR-0033)
+follow the 0.3.0 text of the spec: period k ends on the week end its anchor rule picks from the k-th
+target date, and RULE_CONFLICT lists every fiscal year whose last period does not end with the year.
+
+Special periods (`subdivision.special_periods`, fiscalclock 0.3.0, ADR-0034) follow the 0.3.0 text of the spec: empty
+periods n + 1 to n + s at the fiscal year's end_exclusive, in the last quarter, never located, never shifted.
+
+Eras (`naming.schemes.*.eras`, fiscalclock 0.3.0, ADR-0037) follow the 0.3.0 text of the spec: `{era}` and `{era_year}` name
+the era whose first_year is the last on or before the year number, and parse matches an era label only if that era labels it.
 """
 
 from __future__ import annotations
@@ -114,6 +128,7 @@ class Rule:
         self.kind = year["type"]
         self.sub_kind = sub["type"]
         self.quarters = list(sub["quarters"])
+        self.special = sub.get("special_periods") or 0
         # The listed period starts of a table subdivision; the rule's years lie between its first and last entry.
         self.table = [parse_iso(b) for b in sub["boundaries"]] if self.sub_kind == "table" else None
         if self.kind == "table":
@@ -131,14 +146,28 @@ class Rule:
                 self.period_weeks = list(sub["periods"])
                 self.extra_period = sub["extra_week"]["period"]
                 assert sum(self.period_weeks) == 52 and sum(self.quarters) == len(self.period_weeks)
+            elif self.sub_kind == "anchored":
+                self.months = list(sub["months"])
+                self.anchor = sub["anchor"]
+                # Every period ends on the day before the week start, as for edge "end" (ADR-0033).
+                self.qual_end = (week_start - 1) % 7
+                assert len(self.months) in (4, 12) and sum(self.quarters) == len(self.months)
             else:
                 assert self.sub_kind == "table"
         else:
             self.month = year["start"]["month"]
             self.day = year["start"]["day"]
             self.short_month = year.get("short_month")
+            self.stub = None
             if self.sub_kind == "calendar_months":
                 assert sub["month_start_day"] == self.day and sum(self.quarters) == 12
+            elif self.sub_kind == "week_pattern":
+                self.stub = sub["stub"]["anchor"]
+                assert sub["stub"]["absorb"] == "first_and_last" and "extra_week" not in sub
+                self.period_weeks = list(sub["periods"])
+                assert sum(self.period_weeks) == 52 and sum(self.quarters) == len(self.period_weeks)
+                # Period 1 ends on the day before the week start, as for edge "end".
+                self.stub_qual = (week_start - 1) % 7
             else:
                 assert self.sub_kind == "table"
         self._bounds: dict[int, tuple[int, int]] = {}
@@ -153,6 +182,102 @@ class Rule:
         if self.rule == "first":
             return after
         return before if t - before <= 3 else after
+
+    def stub_end(self, s: int) -> int:
+        """The last day of period 1 of the stub year starting on ordinal s.
+
+        The target is the first (stub month, stub day) on or after s; the qualifying weekday is
+        picked from it by the stub rule, counting days directly rather than with weekday offsets.
+        """
+        a = self.stub
+        first = date.fromordinal(s)
+        y = first.year
+        while True:
+            d = days_in_month(y, a["month"]) if a["day"] == "last" else a["day"]
+            t = ymd_ord(y, a["month"], d)
+            if t >= s:
+                break
+            y += 1
+        candidates = [t + n for n in range(-6, 7) if weekday_of(t + n) == self.stub_qual]
+        before = max(c for c in candidates if c <= t)
+        after = min(c for c in candidates if c >= t)
+        if a["rule"] == "last":
+            return before
+        if a["rule"] == "first":
+            return after
+        return before if t - before < after - t or before == after else after
+
+    def stub_starts(self, k: int) -> list[int]:
+        """Each period's first day in the stub year with key k, then the year's end_exclusive."""
+        s, e = self.bounds(k)
+        out, cur = [s], self.stub_end(s) + 1
+        for w in self.period_weeks[1:-1]:
+            out.append(cur)
+            cur += 7 * w
+        return out + [cur, e]
+
+    def anchored_starts(self, s: int) -> list[int | None]:
+        """Each period's first day in the anchored year starting on ordinal s, then the day after the last period.
+
+        An entry is None, and the list stops, when a target or period end falls after 9999-12-31.
+
+        Walks forward one day at a time to each target date (the next day in the target month with the anchor's
+        day number), then picks the week end from the days around it.
+        """
+        a, out, o = self.anchor, [s], s
+        for i, m in enumerate(self.months):
+            if i > 0:
+                o += 1  # strictly after the previous target
+            while True:
+                if o > date.max.toordinal():
+                    return out + [None]
+                d = date.fromordinal(o)
+                want = days_in_month(d.year, m) if a["day"] == "last" else a["day"]
+                if d.month == m and d.day == want:
+                    break
+                o += 1
+            near = [o + n for n in range(-6, 7) if weekday_of(o + n) == self.qual_end]
+            before = max(c for c in near if c <= o)
+            after = min(c for c in near if c >= o)
+            if a["rule"] == "last":
+                end = before
+            elif a["rule"] == "first":
+                end = after
+            else:
+                end = before if o - before < after - o or before == after else after
+            if end + 1 > date.max.toordinal():
+                return out + [None]
+            out.append(end + 1)
+        return out
+
+    def anchored_errors(self, base: str) -> list[FiscalError]:
+        """RULE_CONFLICT of ADR-0033 over every fiscal year in the supported range, with every conflicting year in details."""
+        years = []
+        for k in range(-1, 10002):
+            s, e = self.bounds(k)
+            if s < MIN_ORD or e - 1 > MAX_ORD:
+                continue
+            st = self.anchored_starts(s)
+            if st[-1] is None:
+                years.append({"start": iso(s), "end_exclusive": iso(e), "subdivision_end_exclusive": None})
+            elif st[-1] != e or any(b <= a for a, b in zip(st, st[1:])):
+                years.append({"start": iso(s), "end_exclusive": iso(e), "subdivision_end_exclusive": iso(st[-1])})
+        if years:
+            return [FiscalError("RULE_CONFLICT", base + "subdivision.anchor", {"years": years})]
+        return []
+
+    def stub_errors(self, base: str) -> list[FiscalError]:
+        """The seven-day bound of ADR-0024 over every fiscal year in the supported range."""
+        first_nominal, last_nominal = 7 * self.period_weeks[0], 7 * self.period_weeks[-1]
+        for k in range(0, 10001):
+            s, e = self.bounds(k)
+            if s < MIN_ORD or e - 1 > MAX_ORD:
+                continue
+            st = self.stub_starts(k)
+            first, last = st[1] - st[0], st[-1] - st[-2]
+            if first <= 0 or abs(first - first_nominal) >= 7 or last <= 0 or abs(last - last_nominal) >= 7:
+                return [FiscalError("STUB_OUT_OF_BOUNDS", base + "subdivision.stub")]
+        return []
 
     def adjusted(self, y: int, m: int, d: int) -> int:
         dim = days_in_month(y, m)
@@ -281,6 +406,10 @@ class Calendar:
         for r, rule in enumerate(self.rules):
             if rule.table is not None:
                 errors += rule.table_errors("" if r == 0 else f"exceptions.history[{r - 1}].")
+            if getattr(rule, "stub", None) is not None:
+                errors += rule.stub_errors("" if r == 0 else f"exceptions.history[{r - 1}].")
+            if rule.sub_kind == "anchored":
+                errors += rule.anchored_errors("" if r == 0 else f"exceptions.history[{r - 1}].")
         for i, ch in enumerate(self.history):
             base = f"exceptions.history[{i}]"
             prev, own = self.rules[i], self.rules[i + 1]
@@ -368,7 +497,12 @@ class Calendar:
         fy = self.seq[k]
         if fy.regime is None:
             return fy.transition["type"] == "week_pattern"
-        return self.rules[fy.regime].sub_kind == "week_pattern"
+        return self.rules[fy.regime].sub_kind in ("week_pattern", "anchored")
+
+    def whole_weeks(self, k: int) -> bool:
+        """Whether every period of fiscal year k is whole weeks, so that `weeks` is set: week_pattern without a stub."""
+        fy = self.seq[k]
+        return self.week_pattern(k) and (fy.regime is None or self.rules[fy.regime].kind == "week_based")
 
     # Year numbers -------------------------------------------------------
 
@@ -456,15 +590,18 @@ class Calendar:
     def _make_spans(self, k: int, level: str) -> list[Span]:
         fy = self.seq[k]
         s, e = fy.start, fy.end
-        pattern = self.week_pattern(k)
+        pattern = self.whole_weeks(k)
         if level == "year":
-            long_year = pattern and fy.regime is not None and (e - s) // 7 == 53
+            # Only a week_pattern regime has an extra week; an anchored year of 53 weeks has none (ADR-0033).
+            long_year = pattern and fy.regime is not None and self.rules[fy.regime].sub_kind == "week_pattern" and (e - s) // 7 == 53
             return [Span("year", None, s, e, (e - s) // 7 if pattern else None, long_year)]
         if level == "week":
             return self._week_spans(k)
         periods = self._period_spans(k)
         if level == "period":
-            return periods
+            special = 0 if fy.regime is None else self.rules[fy.regime].special
+            n = len(periods)
+            return periods + [Span("period", n + j, e, e, 0 if pattern else None, False) for j in range(1, special + 1)]
         quarters = self.rules[fy.regime].quarters if fy.regime is not None else fy.transition["quarters"]
         out, i = [], 0
         for q, n in enumerate(quarters, start=1):
@@ -503,6 +640,14 @@ class Calendar:
             i0, i1 = bisect.bisect_left(t, s), bisect.bisect_left(t, e)
             assert t[i0] == s and t[i1] == e
             return [Span("period", j + 1, t[i0 + j], t[i0 + j + 1], None, False) for j in range(i1 - i0)]
+        if rule.sub_kind == "anchored":
+            st = rule.anchored_starts(s)
+            assert st[-1] == e
+            return [Span("period", i + 1, st[i], st[i + 1], (st[i + 1] - st[i]) // 7, False) for i in range(len(st) - 1)]
+        if getattr(rule, "stub", None) is not None:
+            st = rule.stub_starts(fy.key)
+            assert st[0] == s and st[-1] == e and all(a < b for a, b in zip(st, st[1:]))
+            return [Span("period", i + 1, st[i], st[i + 1], None, False) for i in range(len(st) - 1)]
         if rule.kind == "week_based":
             long_year = (e - s) // 7 == 53
             out, cur = [], s
@@ -525,10 +670,10 @@ class Calendar:
         """Week 1 runs from the year's first day to the day before the next week start; the last week ends with the year."""
         fy = self.seq[k]
         s, e = fy.start, fy.end
-        pattern = self.week_pattern(k)
+        pattern = self.whole_weeks(k)
         rule = self.rules[fy.regime] if fy.regime is not None else None
         extra_idx = None
-        if rule is not None and rule.sub_kind == "week_pattern" and (e - s) // 7 == 53:
+        if rule is not None and rule.kind == "week_based" and rule.sub_kind == "week_pattern" and (e - s) // 7 == 53:
             extra_idx = sum(rule.period_weeks[: rule.extra_period]) + 1
         out, cur, i = [], s, 1
         while cur < e:
@@ -538,7 +683,7 @@ class Calendar:
             cur, i = nxt, i + 1
         if pattern:
             assert all(w.end - w.start == 7 for w in out)
-        if rule is not None and rule.sub_kind == "calendar_months":
+        if rule is not None and rule.kind == "fixed_date" and rule.sub_kind != "table":
             assert 53 <= len(out) <= 54
         return out
 
@@ -599,8 +744,17 @@ class Calendar:
         out["day_of_week"] = (weekday_of(o) - self.week_start) % 7 + 1
         return out
 
+    def special(self, k: int) -> int:
+        """The number of special periods of fiscal year k (none in a transition)."""
+        fy = self.seq[k]
+        return 0 if fy.regime is None else self.rules[fy.regime].special
+
     def count(self, k: int, level: str) -> int:
-        return len(self.spans(k, level))
+        """The number of regular quarters, periods or weeks: special periods are not counted."""
+        return len(self.spans(k, level)) - (self.special(k) if level == "period" else 0)
+
+    def is_special(self, k: int, sp: Span) -> bool:
+        return sp.level == "period" and sp.index > self.count(k, "period")
 
     def shift(self, p: dict, n: int) -> dict:
         """Steps through the sequence of fiscal years, and through each year's own quarters, periods or weeks."""
@@ -611,6 +765,8 @@ class Calendar:
             if not self.in_range(k + n):
                 raise FiscalError("OUT_OF_RANGE", "n")
             return self.period_value(k + n, self.spans(k + n, "year")[0])
+        if self.is_special(k, sp):
+            raise FiscalError("INVALID_ARGUMENT", "period")
         idx = sp.index + n
         while idx > self.count(k, sp.level):
             idx -= self.count(k, sp.level)
@@ -633,6 +789,8 @@ class Calendar:
         }.get(sp.level)
         if up is None:
             raise FiscalError("INVALID_ARGUMENT", "period")
+        if self.is_special(k, sp):
+            return self.period_value(k, self.spans(k, "quarter")[-1])
         (par,) = [x for x in self.spans(k, up) if x.start <= sp.start < x.end]
         return self.period_value(k, par)
 
@@ -643,7 +801,9 @@ class Calendar:
         if not self.week_pattern(k) and level == "week" and sp.level in ("quarter", "period"):
             raise FiscalError("LEVEL_NOT_NESTED", "level")
         assert LEVELS.index(level) > LEVELS.index(sp.level)
-        return [self.period_value(k, x) for x in self.spans(k, level) if sp.start <= x.start < sp.end]
+        # A special period lies at the year's end, inside the year and its last quarter.
+        out = [x for x in self.spans(k, level) if sp.start <= x.start < sp.end or (x.start == x.end == sp.end == self.seq[k].end and sp.start < sp.end)]
+        return [self.period_value(k, x) for x in out]
 
     def years(self, first: int, last: int) -> list[dict]:
         """Every fiscal year whose number lies in [first, last]; empty only where numbers are skipped."""
@@ -659,10 +819,28 @@ class Calendar:
 
     # Labels --------------------------------------------------------------
 
-    def _fill(self, template: str, number: int, k: int, sp: Span) -> str:
+    @staticmethod
+    def era_of(eras: dict, number: int) -> dict | None:
+        """The era that labels year number `number`: the last listed era whose first_year is on or before it."""
+        found = None
+        for era in eras["list"]:
+            if era["first_year"] <= number:
+                found = era
+        return found
+
+    def _fill(self, template: str, number: int, k: int, sp: Span, eras: dict | None = None) -> str:
         if "{yyyy}" in template and not 1 <= number <= 9999:
             raise FiscalError("OUT_OF_RANGE", "period")
+        era_name = era_year = ""
+        if "{era}" in template:
+            era = self.era_of(eras, number)
+            if era is None:
+                raise FiscalError("ERA_NOT_DEFINED", "period")
+            n = number - era["year_one"] + 1
+            era_name, era_year = era["name"], eras["year_one"] if n == 1 else str(n)
         values = {
+            "era": era_name,
+            "era_year": era_year,
             "yyyy": "%04d" % number,
             "yy": "%02d" % (number % 100),
             "yy_next": "%02d" % ((number + 1) % 100),
@@ -681,11 +859,14 @@ class Calendar:
         template = self.schemes[name]["templates"].get(sp.level)
         if template is None:
             raise FiscalError("TEMPLATE_MISSING", "period")
-        return {"label": self._fill(template, self.scheme_number(k, name), k, sp), "scheme": name}
+        return {"label": self._fill(template, self.scheme_number(k, name), k, sp, self.schemes[name].get("eras")), "scheme": name}
 
     @staticmethod
-    def _compile(template: str) -> re.Pattern:
+    def _compile(template: str, eras: dict | None = None) -> re.Pattern:
         widths = {"yyyy": "[0-9]{4}", "yy": "[0-9]{2}", "yy_next": "[0-9]{2}", "yy_end": "[0-9]{2}", "q": "[1-9][0-9]?", "pp": "[0-9]{2}", "ww": "[0-9]{2}"}
+        if eras is not None:
+            widths["era"] = "|".join(re.escape(e["name"]) for e in eras["list"])
+            widths["era_year"] = re.escape(eras["year_one"]) + "|[1-9][0-9]{0,8}"
         out, pos = [], 0
         for m in re.finditer(r"\{([a-z_]+)\}", template):
             out.append(re.escape(template[pos : m.start()]))
@@ -706,11 +887,18 @@ class Calendar:
                 template = sc["templates"].get(level)
                 if template is None:
                     continue
-                m = self._compile(template).fullmatch(label)
+                m = self._compile(template, sc.get("eras")).fullmatch(label)
                 if not m:
                     continue
                 g = m.groupdict()
-                if "yyyy" in g:
+                if "era" in g:
+                    eras = sc["eras"]
+                    (era,) = [e for e in eras["list"] if e["name"] == g["era"]]
+                    n = 1 if g["era_year"] == eras["year_one"] else int(g["era_year"])
+                    number = era["year_one"] + n - 1
+                    if self.era_of(eras, number) is not era or ("yyyy" in g and int(g["yyyy"]) != number):
+                        continue
+                elif "yyyy" in g:
                     number = int(g["yyyy"])
                 else:
                     pivot = sc["century_pivot"]
@@ -739,7 +927,7 @@ class Calendar:
                 found.append((sp.start, name, level, self.period_value(k, sp)))
         merged = {}
         for start, name, level, value in found:
-            merged.setdefault((level, start), (start, name, level, value))
+            merged.setdefault((level, start, value["index"]), (start, name, level, value))
         cands = sorted(merged.values(), key=lambda c: (c[0], c[1]))
         if not cands:
             raise FiscalError("OUT_OF_RANGE" if matched_outside and not matched_inside else "LABEL_NOT_RECOGNISED", "label")
@@ -797,7 +985,11 @@ class Calendar:
                 "week_is_extra_week": w["has_extra_week"],
             }
             for name, level in self.label_columns():
-                row[f"label_{name}_{level}"] = self.format(loc[level], name)["label"]
+                try:
+                    row[f"label_{name}_{level}"] = self.format(loc[level], name)["label"]
+                except FiscalError as err:
+                    assert err.code in ("ERA_NOT_DEFINED", "OUT_OF_RANGE")
+                    row[f"label_{name}_{level}"] = None
             rows.append(row)
         return rows
 

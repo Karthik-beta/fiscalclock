@@ -27,8 +27,8 @@ Every operation is defined once, in the Rust core, as JSON in and JSON out. The 
 | `index` | 1-based position within the fiscal year; `null` for a year. |
 | `start`, `end_exclusive`, `last_day` | Bounds. |
 | `days` | Number of days. |
-| `weeks` | Number of weeks, the period's `days` divided by 7, when the subdivision of the period's fiscal year is `week_pattern` (a `week_based` year, or a `week_pattern` transition); `null` otherwise, including for a `table` subdivision. |
-| `has_extra_week` | For a year, quarter or period: true when it contains the extra week. For a week: true when it is the extra week. Only a 371-day year of a `week_based` regime whose subdivision is `week_pattern` has an extra week (a `table` subdivision has none), so this is always false in `fixed_date` years and in every period of a transition. |
+| `weeks` | Number of weeks, the period's `days` divided by 7, when the subdivision of the period's fiscal year is `week_pattern` or `anchored` in a `week_based` year, or a `week_pattern` transition; `null` otherwise, including for a `table` subdivision and for every period of a stub year, whose first and last periods are not whole weeks. |
+| `has_extra_week` | For a year, quarter or period: true when it contains the extra week. For a week: true when it is the extra week. Only a 371-day year of a `week_based` regime whose subdivision is `week_pattern` has an extra week (a `table` or `anchored` subdivision has none), so this is always false in `fixed_date` years and in every period of a transition. |
 
 ### Location
 
@@ -48,7 +48,7 @@ Returned by `locate`.
 
 - `code` is stable and listed in the [error catalogue](#error-catalogue). Code and path must match across languages; `message` and `hint` are produced by the core and are therefore also identical, but tests must not depend on their wording.
 - `path` is the JSON path of the offending field in dotted form with `[i]` for array indexes, such as `naming.schemes.fy.templates.year` or `subdivision.periods[3]`. An empty string means the whole input. For operation arguments, `path` names the argument, such as `date`.
-- `details` is `null` or an object. `AMBIGUOUS_LABEL` puts its candidates here as `{"candidates":[…]}` (see [`parse`](#parse)). `YEAR_NUMBER_COLLISION` and `MAJORITY_TIE` put the affected years here as `{"years":[…]}`, as described in [Year numbers must be unique](definition-v1.md#year-numbers-must-be-unique). Every other code has `details: null`.
+- `details` is `null` or an object. `AMBIGUOUS_LABEL` puts its candidates here as `{"candidates":[…]}` (see [`parse`](#parse)). `YEAR_NUMBER_COLLISION` and `MAJORITY_TIE` put the affected years here as `{"years":[…]}`, as described in [Year numbers must be unique](definition-v1.md#year-numbers-must-be-unique). `RULE_CONFLICT` puts every conflicting fiscal year here as `{"years":[{"start":"…","end_exclusive":"…","subdivision_end_exclusive":"…"},…]}`, as described in [Cross-block checks](definition-v1.md#cross-block-checks). Every other code has `details: null`.
 
 Paths for common errors:
 
@@ -68,12 +68,15 @@ Paths for common errors:
 | `SUBDIVISION_YEAR_MISMATCH` for a `week_pattern` transition | `exceptions.history[i].transition.subdivision.type` |
 | `QUARTERS_SUM_MISMATCH` for a transition | `exceptions.history[i].transition.subdivision.quarters` |
 | `WEEKS_SUM_MISMATCH` for a transition | `exceptions.history[i].transition.subdivision.periods` |
+| `STUB_WITHOUT_FIXED_YEAR`, `STUB_OUT_OF_BOUNDS` | `subdivision.stub` |
+| `RULE_CONFLICT` | `subdivision.anchor` |
+| `UNSUPPORTED_COMBINATION` for `extra_week` in a stub year | `subdivision.extra_week` |
 | An invalid scheme name | `naming.schemes.<name>` |
 | `PERIOD_NOT_FOUND` from `period` for an index the fiscal year does not have | `index` (`OUT_OF_RANGE` from `period` is at `year`) |
 | `PERIOD_NOT_FOUND` from `period` for a year number between the first and last supported numbers that no fiscal year has (a number skipped at a change of rule) | `year` |
 | Any error about a `period` argument, including `PERIOD_NOT_FOUND` from `shift` and `INVALID_ARGUMENT` from `parent` for a year | `period` |
 | `OUT_OF_RANGE` from `shift` | `n` |
-| `TEMPLATE_MISSING`, and `OUT_OF_RANGE` from `format` | `period` |
+| `TEMPLATE_MISSING`, `ERA_NOT_DEFINED`, and `OUT_OF_RANGE` from `format` | `period` |
 | `SCHEME_NOT_FOUND` from `format` | `scheme` |
 | `LABEL_NOT_RECOGNISED` and `AMBIGUOUS_LABEL` from `parse` | `label` |
 | `OUT_OF_RANGE` from `locate` and `explain` | `date` |
@@ -102,11 +105,11 @@ A failed operation returns `{"errors":[Error, …]}`. Validation reports every e
 | `validate` | `definition` | `{"ok":true,"calendar_id":"…","canonical":"…"}` or errors. `FiscalCalendar::call_json("validate", args)` runs on a definition that is already valid, so it returns the `ok` result and ignores `args` once they parse as a JSON object. |
 | `locate` | `date` | Location |
 | `period` | `level`, `year`, `index` (omit or `null` for a year) | Period, or `PERIOD_NOT_FOUND` |
-| `shift` | `period`, `n` (integer) | The period `n` steps away at the same level, crossing years as needed |
+| `shift` | `period`, `n` (integer) | The period `n` steps away at the same level, crossing years as needed. Special periods are skipped, and shifting a special period is `INVALID_ARGUMENT` at `period` ([Special periods](#special-periods)). |
 | `parent` | `period` | The enclosing period one level up: week → period when the subdivision of the week's fiscal year is `week_pattern` (a `week_based` year or a `week_pattern` transition), week → year otherwise (a `calendar_months` or `table` subdivision, or a `calendar_months` transition), period → quarter, quarter → year. A year has no parent (`INVALID_ARGUMENT`). |
 | `children` | `period`, `level` | Periods at `level` inside `period`, in order. `week` children of a quarter or period are `LEVEL_NOT_NESTED` unless the subdivision of its fiscal year is `week_pattern`, because weeks cross period boundaries in a `calendar_months` or `table` subdivision and in a `calendar_months` transition. |
 | `years` | `from`, `to` (fiscal year numbers, inclusive, `from` ≤ `to`, at most 10,000 years: `to` − `from` + 1 ≤ 10,000) | Array of the year Periods whose numbers lie in [`from`, `to`], in order. It is empty only when every number in the range is skipped at a change of rule. |
-| `format` | `period`, `scheme` (optional) | `{"label":"…","scheme":"…"}`, or `TEMPLATE_MISSING` when the scheme has no template for the level, or `SCHEME_NOT_FOUND` |
+| `format` | `period`, `scheme` (optional) | `{"label":"…","scheme":"…"}`, or `TEMPLATE_MISSING` when the scheme has no template for the level, or `ERA_NOT_DEFINED` when no era labels the year, or `SCHEME_NOT_FOUND` |
 | `parse` | `label` | Period, or `AMBIGUOUS_LABEL`, or `LABEL_NOT_RECOGNISED` |
 | `dimension` | `start`, `end_exclusive` (`start` ≤ `end_exclusive`, at most 146,097 days, which is 400 years) | Array of rows, see below; an empty range gives `[]` |
 | `dimension_csv` | `start`, `end_exclusive` | The same rows as CSV text |
@@ -125,6 +128,19 @@ A `period` argument is a Period value or its coordinates `{"level","year","index
 3. An `index` is given for a year, or none is given for a quarter, period or week: `INVALID_ARGUMENT` at `index`.
 4. The fiscal year has no quarter, period or week with that `index`: `PERIOD_NOT_FOUND` at `index`.
 
+### Special periods
+
+A definition with `subdivision.special_periods` *s* ([`definition-v1.md`](definition-v1.md#special-periods), [ADR-0034](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0034-special-periods)) gives each fiscal year of that rule *s* special periods after its *n* regular periods. Special period *j* is the period with index *n* + *j*:
+
+- Its `start` and `end_exclusive` are both the fiscal year's `end_exclusive`, so `days` is 0, `last_day` is the day before `start`, `weeks` is 0 where `weeks` is set and `null` otherwise, and `has_extra_week` is false.
+- `period("period", year, n + j)` returns it, and `PERIOD_NOT_FOUND` starts after index *n* + *s*.
+- `children` of the year, and of the last quarter, at the `period` level lists it after period *n*; its own `children` at the `week` level are empty. Its `parent` is the last quarter.
+- `locate` and `explain` never return it, because it holds no date, and `dimension` has no row for it.
+- `format` labels it with the scheme's `period` template, and `parse` finds it the same way.
+- `shift` counts regular periods only: shifting period *n* by 1 gives period 1 of the next fiscal year. Shifting a special period, by any `n`, is `INVALID_ARGUMENT` at `period`.
+
+`parse` treats two matches as the same candidate when they have the same level, `start` and `index`, so two special periods of one year stay distinct.
+
 ### Calendars whose rule changes
 
 A definition with `exceptions` has a sequence of fiscal years in which the year rule changes, possibly through a transition year ([Timeline](definition-v1.md#timeline)). Every output keeps the shape described in this document. Every definition that fiscalclock 0.1.0 accepts keeps its meaning, canonical form and `calendar_id`, and every successful output is byte-identical. Definitions that 0.1.0 rejected may now be valid (`exceptions`, `{yy_end}`), and some messages and hints changed (reserved features now name 0.3).
@@ -139,14 +155,15 @@ A definition with `exceptions` has a sequence of fiscal years in which the year 
 
 ### `parse`
 
-1. Each template of each scheme is compiled to an exact, case-sensitive pattern. `{yyyy}` matches 4 digits, `{yy}`, `{yy_next}` and `{yy_end}` 2 digits, `{pp}` and `{ww}` 2 digits, and `{q}` a digit 1–9 optionally followed by a second digit (no leading zero).
-2. A template *matches* the label when its pattern matches the whole label. Each match names a fiscal year number: the value of `{yyyy}`, or, in a template without `{yyyy}`, the value of `{yy}` resolved through the scheme's `century_pivot`, with the scheme's `offset` removed. The match is *out of range* when that number is below the first or above the last supported year number under that scheme (also without `offset`), and *in range* otherwise. A number skipped at a change of rule lies between the first and last supported numbers, so a match that names it is in range.
+1. Each template of each scheme is compiled to an exact, case-sensitive pattern. `{yyyy}` matches 4 digits, `{yy}`, `{yy_next}` and `{yy_end}` 2 digits, `{pp}` and `{ww}` 2 digits, and `{q}` a digit 1–9 optionally followed by a second digit (no leading zero). `{era}` matches the name of any era of the scheme, and `{era_year}` the scheme's `eras.year_one` text, which means 1, or 1 to 9 digits without a leading zero.
+2. A template *matches* the label when its pattern matches the whole label. Each match names a fiscal year number: in a template with `{era}`, the era's `year_one` plus the value of `{era_year}` minus one, with the scheme's `offset` removed; otherwise the value of `{yyyy}`, or, in a template without `{yyyy}`, the value of `{yy}` resolved through the scheme's `century_pivot`, with the scheme's `offset` removed. The match is *out of range* when that number is below the first or above the last supported year number under that scheme (also without `offset`), and *in range* otherwise. A number skipped at a change of rule lies between the first and last supported numbers, so a match that names it is in range.
 3. An in-range match yields a candidate when its values are consistent, that is, when all of these hold:
    - a fiscal year has the year number the match names;
    - the value of `{q}`, `{pp}` or `{ww}` is between 1 and the number of quarters, periods or weeks in that fiscal year;
    - when `{yyyy}` and `{yy}` both appear, `{yy}` equals `{yyyy}` mod 100;
    - when `{yy_next}` appears, it equals (`{yyyy}` + 1) mod 100, or, in a template without `{yyyy}`, (the year that `century_pivot` resolves `{yy}` to + 1) mod 100;
-   - when `{yy_end}` appears, it equals the calendar year of that fiscal year's last day mod 100.
+   - when `{yy_end}` appears, it equals the calendar year of that fiscal year's last day mod 100;
+   - when `{era}` appears, the era it matched is the era that labels that year number, and any `{yyyy}` or `{yy}` names the same number.
 
    These checks run only on an in-range match, so a match that names a year outside the range is out of range whatever its two-digit years say. A match that names a skipped number yields no candidate, because no fiscal year has that number. An out-of-range match yields no candidate.
 4. Candidates that denote the same period (same level and start) are merged.
@@ -170,7 +187,7 @@ One row per day in `[start, end_exclusive)`. Columns, in order:
 | `year_has_extra_week`, `period_has_extra_week` | boolean | `has_extra_week` of the day's year and period. |
 | `week_is_extra_week` | boolean | `has_extra_week` of the day's week: true when the day is in the extra week. |
 
-The fixed columns are never `null`. They are followed by one `label_<scheme>_<level>` column for every template, ordered by scheme name and then by level (`year`, `quarter`, `period`, `week`). A label that cannot be formatted, such as a `{yyyy}` year number outside 1–9999, is `null` in JSON and an empty field in CSV.
+The fixed columns are never `null`. They are followed by one `label_<scheme>_<level>` column for every template, ordered by scheme name and then by level (`year`, `quarter`, `period`, `week`). A label that cannot be formatted, such as a `{yyyy}` year number outside 1–9999 or a year that no era labels, is `null` in JSON and an empty field in CSV.
 
 In JSON each row is an object with those keys in that order. CSV output follows RFC 4180 with a header row (present even when there are no rows), `\n` line endings, a final newline, booleans as `true`/`false`, and fields quoted only when they contain a comma, quote or line break.
 
@@ -185,7 +202,7 @@ In JSON each row is an object with those keys in that order. CSV output follows 
 | `INVALID_VALUE` | validate | A value is outside its allowed set or range. |
 | `UNSUPPORTED_SPEC_VERSION` | validate | `spec_version` is not 1. |
 | `UNSUPPORTED_FEATURE` | validate | A reserved part of the format is used; the hint names the planned release, or says that none is scheduled. |
-| `UNSUPPORTED_COMBINATION` | validate | A subdivision type is not valid inside the year type. |
+| `UNSUPPORTED_COMBINATION` | validate | A subdivision type is not valid inside the year type, or `extra_week` is given in a stub year, which has no 53rd week. |
 | `WEEKS_SUM_MISMATCH` | validate | `periods` does not sum to 52, or a `week_pattern` transition's `periods` does not sum to the transition's number of weeks. |
 | `QUARTERS_SUM_MISMATCH` | validate | `quarters` does not sum to the number of periods, which for a `calendar_months` transition is its number of months, and for a `table` subdivision the number of listed periods in each fiscal year. |
 | `EXTRA_WEEK_MISSING` | validate | A week-based year has no `extra_week`. |
@@ -193,6 +210,9 @@ In JSON each row is an object with those keys in that order. CSV output follows 
 | `SHORT_MONTH_POLICY_MISSING` | validate | `start.day` is 29–31 and `short_month` is absent. |
 | `SUBDIVISION_YEAR_MISMATCH` | validate | `month_start_day` differs from `year.start.day`; or a `table` subdivision's first or last boundary is not a fiscal year boundary, or a fiscal year boundary between them is not listed; or a transition's subdivision does not fit its dates: a `calendar_months` transition's `month_start_day` differs from the day of `transition.start` or of `from`, or a `week_pattern` transition does not start on `week.starts_on` or is not a whole number of weeks. |
 | `TABLE_NOT_INCREASING` | validate | An entry of a `table` year's or `table` subdivision's `boundaries` is on or before the entry before it. |
+| `STUB_WITHOUT_FIXED_YEAR` | validate | `subdivision.stub` is given in a `week_based` year, which has no partial weeks. |
+| `STUB_OUT_OF_BOUNDS` | validate | In some fiscal year of the supported range, the first or last period of a stub year is empty, or differs from its length in `periods` by seven days or more. |
+| `RULE_CONFLICT` | validate | In some fiscal year of the supported range, an `anchored` subdivision's last period does not end with the year, or one of its periods is empty; every such year in `details`. |
 | `DEFAULT_SCHEME_MISSING` | validate | `naming.default` is not a scheme name. |
 | `INVALID_TEMPLATE` | validate | A template has no year placeholder, an unknown or misplaced placeholder, or unbalanced braces. |
 | `CENTURY_PIVOT_MISSING` | validate | A two-digit year template has no `century_pivot`. |
@@ -202,11 +222,12 @@ In JSON each row is an object with those keys in that order. CSV output follows 
 | `CHANGE_NOT_ON_BOUNDARY` | validate | A history entry's change point is not the first day of a fiscal year under the previous regime's rule, or its `from` is not the first day of a fiscal year under its own rule. |
 | `INVALID_DATE` | any date argument | Not a valid `YYYY-MM-DD` civil date. |
 | `TIMESTAMP_REJECTED` | bindings | A timestamp type (`datetime.datetime`, pandas `Timestamp`, JS `Date`, `Temporal.PlainDateTime`, `Temporal.ZonedDateTime` or `Temporal.Instant`) was passed. The hint says to convert it to a date in the intended time zone first. |
-| `INVALID_ARGUMENT` | any | An argument is missing, of the wrong type or out of its allowed range. |
+| `INVALID_ARGUMENT` | any | An argument is missing, of the wrong type or out of its allowed range, or names a period the operation cannot act on, such as a special period passed to `shift`. |
 | `OUT_OF_RANGE` | any | The fiscal year involved is outside the supported range. |
 | `PERIOD_NOT_FOUND` | period, shift, parent, children, format | No period has those coordinates. |
 | `LEVEL_NOT_NESTED` | children | The requested level does not nest inside the period. |
 | `SCHEME_NOT_FOUND` | format | No scheme has that name. |
 | `TEMPLATE_MISSING` | format | The scheme has no template for the period's level. |
+| `ERA_NOT_DEFINED` | format | The template has `{era}`, and no era of the scheme labels the period's fiscal year, because its number is before the first era's `first_year` ([Eras](definition-v1.md#eras)). |
 | `LABEL_NOT_RECOGNISED` | parse | No template matches the label. |
 | `AMBIGUOUS_LABEL` | parse | More than one period matches; candidates in `details`. |

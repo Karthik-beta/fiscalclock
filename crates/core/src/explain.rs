@@ -137,6 +137,57 @@ impl FiscalCalendar {
                     ),
                 )
             }
+            Division::Stub { week_totals, .. } => {
+                let base = nth_size(week_totals, k);
+                let n = fy.count(Level::Period);
+                let period = if k == 1 {
+                    format!(
+                        "period 1 runs from the fiscal year's first day to the anchor date that subdivision.stub gives, nominally {base} weeks"
+                    )
+                } else if k == n {
+                    format!(
+                        "period {k} runs from the end of period {} to the fiscal year's last day, nominally {base} weeks",
+                        k - 1
+                    )
+                } else {
+                    format!("period {k} has {base} weeks")
+                };
+                (
+                    period,
+                    format!(
+                        "weeks start on {}; week 1 runs from the fiscal year's first day to the day before the next {}",
+                        ws.title(),
+                        ws.title()
+                    ),
+                )
+            }
+            Division::Anchored { .. } => {
+                let rule = match fy.source {
+                    Source::History(i) => &self.def.history[i].structure,
+                    _ => &self.def.structure,
+                };
+                let period = match rule {
+                    Structure::Anchored(a) => {
+                        let month = a.months[k as usize - 1];
+                        let choice =
+                            self.anchor_choice(month, a.anchor_day, a.anchor_rule, Edge::End);
+                        let from = if k == 1 {
+                            String::from("the fiscal year's first day")
+                        } else {
+                            format!("the day after period {} ends", k - 1)
+                        };
+                        format!("period {k} runs from {from} to {choice}, by subdivision.anchor")
+                    }
+                    _ => format!("period {k} ends where subdivision.anchor puts it"),
+                };
+                (
+                    period,
+                    format!(
+                        "weeks start on {}; week 1 starts on the fiscal year's first day",
+                        ws.title()
+                    ),
+                )
+            }
             Division::Table { .. } => (
                 format!("period {k} starts on the day subdivision.boundaries lists for it"),
                 format!(
@@ -186,7 +237,9 @@ impl FiscalCalendar {
     fn year_rule(&self, rule: &Structure) -> String {
         match rule {
             Structure::FixedDate(f) => fixed_rule(f.month, f.day, f.short_month),
+            Structure::Stub(s) => fixed_rule(s.month, s.day, s.short_month),
             Structure::WeekBased(w) => self.week_rule((w.edge, w.month, w.day, w.rule)),
+            Structure::Anchored(a) => self.week_rule((a.edge, a.month, a.day, a.rule)),
             Structure::Tabled(t) => {
                 let year = match &t.year {
                     YearRule::Fixed {
@@ -214,21 +267,32 @@ impl FiscalCalendar {
     }
 
     fn week_rule(&self, (edge, month, day, rule): (Edge, u32, AnchorDay, Rule)) -> String {
+        let verb = match edge {
+            Edge::End => "ends",
+            Edge::Start => "starts",
+        };
+        format!(
+            "the fiscal year {verb} on {}",
+            self.anchor_choice(month, day, rule, edge)
+        )
+    }
+
+    /// The weekday an anchor picks, such as "the Saturday nearest 31 January".
+    fn anchor_choice(&self, month: u32, day: AnchorDay, rule: Rule, edge: Edge) -> String {
         let ws = self.def.week_start;
         let target = match day {
             AnchorDay::Last => format!("the last day of {}", month_name(month)),
             AnchorDay::Day(d) => format!("{d} {}", month_name(month)),
         };
-        let (verb, weekday) = match edge {
-            Edge::End => ("ends", ws.plus(-1)),
-            Edge::Start => ("starts", ws),
+        let weekday = match edge {
+            Edge::End => ws.plus(-1),
+            Edge::Start => ws,
         };
-        let choice = match rule {
+        match rule {
             Rule::Last => format!("the last {} on or before {target}", weekday.title()),
             Rule::First => format!("the first {} on or after {target}", weekday.title()),
             Rule::Nearest => format!("the {} nearest {target}", weekday.title()),
-        };
-        format!("the fiscal year {verb} on {choice}")
+        }
     }
 }
 

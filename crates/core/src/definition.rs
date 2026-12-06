@@ -10,9 +10,9 @@ use sha2::{Digest, Sha256};
 
 use crate::calendar::{FiscalCalendar, Level};
 use crate::date::{Date, Weekday};
-use crate::error::{Error, ErrorCode, Errors};
+use crate::error::{Details, Error, ErrorCode, Errors, RuleConflict};
 use crate::json::{write_list, write_str};
-use crate::label::Template;
+use crate::label::{Era, Eras, Template};
 use crate::timeline::month_index;
 
 /// Declares a fieldless enum for a definition field that takes one of a fixed
@@ -48,6 +48,7 @@ named_enum!(SubdivisionType {
     CalendarMonths => "calendar_months",
     WeekPattern => "week_pattern",
     Table => "table",
+    Anchored => "anchored",
 });
 named_enum!(Numbering { ContainsStart => "contains_start" });
 
@@ -66,6 +67,8 @@ pub(crate) struct FixedDate {
     /// `Some` exactly when `day` is 29 or more.
     pub short_month: Option<ShortMonth>,
     pub quarters: Vec<u32>,
+    /// `subdivision.special_periods`, 0 when absent (ADR-0034).
+    pub special_periods: u32,
 }
 
 /// A `week_based` year with its `week_pattern` subdivision.
@@ -78,6 +81,43 @@ pub(crate) struct WeekBased {
     pub periods: Vec<u32>,
     pub quarters: Vec<u32>,
     pub extra_period: u32,
+    /// `subdivision.special_periods`, 0 when absent (ADR-0034).
+    pub special_periods: u32,
+}
+
+/// A `fixed_date` year with a `week_pattern` subdivision and its `stub`
+/// (ADR-0024). Periods 2 to n − 1 are whole weeks laid on a grid that the
+/// anchor fixes; periods 1 and n absorb the partial weeks at either end.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct StubYear {
+    pub month: u32,
+    pub day: u32,
+    pub short_month: Option<ShortMonth>,
+    pub anchor_month: u32,
+    pub anchor_day: AnchorDay,
+    pub anchor_rule: Rule,
+    pub periods: Vec<u32>,
+    pub quarters: Vec<u32>,
+    /// `subdivision.special_periods`, 0 when absent (ADR-0034).
+    pub special_periods: u32,
+}
+
+/// A `week_based` year with an `anchored` subdivision (ADR-0033): period
+/// `k` ends on the week end that `anchor_rule` picks from the `k`-th target
+/// date, the first (`months[k - 1]`, `anchor_day`) after the previous target.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct AnchoredYear {
+    pub edge: Edge,
+    pub month: u32,
+    pub day: AnchorDay,
+    pub rule: Rule,
+    /// 4 or 12 entries, each 1 to 12.
+    pub months: Vec<u32>,
+    pub anchor_day: AnchorDay,
+    pub anchor_rule: Rule,
+    pub quarters: Vec<u32>,
+    /// `subdivision.special_periods`, 0 when absent (ADR-0034).
+    pub special_periods: u32,
 }
 
 /// The `year` block of a rule whose subdivision is a `table`.
@@ -115,6 +155,32 @@ pub(crate) enum Structure {
     FixedDate(FixedDate),
     WeekBased(WeekBased),
     Tabled(Tabled),
+    Stub(StubYear),
+    Anchored(AnchoredYear),
+}
+
+impl Structure {
+    /// The number of special periods after the last regular period of each
+    /// fiscal year (ADR-0034); 0 for a `table` subdivision.
+    pub(crate) fn special_periods(&self) -> u32 {
+        match self {
+            Structure::FixedDate(f) => f.special_periods,
+            Structure::WeekBased(w) => w.special_periods,
+            Structure::Stub(s) => s.special_periods,
+            Structure::Anchored(a) => a.special_periods,
+            Structure::Tabled(_) => 0,
+        }
+    }
+
+    fn set_special_periods(&mut self, n: u32) {
+        match self {
+            Structure::FixedDate(f) => f.special_periods = n,
+            Structure::WeekBased(w) => w.special_periods = n,
+            Structure::Stub(s) => s.special_periods = n,
+            Structure::Anchored(a) => a.special_periods = n,
+            Structure::Tabled(_) => {}
+        }
+    }
 }
 
 /// How a transition year is split into periods.
@@ -162,6 +228,8 @@ pub(crate) struct Scheme {
     pub year_number: YearNumber,
     pub offset: i32,
     pub century_pivot: Option<i32>,
+    /// The era table, for `{era}` and `{era_year}` (ADR-0037).
+    pub eras: Option<Eras>,
     /// Indexed by [`Level::index`].
     pub templates: [Option<Template>; 4],
     /// The number, before `offset`, of the first fiscal year of each segment
@@ -247,18 +315,38 @@ impl Definition {
                     templates.insert(level.name().to_owned(), t.source.clone().into());
                 }
             }
-            schemes.insert(
-                s.name.clone(),
-                obj([
-                    (
-                        "century_pivot",
-                        s.century_pivot.map_or(Value::Null, Value::from),
-                    ),
-                    ("offset", s.offset.into()),
-                    ("templates", Value::Object(templates)),
-                    ("year_number", s.year_number.name().into()),
-                ]),
-            );
+            let mut scheme = obj([
+                (
+                    "century_pivot",
+                    s.century_pivot.map_or(Value::Null, Value::from),
+                ),
+                ("offset", s.offset.into()),
+                ("templates", Value::Object(templates)),
+                ("year_number", s.year_number.name().into()),
+            ]);
+            // Absent eras are left out, so that a scheme without them keeps
+            // its 0.2.0 canonical form and calendar_id.
+            if let (Some(eras), Value::Object(map)) = (&s.eras, &mut scheme) {
+                let list = eras
+                    .list
+                    .iter()
+                    .map(|e| {
+                        obj([
+                            ("first_year", e.first_year.into()),
+                            ("name", e.name.clone().into()),
+                            ("year_one", e.year_one.into()),
+                        ])
+                    })
+                    .collect();
+                map.insert(
+                    String::from("eras"),
+                    obj([
+                        ("list", Value::Array(list)),
+                        ("year_one", eras.year_one.clone().into()),
+                    ]),
+                );
+            }
+            schemes.insert(s.name.clone(), scheme);
         }
         let mut top = obj([
             (
@@ -300,13 +388,13 @@ impl Definition {
         let ws = self.week_start;
         let mut errors = Vec::new();
         table_errors(&self.structure, ws, "", &mut errors);
+        stub_errors(&self.structure, ws, "", &mut errors);
+        conflict_errors(&self.structure, ws, "", &mut errors);
         for (i, change) in self.history.iter().enumerate() {
-            table_errors(
-                &change.structure,
-                ws,
-                &format!("exceptions.history[{i}]"),
-                &mut errors,
-            );
+            let prefix = format!("exceptions.history[{i}]");
+            table_errors(&change.structure, ws, &prefix, &mut errors);
+            stub_errors(&change.structure, ws, &prefix, &mut errors);
+            conflict_errors(&change.structure, ws, &prefix, &mut errors);
         }
         // The previous regime's rule, its `from` (none for regime 0) and its name.
         let mut previous = (&self.structure, None, String::from("the top-level rule"));
@@ -403,6 +491,90 @@ impl Definition {
             );
         }
         errors
+    }
+}
+
+/// The seven-day bound of ADR-0024 for a stub year at `prefix`: in every
+/// fiscal year of the supported range, periods 1 and n are non-empty and
+/// differ from their nominal lengths in `periods` by fewer than seven days.
+/// It depends on `week.starts_on`, which places the anchor.
+fn stub_errors(structure: &Structure, ws: Weekday, prefix: &str, errors: &mut Vec<Error>) {
+    let Structure::Stub(s) = structure else {
+        return;
+    };
+    let n = s.periods.len();
+    let first_nominal = 7 * s.periods[0] as i32;
+    let last_nominal = 7 * s.periods[n - 1] as i32;
+    let interior: u32 = s.periods[1..n - 1].iter().sum();
+    let (lo, hi) = (Date::civil(1, 1, 2), Date::MAX);
+    for y in -1..=10_001 {
+        let (start, end) = crate::timeline::fixed_bounds(s.month, s.day, s.short_month, y);
+        if start < lo || end > hi {
+            continue;
+        }
+        let grid = crate::timeline::stub_anchor(s, ws, start).add(1);
+        let first = start.days_until(grid);
+        let last = grid.add(7 * interior as i32).days_until(end);
+        let bad = [(1, first, first_nominal), (n, last, last_nominal)]
+            .into_iter()
+            .find(|&(_, len, nominal)| len <= 0 || (len - nominal).abs() >= 7);
+        if let Some((k, len, nominal)) = bad {
+            errors.push(
+                Error::new(
+                    ErrorCode::StubOutOfBounds,
+                    join(prefix, "subdivision.stub"),
+                    format!(
+                        "in the fiscal year from {start} to {}, period {k} has {len} days, but periods gives it {} weeks ({nominal} days)",
+                        end.add(-1),
+                        nominal / 7
+                    ),
+                )
+                .hint("move stub.anchor so that the first and last periods stay within six days of their lengths in periods"),
+            );
+            return;
+        }
+    }
+}
+
+/// `RULE_CONFLICT` of ADR-0033 for an anchored rule at `prefix`: in every
+/// fiscal year of the supported range, the last period must end with the
+/// year and no period may be empty. Every conflicting year is listed.
+fn conflict_errors(structure: &Structure, ws: Weekday, prefix: &str, errors: &mut Vec<Error>) {
+    let Structure::Anchored(a) = structure else {
+        return;
+    };
+    let (lo, hi) = (Date::civil(1, 1, 2), Date::MAX);
+    let mut years = Vec::new();
+    for y in -1..=10_001 {
+        let (start, end) = structure.bounds(ws, y);
+        if start < lo || end > hi {
+            continue;
+        }
+        let starts = crate::timeline::anchored_starts(a, ws, start);
+        let n = a.months.len();
+        let last = starts[n];
+        if last != end || starts[..=n].windows(2).any(|w| w[1] <= w[0]) {
+            years.push(RuleConflict {
+                start,
+                end_exclusive: end,
+                subdivision_end_exclusive: (last <= Date::MAX).then_some(last),
+            });
+        }
+    }
+    if let Some(first) = years.first() {
+        let mut e = Error::new(
+            ErrorCode::RuleConflict,
+            join(prefix, "subdivision.anchor"),
+            format!(
+                "the period anchors and the year anchor disagree in {} fiscal years, the first from {} to {}",
+                years.len(),
+                first.start,
+                first.end_exclusive.add(-1),
+            ),
+        )
+        .hint("change subdivision.anchor or the year anchor so that the last period ends where the year ends; details lists every conflicting year");
+        e.details = Some(Details::Conflicts(years));
+        errors.push(e);
     }
 }
 
@@ -608,8 +780,27 @@ fn dates_value(dates: &[Date]) -> Value {
     Value::Array(dates.iter().map(|d| format!("{d}").into()).collect())
 }
 
-/// The canonical `year` and `subdivision` blocks of a rule.
+/// The canonical form of an anchor's `day`.
+fn anchor_day_value(day: AnchorDay) -> Value {
+    match day {
+        AnchorDay::Day(d) => d.into(),
+        AnchorDay::Last => "last".into(),
+    }
+}
+
+/// The canonical `year` and `subdivision` blocks of a rule. `special_periods`
+/// is left out when absent, so that a definition without it keeps its 0.2.0
+/// canonical form and `calendar_id`.
 fn rule_values(structure: &Structure) -> (Value, Value) {
+    let (year, mut subdivision) = rule_values_without_special(structure);
+    let n = structure.special_periods();
+    if let (true, Value::Object(map)) = (n > 0, &mut subdivision) {
+        map.insert(String::from("special_periods"), n.into());
+    }
+    (year, subdivision)
+}
+
+fn rule_values_without_special(structure: &Structure) -> (Value, Value) {
     match structure {
         Structure::FixedDate(f) => (
             fixed_year_value(f.month, f.day, f.short_month),
@@ -626,6 +817,49 @@ fn rule_values(structure: &Structure) -> (Value, Value) {
                 ("periods", w.periods.clone().into()),
                 ("quarters", w.quarters.clone().into()),
                 ("type", SubdivisionType::WeekPattern.name().into()),
+            ]),
+        ),
+        Structure::Stub(s) => (
+            fixed_year_value(s.month, s.day, s.short_month),
+            obj([
+                ("periods", s.periods.clone().into()),
+                ("quarters", s.quarters.clone().into()),
+                (
+                    "stub",
+                    obj([
+                        ("absorb", STUB_ABSORB.into()),
+                        (
+                            "anchor",
+                            obj([
+                                (
+                                    "day",
+                                    match s.anchor_day {
+                                        AnchorDay::Day(d) => d.into(),
+                                        AnchorDay::Last => "last".into(),
+                                    },
+                                ),
+                                ("month", s.anchor_month.into()),
+                                ("rule", s.anchor_rule.name().into()),
+                            ]),
+                        ),
+                    ]),
+                ),
+                ("type", SubdivisionType::WeekPattern.name().into()),
+            ]),
+        ),
+        Structure::Anchored(a) => (
+            week_year_value(a.edge, a.month, a.day, a.rule),
+            obj([
+                (
+                    "anchor",
+                    obj([
+                        ("day", anchor_day_value(a.anchor_day)),
+                        ("rule", a.anchor_rule.name().into()),
+                    ]),
+                ),
+                ("months", a.months.clone().into()),
+                ("quarters", a.quarters.clone().into()),
+                ("type", SubdivisionType::Anchored.name().into()),
             ]),
         ),
         Structure::Tabled(t) => (
@@ -742,16 +976,17 @@ fn join(path: &str, key: &str) -> String {
     }
 }
 
-const PLANNED: &str = "planned for fiscalclock 0.3";
+/// The only value of `subdivision.stub.absorb` in spec version 1.
+const STUB_ABSORB: &str = "first_and_last";
 
-/// The hint for a reserved field or value: its planned release, or none for
-/// the parts that ADRs 0035, 0036 and 0038 leave unscheduled.
+/// The hint for a reserved field or value. ADRs 0024, 0035, 0036 and 0038
+/// schedule none of them for a release.
 fn planned(name: &str) -> &'static str {
     match name {
-        "standalone" | "by_year" | "first_full" | "overrides" => {
-            "not scheduled for any release; see the reserved table in spec/definition-v1.md"
+        "stub" => {
+            "stub is valid only in a week_pattern subdivision of a fixed_date year, and is not scheduled for any other place"
         }
-        _ => PLANNED,
+        _ => "not scheduled for any release; see the reserved table in spec/definition-v1.md",
     }
 }
 
@@ -771,22 +1006,41 @@ enum YearKind {
 }
 
 enum SubKind {
-    CalendarMonths { month_start_day: Option<u32> },
-    WeekPattern,
+    CalendarMonths {
+        month_start_day: Option<u32>,
+    },
+    /// Whether `stub` and `extra_week` are present, valid or not.
+    WeekPattern {
+        stub: bool,
+        extra: bool,
+    },
     Table,
+    Anchored,
 }
+
+/// A parsed `subdivision.stub.anchor`: month, day and rule.
+type StubAnchor = (u32, AnchorDay, Rule);
 
 enum SubSpec {
     CalendarMonths {
         quarters: Vec<u32>,
     },
+    /// `extra_period` and `stub` are `None` when absent; when present but
+    /// invalid, the whole spec is `None`.
     WeekPattern {
         periods: Vec<u32>,
         quarters: Vec<u32>,
-        extra_period: u32,
+        extra_period: Option<u32>,
+        stub: Option<StubAnchor>,
     },
     Table {
         boundaries: Vec<Date>,
+        quarters: Vec<u32>,
+    },
+    Anchored {
+        months: Vec<u32>,
+        anchor_day: AnchorDay,
+        anchor_rule: Rule,
         quarters: Vec<u32>,
     },
 }
@@ -875,14 +1129,37 @@ impl Validator {
         let (year_kind, year_spec) = self
             .required(m, prefix, "year")
             .map_or((None, None), |v| self.year(v, &year_path));
-        let (sub_kind, sub_spec) = self
+        let (sub_kind, sub_spec, special) = self
             .required(m, prefix, "subdivision")
-            .map_or((None, None), |v| self.subdivision(v, &sub_path));
+            .map_or((None, None, None), |v| self.subdivision(v, &sub_path));
 
+        if let Some(SubKind::WeekPattern { extra: false, .. }) = &sub_kind {
+            if !matches!(year_kind, Some(YearKind::Fixed { .. })) {
+                self.push(
+                    Error::new(
+                        ErrorCode::ExtraWeekMissing,
+                        join(&sub_path, "extra_week"),
+                        "extra_week is missing, but every week-based rule produces 53-week years (71 in every 400 years)",
+                    )
+                    .hint("add \"extra_week\": {\"period\": N} naming the period that gains the 53rd week"),
+                );
+            }
+        }
         match (&year_kind, &sub_kind) {
+            (Some(YearKind::Fixed { .. } | YearKind::Table), Some(SubKind::Anchored)) => {
+                self.push(
+                    Error::new(
+                        ErrorCode::UnsupportedCombination,
+                        join(&sub_path, "type"),
+                        "an anchored subdivision is valid only inside a week_based year",
+                    )
+                    .hint("use a week_based year, or another subdivision type"),
+                );
+                return None;
+            }
             (
                 Some(YearKind::Table),
-                Some(SubKind::CalendarMonths { .. } | SubKind::WeekPattern),
+                Some(SubKind::CalendarMonths { .. } | SubKind::WeekPattern { .. }),
             ) => {
                 self.push(
                     Error::new(
@@ -894,14 +1171,42 @@ impl Validator {
                 );
                 return None;
             }
-            (Some(YearKind::Fixed { .. }), Some(SubKind::WeekPattern)) => {
+            (Some(YearKind::Fixed { .. }), Some(SubKind::WeekPattern { stub: false, .. })) => {
+                self.push(
+                    Error::new(
+                        ErrorCode::MissingField,
+                        join(&sub_path, "stub"),
+                        "a week_pattern subdivision inside a fixed_date year needs subdivision.stub",
+                    )
+                    .hint("add \"stub\": {\"anchor\": {\"month\": M, \"day\": D, \"rule\": R}, \"absorb\": \"first_and_last\"}, or use a week_based year"),
+                );
+                return None;
+            }
+            (
+                Some(YearKind::Fixed { .. }),
+                Some(SubKind::WeekPattern {
+                    stub: true,
+                    extra: true,
+                }),
+            ) => {
                 self.push(
                     Error::new(
                         ErrorCode::UnsupportedCombination,
-                        join(&sub_path, "type"),
-                        "a week_pattern subdivision inside a fixed_date year needs subdivision.stub, which is not supported yet",
+                        join(&sub_path, "extra_week"),
+                        "a fixed_date year has no 53rd week: its last period absorbs the extra days",
                     )
-                    .hint("use a week_based year, or calendar_months for a fixed_date year; stubs are planned for fiscalclock 0.3"),
+                    .hint("remove extra_week"),
+                );
+                return None;
+            }
+            (Some(YearKind::Week), Some(SubKind::WeekPattern { stub: true, .. })) => {
+                self.push(
+                    Error::new(
+                        ErrorCode::StubWithoutFixedYear,
+                        join(&sub_path, "stub"),
+                        "stub is valid only inside a fixed_date year, because a week_based year has no partial weeks",
+                    )
+                    .hint("remove stub, or use a fixed_date year"),
                 );
                 return None;
             }
@@ -934,7 +1239,7 @@ impl Validator {
             }
             _ => {}
         }
-        match (year_spec?, sub_spec?) {
+        let structure = match (year_spec?, sub_spec?) {
             (
                 year,
                 SubSpec::Table {
@@ -958,6 +1263,7 @@ impl Validator {
                 day,
                 short_month,
                 quarters,
+                special_periods: 0,
             })),
             (
                 YearRule::Week {
@@ -969,7 +1275,8 @@ impl Validator {
                 SubSpec::WeekPattern {
                     periods,
                     quarters,
-                    extra_period,
+                    extra_period: Some(extra_period),
+                    stub: None,
                 },
             ) => Some(Structure::WeekBased(WeekBased {
                 edge,
@@ -979,9 +1286,60 @@ impl Validator {
                 periods,
                 quarters,
                 extra_period,
+                special_periods: 0,
+            })),
+            (
+                YearRule::Fixed {
+                    month,
+                    day,
+                    short_month,
+                },
+                SubSpec::WeekPattern {
+                    periods,
+                    quarters,
+                    extra_period: None,
+                    stub: Some((anchor_month, anchor_day, anchor_rule)),
+                },
+            ) => Some(Structure::Stub(StubYear {
+                month,
+                day,
+                short_month,
+                anchor_month,
+                anchor_day,
+                anchor_rule,
+                periods,
+                quarters,
+                special_periods: 0,
+            })),
+            (
+                YearRule::Week {
+                    edge,
+                    month,
+                    day,
+                    rule,
+                },
+                SubSpec::Anchored {
+                    months,
+                    anchor_day,
+                    anchor_rule,
+                    quarters,
+                },
+            ) => Some(Structure::Anchored(AnchoredYear {
+                edge,
+                month,
+                day,
+                rule,
+                months,
+                anchor_day,
+                anchor_rule,
+                quarters,
+                special_periods: 0,
             })),
             _ => None,
-        }
+        };
+        let mut structure = structure?;
+        structure.set_special_periods(special?);
+        Some(structure)
     }
 
     fn year(&mut self, v: &Value, path: &str) -> (Option<YearKind>, Option<YearRule>) {
@@ -1181,37 +1539,88 @@ impl Validator {
         allow_table: bool,
     ) -> Option<SubdivisionType> {
         let t = self.required(m, path, "type")?;
+        let type_path = join(path, "type");
         let options: &[SubdivisionType] = if allow_table {
             SubdivisionType::ALL
         } else {
+            if t.as_str() == Some(SubdivisionType::Anchored.name()) {
+                self.push(
+                    Error::new(
+                        ErrorCode::UnsupportedCombination,
+                        type_path,
+                        "a transition cannot use an anchored subdivision, because it has no year anchor",
+                    )
+                    .hint("use a calendar_months or week_pattern subdivision for the transition"),
+                );
+                return None;
+            }
             &[
                 SubdivisionType::CalendarMonths,
                 SubdivisionType::WeekPattern,
             ]
         };
-        self.choice(
-            t,
-            &join(path, "type"),
-            options,
-            SubdivisionType::name,
-            &["anchored"],
-        )
+        self.choice(t, &type_path, options, SubdivisionType::name, &[])
     }
 
-    fn subdivision(&mut self, v: &Value, path: &str) -> (Option<SubKind>, Option<SubSpec>) {
+    fn subdivision(
+        &mut self,
+        v: &Value,
+        path: &str,
+    ) -> (Option<SubKind>, Option<SubSpec>, Option<u32>) {
         let Some(m) = self.object(v, path) else {
-            return (None, None);
+            return (None, None, None);
         };
         let Some(kind) = self.subdivision_type(m, path, true) else {
-            return (None, None);
+            return (None, None, None);
         };
+        let special = self.special_periods(m, path, kind != SubdivisionType::Table);
+        let (kind, spec) = self.subdivision_fields(m, path, kind);
+        (kind, spec, special)
+    }
+
+    /// `subdivision.special_periods` at `path` (ADR-0034): an integer 1–4,
+    /// or 0 when absent or `null`. Where `allowed` is false (a `table`
+    /// subdivision or a transition) it is `UNSUPPORTED_COMBINATION`.
+    fn special_periods(
+        &mut self,
+        m: &Map<String, Value>,
+        path: &str,
+        allowed: bool,
+    ) -> Option<u32> {
+        let sp = join(path, "special_periods");
+        match m.get("special_periods") {
+            None | Some(Value::Null) => Some(0),
+            Some(_) if !allowed => {
+                self.push(
+                    Error::new(
+                        ErrorCode::UnsupportedCombination,
+                        sp,
+                        "special_periods is not allowed here: it needs a regular last period to follow",
+                    )
+                    .hint("special periods are valid in calendar_months, week_pattern and anchored subdivisions of a year rule"),
+                );
+                None
+            }
+            Some(v) => self.int_in(v, &sp, 1, 4).map(|n| n as u32),
+        }
+    }
+
+    fn subdivision_fields(
+        &mut self,
+        m: &Map<String, Value>,
+        path: &str,
+        kind: SubdivisionType,
+    ) -> (Option<SubKind>, Option<SubSpec>) {
         let quarters_path = join(path, "quarters");
+        if kind == SubdivisionType::Anchored {
+            return (Some(SubKind::Anchored), self.anchored(m, path));
+        }
         if kind == SubdivisionType::Table {
             self.fields(
                 m,
                 path,
-                &["type", "boundaries", "quarters"],
-                &["stub", "special_periods"],
+                &["type", "boundaries", "quarters", "special_periods"],
+                &["stub"],
             );
             let boundaries = self
                 .required(m, path, "boundaries")
@@ -1232,8 +1641,8 @@ impl Validator {
             self.fields(
                 m,
                 path,
-                &["type", "month_start_day", "quarters"],
-                &["stub", "special_periods"],
+                &["type", "month_start_day", "quarters", "special_periods"],
+                &["stub"],
             );
             let msd = self.required(m, path, "month_start_day").and_then(|v| {
                 self.int_in(v, &join(path, "month_start_day"), 1, 31)
@@ -1275,19 +1684,26 @@ impl Validator {
             self.fields(
                 m,
                 path,
-                &["type", "periods", "quarters", "extra_week"],
-                &["stub", "special_periods"],
+                &[
+                    "type",
+                    "periods",
+                    "quarters",
+                    "extra_week",
+                    "stub",
+                    "special_periods",
+                ],
+                &[],
             );
             let periods_path = join(path, "periods");
             let mut periods = self
                 .required(m, path, "periods")
                 .and_then(|v| self.positive_array(v, &periods_path));
             if let Some(p) = &periods {
-                if p.len() != 12 && p.len() != 13 {
+                if ![4, 12, 13].contains(&p.len()) {
                     self.push(Error::new(
                         ErrorCode::InvalidValue,
                         periods_path,
-                        format!("periods has {} entries, expected 12 or 13", p.len()),
+                        format!("periods has {} entries, expected 4, 12 or 13", p.len()),
                     ));
                     periods = None;
                 } else {
@@ -1322,30 +1738,103 @@ impl Validator {
             }
             let quarters = self.pattern_quarters(m, path, periods.as_deref());
             let extra_path = join(path, "extra_week");
-            let extra = match m.get("extra_week") {
-                None => {
-                    self.push(
-                        Error::new(
-                            ErrorCode::ExtraWeekMissing,
-                            extra_path,
-                            "extra_week is missing, but every week-based rule produces 53-week years (71 in every 400 years)",
-                        )
-                        .hint("add \"extra_week\": {\"period\": N} naming the period that gains the 53rd week"),
-                    );
-                    None
-                }
-                Some(v) => self.extra_week(v, &extra_path, periods.as_ref().map(Vec::len)),
+            let extra = m
+                .get("extra_week")
+                .map(|v| self.extra_week(v, &extra_path, periods.as_ref().map(Vec::len)));
+            let stub = m.get("stub").map(|v| self.stub(v, &join(path, "stub")));
+            let kind = SubKind::WeekPattern {
+                stub: stub.is_some(),
+                extra: extra.is_some(),
             };
-            let spec = match (periods, quarters, extra) {
-                (Some(periods), Some(quarters), Some(extra_period)) => Some(SubSpec::WeekPattern {
+            let spec = match (periods, quarters, extra, stub) {
+                (
+                    Some(periods),
+                    Some(quarters),
+                    extra @ (None | Some(Some(_))),
+                    stub @ (None | Some(Some(_))),
+                ) => Some(SubSpec::WeekPattern {
                     periods,
                     quarters,
-                    extra_period,
+                    extra_period: extra.flatten(),
+                    stub: stub.flatten(),
                 }),
                 _ => None,
             };
-            (Some(SubKind::WeekPattern), spec)
+            (Some(kind), spec)
         }
+    }
+
+    /// The fields of an `anchored` subdivision at `path` (ADR-0033):
+    /// `months`, 4 or 12 months 1–12; `anchor` with `day` and `rule`; and
+    /// `quarters`, which must sum to the number of `months`.
+    fn anchored(&mut self, m: &Map<String, Value>, path: &str) -> Option<SubSpec> {
+        self.fields(
+            m,
+            path,
+            &["type", "months", "anchor", "quarters", "special_periods"],
+            &["stub"],
+        );
+        let months_path = join(path, "months");
+        let months = self.required(m, path, "months").and_then(|v| {
+            let Some(items) = v.as_array() else {
+                self.type_error(v, &months_path, "an array of months 1-12");
+                return None;
+            };
+            let mut out = Vec::new();
+            let mut ok = true;
+            for (i, item) in items.iter().enumerate() {
+                match self.int_in(item, &format!("{months_path}[{i}]"), 1, 12) {
+                    Some(n) => out.push(n as u32),
+                    None => ok = false,
+                }
+            }
+            if ok && ![4, 12].contains(&out.len()) {
+                self.push(Error::new(
+                    ErrorCode::InvalidValue,
+                    months_path.as_str(),
+                    format!("months has {} entries, expected 4 or 12", out.len()),
+                ));
+                ok = false;
+            }
+            ok.then_some(out)
+        });
+        let ap = join(path, "anchor");
+        let anchor = self.required(m, path, "anchor").and_then(|a| {
+            let am = self.object(a, &ap)?;
+            self.fields(am, &ap, &["day", "rule"], &[]);
+            let day = self
+                .required(am, &ap, "day")
+                .and_then(|v| self.anchor_day(v, &join(&ap, "day")));
+            let rule = self
+                .required(am, &ap, "rule")
+                .and_then(|v| self.choice(v, &join(&ap, "rule"), Rule::ALL, Rule::name, &[]));
+            Some((day?, rule?))
+        });
+        let quarters_path = join(path, "quarters");
+        let quarters = self
+            .required(m, path, "quarters")
+            .and_then(|v| self.positive_array(v, &quarters_path))?;
+        if let Some(months) = &months {
+            let sum: u64 = quarters.iter().map(|&x| u64::from(x)).sum();
+            if sum != months.len() as u64 {
+                self.push(
+                    Error::new(
+                        ErrorCode::QuartersSumMismatch,
+                        quarters_path,
+                        format!("quarters sum to {sum} periods, expected {}", months.len()),
+                    )
+                    .hint("make the quarter sizes add up to the number of entries in months"),
+                );
+                return None;
+            }
+        }
+        let (anchor_day, anchor_rule) = anchor?;
+        Some(SubSpec::Anchored {
+            months: months?,
+            anchor_day,
+            anchor_rule,
+            quarters,
+        })
     }
 
     /// The `quarters` of a `week_pattern` subdivision at `path`, which must
@@ -1375,6 +1864,46 @@ impl Validator {
             }
         }
         Some(quarters)
+    }
+
+    /// A `subdivision.stub` at `path`: `anchor` with `month`, `day` and `rule`
+    /// as in a week-based year's anchor but without `edge`, and `absorb`.
+    fn stub(&mut self, v: &Value, path: &str) -> Option<StubAnchor> {
+        let m = self.object(v, path)?;
+        self.fields(m, path, &["anchor", "absorb"], &[]);
+        let absorb_path = join(path, "absorb");
+        let absorb = self.required(m, path, "absorb").and_then(|v| {
+            let s = self.string(v, &absorb_path)?;
+            if s == STUB_ABSORB {
+                Some(())
+            } else {
+                self.push(
+                    Error::new(
+                        ErrorCode::InvalidValue,
+                        absorb_path.as_str(),
+                        format!("\"{s}\" is not a stub placement"),
+                    )
+                    .hint("use \"first_and_last\", the only placement in spec version 1"),
+                );
+                None
+            }
+        });
+        let ap = join(path, "anchor");
+        let anchor = self.required(m, path, "anchor").and_then(|a| {
+            let am = self.object(a, &ap)?;
+            self.fields(am, &ap, &["month", "day", "rule"], &[]);
+            let month = self
+                .required(am, &ap, "month")
+                .and_then(|v| self.int_in(v, &join(&ap, "month"), 1, 12).map(|n| n as u32));
+            let day = self
+                .required(am, &ap, "day")
+                .and_then(|v| self.anchor_day(v, &join(&ap, "day")));
+            let rule = self
+                .required(am, &ap, "rule")
+                .and_then(|v| self.choice(v, &join(&ap, "rule"), Rule::ALL, Rule::name, &[]));
+            Some((month?, day?, rule?))
+        });
+        absorb.and(anchor)
     }
 
     fn extra_week(&mut self, v: &Value, path: &str, n_periods: Option<usize>) -> Option<u32> {
@@ -1488,12 +2017,23 @@ impl Validator {
     fn transition_subdivision(&mut self, v: &Value, path: &str) -> Option<TransitionSubdivision> {
         let m = self.object(v, path)?;
         let kind = self.subdivision_type(m, path, false)?;
+        let special = self.special_periods(m, path, false);
+        let sub = self.transition_fields(m, path, kind);
+        special.and(sub)
+    }
+
+    fn transition_fields(
+        &mut self,
+        m: &Map<String, Value>,
+        path: &str,
+        kind: SubdivisionType,
+    ) -> Option<TransitionSubdivision> {
         if kind == SubdivisionType::CalendarMonths {
             self.fields(
                 m,
                 path,
-                &["type", "month_start_day", "quarters"],
-                &["stub", "special_periods"],
+                &["type", "month_start_day", "quarters", "special_periods"],
+                &["stub"],
             );
             let month_start_day = self.required(m, path, "month_start_day").and_then(|v| {
                 self.int_in(v, &join(path, "month_start_day"), 1, 28)
@@ -1510,8 +2050,8 @@ impl Validator {
             self.fields(
                 m,
                 path,
-                &["type", "periods", "quarters"],
-                &["stub", "special_periods"],
+                &["type", "periods", "quarters", "special_periods"],
+                &["stub"],
             );
             let periods_path = join(path, "periods");
             let periods = self
@@ -1710,9 +2250,20 @@ impl Validator {
         self.fields(
             m,
             &path,
-            &["year_number", "offset", "century_pivot", "templates"],
-            &["eras"],
+            &[
+                "year_number",
+                "offset",
+                "century_pivot",
+                "templates",
+                "eras",
+            ],
+            &[],
         );
+        let eras = match m.get("eras") {
+            None | Some(Value::Null) => Some(None),
+            Some(v) => self.eras(v, &join(&path, "eras")).map(Some),
+        };
+        let has_eras = !matches!(m.get("eras"), None | Some(Value::Null));
         let year_number = self.required(m, &path, "year_number").and_then(|v| {
             self.choice(
                 v,
@@ -1760,13 +2311,13 @@ impl Validator {
                             ok = false;
                             continue;
                         };
-                        match Template::compile(src, level) {
+                        match Template::compile(src, level, has_eras) {
                             Ok(t) => out[level.index()] = Some(t),
                             Err(reason) => {
                                 ok = false;
                                 self.push(
                                     Error::new(ErrorCode::InvalidTemplate, lp, reason).hint(
-                                        "placeholders are {yyyy} {yy} {yy_next} {yy_end} everywhere, {q} in quarter, {pp} in period and {ww} in week templates",
+                                        "placeholders are {yyyy} {yy} {yy_next} {yy_end}, and {era} with {era_year} in a scheme with eras, everywhere; {q} in quarter, {pp} in period and {ww} in week templates",
                                     ),
                                 );
                             }
@@ -1799,8 +2350,109 @@ impl Validator {
             year_number: year_number?,
             offset: offset?,
             century_pivot: pivot?,
+            eras: eras?,
             templates: templates?,
             numbers: Vec::new(),
+        })
+    }
+
+    /// A scheme's `eras` at `path` (ADR-0037): `year_one`, a non-empty
+    /// string, and `list`, at least one era with a unique non-empty `name`,
+    /// `year_one` and `first_year`, where `first_year` is at least `year_one`
+    /// and strictly increases along the list.
+    fn eras(&mut self, v: &Value, path: &str) -> Option<Eras> {
+        let m = self.object(v, path)?;
+        self.fields(m, path, &["year_one", "list"], &[]);
+        let text = |me: &mut Self, v: &Value, p: &str| -> Option<String> {
+            let s = me.string(v, p)?;
+            if s.is_empty() {
+                me.push(Error::new(
+                    ErrorCode::InvalidValue,
+                    p,
+                    "the text must not be empty",
+                ));
+                return None;
+            }
+            Some(s.to_owned())
+        };
+        let yp = join(path, "year_one");
+        let year_one = self
+            .required(m, path, "year_one")
+            .and_then(|v| text(self, v, &yp));
+        let lp = join(path, "list");
+        let list = self.required(m, path, "list").and_then(|v| {
+            let Some(items) = v.as_array() else {
+                self.type_error(v, &lp, "an array of eras");
+                return None;
+            };
+            if items.is_empty() {
+                self.push(
+                    Error::new(ErrorCode::InvalidValue, lp.as_str(), "list must have at least one era")
+                        .hint("add an era such as {\"name\": \"令和\", \"year_one\": 2019, \"first_year\": 2019}"),
+                );
+                return None;
+            }
+            let mut out: Vec<Era> = Vec::new();
+            let mut ok = true;
+            for (i, item) in items.iter().enumerate() {
+                let ep = format!("{lp}[{i}]");
+                let Some(em) = self.object(item, &ep) else {
+                    ok = false;
+                    continue;
+                };
+                self.fields(em, &ep, &["name", "year_one", "first_year"], &[]);
+                let np = join(&ep, "name");
+                let name = self.required(em, &ep, "name").and_then(|v| text(self, v, &np));
+                let limit = OFFSET_LIMIT + 10_000;
+                let one = self
+                    .required(em, &ep, "year_one")
+                    .and_then(|v| self.int_in(v, &join(&ep, "year_one"), -limit, limit));
+                let first = self
+                    .required(em, &ep, "first_year")
+                    .and_then(|v| self.int_in(v, &join(&ep, "first_year"), -limit, limit));
+                let (Some(name), Some(one), Some(first)) = (name, one, first) else {
+                    ok = false;
+                    continue;
+                };
+                if out.iter().any(|e| e.name == name) {
+                    self.push(Error::new(
+                        ErrorCode::InvalidValue,
+                        np,
+                        format!("the era name \"{name}\" is given twice"),
+                    ));
+                    ok = false;
+                } else if first < one {
+                    self.push(
+                        Error::new(
+                            ErrorCode::InvalidValue,
+                            join(&ep, "first_year"),
+                            format!("first_year {first} is before year_one {one}, so the era would label years before its year 1"),
+                        )
+                        .hint("set first_year to year_one or later"),
+                    );
+                    ok = false;
+                } else if out.last().is_some_and(|e| first <= e.first_year) {
+                    self.push(
+                        Error::new(
+                            ErrorCode::InvalidValue,
+                            join(&ep, "first_year"),
+                            format!("first_year {first} is not after the previous era's first_year"),
+                        )
+                        .hint("list eras in order, each first_year after the one before it"),
+                    );
+                    ok = false;
+                }
+                out.push(Era {
+                    name,
+                    year_one: one,
+                    first_year: first,
+                });
+            }
+            ok.then_some(out)
+        });
+        Some(Eras {
+            year_one: year_one?,
+            list: list?,
         })
     }
 
@@ -1815,7 +2467,7 @@ impl Validator {
                     Error::new(
                         ErrorCode::UnsupportedFeature,
                         p.clone(),
-                        format!("{p} is reserved and not supported in fiscalclock 0.2"),
+                        format!("{p} is reserved and not supported"),
                     )
                     .hint(planned(key)),
                 );
@@ -1951,7 +2603,7 @@ impl Validator {
                 Error::new(
                     ErrorCode::UnsupportedFeature,
                     path,
-                    format!("{path} \"{s}\" is reserved and not supported in fiscalclock 0.2"),
+                    format!("{path} \"{s}\" is reserved and not supported"),
                 )
                 .hint(planned(s)),
             );

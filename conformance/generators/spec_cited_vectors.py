@@ -536,6 +536,55 @@ def abb_india_vector() -> dict:
     )
 
 
+VISHAY_URL = "https://ir.vishay.com/node/21866/html"
+VISHAY_CHECKED = (
+    "Quotes compared character for character with the page text that a browser extracted on 2026-11-21 (claims E010 and E011 in "
+    "research/evidence/claims.json); the site refuses automated requests with HTTP 403. fiscal_oracle.py agrees (asserted by the generator)"
+)
+
+
+def vishay_definition() -> dict:
+    defn = fixed_date(1, 1, "sunday", naming({"fy": scheme("start", {"year": "FY{yyyy}", "quarter": "Q{q} FY{yyyy}"})}))
+    defn["subdivision"] = {
+        "type": "week_pattern",
+        "periods": [13, 13, 13, 13],
+        "quarters": [1, 1, 1, 1],
+        "stub": {"anchor": {"month": 4, "day": 1, "rule": "nearest"}, "absorb": "first_and_last"},
+    }
+    return defn
+
+
+def vishay_vector() -> dict:
+    """Each quarter's last day as Vishay's 10-Qs list it for 2024, 2025 and 2026, typed in from the quotes."""
+    defn = vishay_definition()
+    cal = Calendar(defn)
+    reported = {
+        2024: ["2024-03-30", "2024-06-29", "2024-09-28", "2024-12-31"],
+        2025: ["2025-03-29", "2025-06-28", "2025-09-27", "2025-12-31"],
+        2026: ["2026-04-04", "2026-07-04", "2026-10-03", "2026-12-31"],
+    }
+    cases = [validate_case(defn)]
+    for y, ends in reported.items():
+        cases.append(agree(cal, {"op": "period", "args": {"level": "quarter", "year": y, "index": 1}, "expect_subset": {"start": f"{y}-01-01", "last_day": ends[0]}}))
+        for q, end in enumerate(ends[1:], start=2):
+            cases.append(agree(cal, {"op": "period", "args": {"level": "quarter", "year": y, "index": q}, "expect_subset": {"last_day": end}}))
+    citation = (
+        "\"The Company reports interim financial information for 13-week periods beginning on a Sunday and ending on a Saturday, except for "
+        "the first fiscal quarter, which always begins on January 1, and the fourth fiscal quarter, which always ends on December 31.\" "
+        "\"The four fiscal quarters in 2026 end on April 4, 2026, July 4, 2026, October 3, 2026, and December 31, 2026, respectively.\" "
+        "\"The four fiscal quarters in 2025 ended on March 29, 2025, June 28, 2025, September 27, 2025, and December 31, 2025, respectively.\" "
+        "(Form 10-Q for the quarter ended October 3, 2026). \"The four fiscal quarters in 2024 ended on March 30, 2024, June 29, 2024, "
+        "September 28, 2024, and December 31, 2024, respectively.\" (Form 10-Q for the quarter ended March 29, 2025, "
+        "https://ir.vishay.com/node/20161/html). Establishes the year (1 January to 31 December), the week start (Sunday), the 13-week "
+        "second and third quarters, and every quarter end of 2024, 2025 and 2026."
+    )
+    desc = (
+        "Vishay Intertechnology's reported quarter ends for 2024 to 2026. The stub anchor, the Saturday nearest 1 April, is ILLUSTRATIVE: "
+        "the filings give the dates but no sentence that names the anchor (research/filers/vishay.md). Only the reported dates are asserted."
+    )
+    return vector("vishay-10q-quarter-ends", desc, source("cited", citation, VISHAY_CHECKED, VISHAY_URL), defn, cases)
+
+
 def cited_vectors() -> list[dict]:
     nrf = nrf_definition()
     cal = Calendar(nrf)
@@ -577,4 +626,5 @@ def cited_vectors() -> list[dict]:
                source("cited", apple_citation, FETCHED, APPLE_URL), apple, apple_cases),
         kroger_vector(),
         costco_vector(),
+        vishay_vector(),
     ]

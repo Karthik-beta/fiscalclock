@@ -292,7 +292,7 @@ impl FiscalCalendar {
                             alt.name()
                         ),
                         None => String::from(
-                            "no year_number rule numbers this calendar uniquely; table numbering is planned for fiscalclock 0.3",
+                            "no year_number rule numbers this calendar uniquely; check the year boundaries that exceptions or a table set",
                         ),
                     };
                     for (code, years) in problems {
@@ -452,7 +452,7 @@ impl FiscalCalendar {
                 format!("index is required for a {}", level.name()),
             )),
             (_, Some(i)) => {
-                let n = fy.count(level);
+                let n = fy.addressable(level);
                 if (1..=n).contains(&i) {
                     Ok((fy, Some(i)))
                 } else {
@@ -565,6 +565,14 @@ impl FiscalCalendar {
         if n.unsigned_abs() > self.timeline.capacity(level) {
             return Err(oor());
         }
+        if level == Level::Period && fy.is_special(index.unwrap_or(1)) {
+            return Err(Error::new(
+                ErrorCode::InvalidArgument,
+                "period",
+                "a special period cannot be shifted: it has no place in the sequence of regular periods",
+            )
+            .hint("shift the last regular period of its fiscal year instead"));
+        }
         let mut fy = fy;
         let mut i = i64::from(index.unwrap_or(1)) + n;
         while i > i64::from(fy.count(level)) {
@@ -598,7 +606,7 @@ impl FiscalCalendar {
             )),
             Level::Quarter => Ok(self.make(Level::Year, &fy, None)),
             Level::Period => Ok(self.make(Level::Quarter, &fy, Some(fy.quarter_of_period(i)))),
-            Level::Week if fy.is_week_pattern() => {
+            Level::Week if fy.weeks_nest() => {
                 let k = fy.period_of(fy.week_bounds(i).0);
                 Ok(self.make(Level::Period, &fy, Some(k)))
             }
@@ -624,7 +632,7 @@ impl FiscalCalendar {
             )
             .hint("ask for a level below the period's level"));
         }
-        if !fy.is_week_pattern() && level == Level::Week && period.level != Level::Year {
+        if !fy.weeks_nest() && level == Level::Week && period.level != Level::Year {
             let year = match (fy.source, fy.division) {
                 (_, Division::Table { .. }) => "a table subdivision",
                 (Source::Transition(_), _) => "a calendar_months transition",
@@ -641,13 +649,22 @@ impl FiscalCalendar {
             .hint("ask for the weeks of the year instead"));
         }
         let i = index.unwrap_or(1);
+        if period.level == Level::Period && fy.is_special(i) {
+            // A special period holds no day, so no week.
+            return Ok(Vec::new());
+        }
         let range = match (period.level, level) {
-            (Level::Year, l) => 1..=fy.count(l),
+            (Level::Year, l) => 1..=fy.addressable(l),
+            // The last quarter also holds the special periods.
             (Level::Quarter, Level::Period) => {
                 let (a, b) = fy.quarter_periods(i);
-                a..=b
+                if i == fy.count(Level::Quarter) {
+                    a..=fy.addressable(Level::Period)
+                } else {
+                    a..=b
+                }
             }
-            // Weeks of a quarter or period, in a year of whole weeks from its first day.
+            // Weeks of a quarter or period, which start and end on week boundaries.
             (Level::Quarter | Level::Period, _) => {
                 let (s, e) = if period.level == Level::Quarter {
                     let (a, b) = fy.quarter_periods(i);
@@ -655,9 +672,7 @@ impl FiscalCalendar {
                 } else {
                     fy.period_bounds(i)
                 };
-                let first = fy.start.days_until(s) as u32 / 7 + 1;
-                let last = fy.start.days_until(e) as u32 / 7;
-                first..=last
+                fy.week_of(s)..=fy.week_of(e.add(-1))
             }
             // Rejected above: nothing is below a week.
             (Level::Week, _) => return Ok(Vec::new()),
@@ -767,13 +782,32 @@ impl FiscalCalendar {
             ));
         };
         let number = self.number(&fy, s);
-        let label = t.render(number, fy.last_day_year(), index).ok_or_else(|| {
-            out_of_range(
-                "period",
-                format!("year number {number} under scheme \"{}\"", s.name),
-            )
-            .hint("{yyyy} formats year numbers from 1 to 9999")
-        })?;
+        let era = match (&s.eras, t.has_era()) {
+            (Some(eras), true) => match eras.labelling(number) {
+                Some(e) => Some((eras, e)),
+                None => {
+                    return Err(Error::new(
+                        ErrorCode::EraNotDefined,
+                        "period",
+                        format!(
+                            "no era of scheme \"{}\" labels year number {number}; the first era starts at {}",
+                            s.name, eras.list[0].first_year
+                        ),
+                    )
+                    .hint("add an earlier era to eras.list, or format with a scheme whose template has no {era}"));
+                }
+            },
+            _ => None,
+        };
+        let label = t
+            .render(number, fy.last_day_year(), index, era)
+            .ok_or_else(|| {
+                out_of_range(
+                    "period",
+                    format!("year number {number} under scheme \"{}\"", s.name),
+                )
+                .hint("{yyyy} formats year numbers from 1 to 9999")
+            })?;
         Ok((label, s.name.as_str()))
     }
 
@@ -791,7 +825,15 @@ impl FiscalCalendar {
             Level::Period => &loc.period,
             Level::Week => &loc.week,
         };
-        t.render(self.number(fy, scheme), fy.last_day_year(), p.index)
+        let number = self.number(fy, scheme);
+        let era = scheme
+            .eras
+            .as_ref()
+            .and_then(|eras| Some((eras, eras.labelling(number)?)));
+        if t.has_era() && era.is_none() {
+            return None;
+        }
+        t.render(number, fy.last_day_year(), p.index, era)
     }
 
     /// The period a label denotes. Reports every match rather than choosing one.
@@ -814,7 +856,7 @@ impl FiscalCalendar {
                 let Some(t) = &scheme.templates[level.index()] else {
                     continue;
                 };
-                for c in t.captures(label) {
+                for c in t.captures(label, scheme.eras.as_ref()) {
                     // Validation gives every template {yyyy} or {yy}, and a
                     // century pivot to a scheme that has {yy} without {yyyy}.
                     let Some(number) = label_number(&c, scheme) else {
@@ -839,7 +881,7 @@ impl FiscalCalendar {
                         None
                     } else {
                         match c.index {
-                            Some(i) if (1..=fy.count(level)).contains(&i) => Some(i),
+                            Some(i) if (1..=fy.addressable(level)).contains(&i) => Some(i),
                             _ => continue,
                         }
                     };
@@ -860,10 +902,11 @@ impl FiscalCalendar {
         });
         let mut merged: Vec<Candidate> = Vec::new();
         for c in candidates {
-            if !merged
-                .iter()
-                .any(|m| m.level == c.level && m.period.start == c.period.start)
-            {
+            if !merged.iter().any(|m| {
+                m.level == c.level
+                    && m.period.start == c.period.start
+                    && m.period.index == c.period.index
+            }) {
                 merged.push(c);
             }
         }
@@ -949,6 +992,15 @@ impl FiscalCalendar {
 /// `None` when the template has neither or the pivot is missing, which
 /// validation rules out.
 fn label_number(c: &Captures, scheme: &Scheme) -> Option<i64> {
+    // An era and its year name the year number directly; the match counts
+    // only if that era labels it, and any {yyyy} or {yy} must agree.
+    if let (Some(e), Some(ey), Some(eras)) = (c.era, c.era_year, &scheme.eras) {
+        let era = &eras.list[e as usize];
+        let number = era.year_one + i64::from(ey) - 1;
+        let agrees = eras.labelling(number) == Some(e as usize)
+            && c.yyyy.is_none_or(|y| i64::from(y) == number);
+        return agrees.then_some(number);
+    }
     match (c.yyyy, c.yy, scheme.century_pivot) {
         (Some(yyyy), _, _) => Some(i64::from(yyyy)),
         (None, Some(yy), Some(pivot)) => {

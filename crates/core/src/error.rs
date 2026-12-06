@@ -3,6 +3,7 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use crate::calendar::{Level, Period};
+use crate::date::Date;
 
 /// A stable error code from the catalogue in `spec/api-v1.md`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -44,6 +45,16 @@ pub enum ErrorCode {
     SubdivisionYearMismatch,
     /// An entry of a `table`'s `boundaries` is on or before the one before it.
     TableNotIncreasing,
+    /// `subdivision.stub` is used outside a `fixed_date` year.
+    StubWithoutFixedYear,
+    /// A stub period is empty, or differs from its nominal length in
+    /// `periods` by seven days or more, in some fiscal year.
+    StubOutOfBounds,
+    /// An `anchored` subdivision's last period does not end with its fiscal
+    /// year, or one of its periods is empty, in some fiscal year.
+    RuleConflict,
+    /// `format` of a fiscal year that no era of the scheme labels.
+    EraNotDefined,
     /// A history entry's change point is on or before the previous entry's `from`.
     ExceptionsOverlap,
     /// A history entry's change point is not the first day of a fiscal year
@@ -103,6 +114,10 @@ impl ErrorCode {
             ErrorCode::ShortMonthPolicyMissing => "SHORT_MONTH_POLICY_MISSING",
             ErrorCode::SubdivisionYearMismatch => "SUBDIVISION_YEAR_MISMATCH",
             ErrorCode::TableNotIncreasing => "TABLE_NOT_INCREASING",
+            ErrorCode::StubWithoutFixedYear => "STUB_WITHOUT_FIXED_YEAR",
+            ErrorCode::StubOutOfBounds => "STUB_OUT_OF_BOUNDS",
+            ErrorCode::RuleConflict => "RULE_CONFLICT",
+            ErrorCode::EraNotDefined => "ERA_NOT_DEFINED",
             ErrorCode::ExceptionsOverlap => "EXCEPTIONS_OVERLAP",
             ErrorCode::ChangeNotOnBoundary => "CHANGE_NOT_ON_BOUNDARY",
             ErrorCode::DefaultSchemeMissing => "DEFAULT_SCHEME_MISSING",
@@ -154,6 +169,22 @@ pub enum Details {
     /// [`ErrorCode::MajorityTie`] they are the calendar years in which a tied
     /// fiscal year starts, without the offset.
     Years(Vec<i64>),
+    /// Every fiscal year in which the rules of an `anchored` subdivision
+    /// conflict ([`ErrorCode::RuleConflict`]), ordered by start date.
+    Conflicts(Vec<RuleConflict>),
+}
+
+/// One fiscal year in which an `anchored` subdivision's period anchors and
+/// its year anchor disagree.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RuleConflict {
+    /// The fiscal year's first day under the year anchor.
+    pub start: Date,
+    /// The day after the fiscal year's last day under the year anchor.
+    pub end_exclusive: Date,
+    /// The day after the last period's last day under the period anchors;
+    /// `None` when that day would be after 9999-12-31.
+    pub subdivision_end_exclusive: Option<Date>,
 }
 
 /// A structured error: a stable code, the JSON path it concerns, and text for people.

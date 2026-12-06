@@ -1,0 +1,109 @@
+{
+  "name": "definition-history-stub-out-of-bounds",
+  "description": "Invalid definition (fiscalclock 0.3.0), rejected by the cross-block checks, which run only when the definition has no block-level error. In a year from 1 April, an anchor near 1 April puts period 1 at 0 or about 7 days, or a whole year, against a nominal 13 weeks: STUB_OUT_OF_BOUNDS at the prefixed path. The anchors are illustrative. The complete error list is asserted (code and path of each error, sorted by path, then code).",
+  "source": {
+    "kind": "errors",
+    "citation": "spec/definition-v1.md, subdivision type week_pattern and stub (fiscalclock 0.3.0, ADR-0024), and spec/api-v1.md error catalogue",
+    "url": "https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md#cross-block-checks",
+    "checked_by": "Manual reading of the 0.3.0 text of https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md (subdivision type week_pattern, stub, Cross-block checks) and https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md#error-catalogue, 2026-12-04; conformance/generators/fiscal_oracle.py Calendar.change_errors gives the same codes, paths and order (asserted)"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 7,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "naming": {
+      "default": "fy",
+      "schemes": {
+        "fy": {
+          "year_number": "start",
+          "templates": {
+            "year": "{yyyy}-{yy_end}",
+            "quarter": "Q{q} {yyyy}-{yy_end}",
+            "period": "P{pp} {yyyy}-{yy_end}",
+            "week": "W{ww} {yyyy}-{yy_end}"
+          }
+        }
+      }
+    },
+    "exceptions": {
+      "history": [
+        {
+          "from": "2025-04-01",
+          "transition": {
+            "start": "2024-07-01",
+            "subdivision": {
+              "type": "calendar_months",
+              "month_start_day": 1,
+              "quarters": [
+                3,
+                3,
+                3
+              ]
+            }
+          },
+          "year": {
+            "type": "fixed_date",
+            "start": {
+              "month": 4,
+              "day": 1
+            }
+          },
+          "subdivision": {
+            "type": "week_pattern",
+            "periods": [
+              13,
+              13,
+              13,
+              13
+            ],
+            "quarters": [
+              1,
+              1,
+              1,
+              1
+            ],
+            "stub": {
+              "anchor": {
+                "month": 4,
+                "day": 1,
+                "rule": "nearest"
+              },
+              "absorb": "first_and_last"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect_error": [
+        {
+          "code": "STUB_OUT_OF_BOUNDS",
+          "path": "exceptions.history[0].subdivision.stub"
+        }
+      ]
+    }
+  ]
+}

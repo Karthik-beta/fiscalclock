@@ -1,0 +1,902 @@
+{
+  "name": "special-periods-history",
+  "description": "ILLUSTRATIVE: fiscal months from 1 April without special periods until a history entry from 2025-04-01 adds two. FY2025 has no period 13; FY2026 has periods 13 and 14. Invented history. Special period j is period n + j, where n is the number of regular periods; its start and end_exclusive are both the fiscal year's end_exclusive, so days is 0 and last_day is the day before start. It belongs to the last quarter, locate never returns it, shifting it is INVALID_ARGUMENT at period, shifting a regular period skips it, and the dimension has no row for it.",
+  "source": {
+    "kind": "oracle",
+    "citation": "Independent implementation of the spec in conformance/generators/fiscal_oracle.py, written with Python datetime and no fiscalclock code",
+    "url": null,
+    "checked_by": "fiscal_oracle.py: the special periods appended in Calendar._make_spans, and Calendar.shift, parent, children and parse"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 4,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "naming": {
+      "default": "fy",
+      "schemes": {
+        "fy": {
+          "year_number": "end",
+          "templates": {
+            "year": "FY{yyyy}",
+            "quarter": "FY{yyyy} Q{q}",
+            "period": "FY{yyyy} P{pp}",
+            "week": "FY{yyyy} W{ww}"
+          }
+        }
+      }
+    },
+    "exceptions": {
+      "history": [
+        {
+          "from": "2025-04-01",
+          "year": {
+            "type": "fixed_date",
+            "start": {
+              "month": 4,
+              "day": 1
+            }
+          },
+          "subdivision": {
+            "type": "calendar_months",
+            "month_start_day": 1,
+            "quarters": [
+              3,
+              3,
+              3,
+              3
+            ],
+            "special_periods": 2
+          }
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "e527faede83525a5",
+        "canonical": "{\"exceptions\":{\"history\":[{\"from\":\"2025-04-01\",\"subdivision\":{\"month_start_day\":1,\"quarters\":[3,3,3,3],\"special_periods\":2,\"type\":\"calendar_months\"},\"transition\":null,\"year\":{\"short_month\":null,\"start\":{\"day\":1,\"month\":4},\"type\":\"fixed_date\"}}]},\"naming\":{\"default\":\"fy\",\"schemes\":{\"fy\":{\"century_pivot\":null,\"offset\":0,\"templates\":{\"period\":\"FY{yyyy} P{pp}\",\"quarter\":\"FY{yyyy} Q{q}\",\"week\":\"FY{yyyy} W{ww}\",\"year\":\"FY{yyyy}\"},\"year_number\":\"end\"}}},\"spec_version\":1,\"subdivision\":{\"month_start_day\":1,\"quarters\":[3,3,3,3],\"type\":\"calendar_months\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"monday\"},\"year\":{\"short_month\":null,\"start\":{\"day\":1,\"month\":4},\"type\":\"fixed_date\"}}"
+      }
+    },
+    {
+      "op": "period",
+      "args": {
+        "level": "period",
+        "year": 2026,
+        "index": 11
+      },
+      "expect": {
+        "level": "period",
+        "year": 2026,
+        "index": 11,
+        "start": "2026-02-01",
+        "end_exclusive": "2026-03-01",
+        "last_day": "2026-02-28",
+        "days": 28,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "period",
+      "args": {
+        "level": "period",
+        "year": 2026,
+        "index": 12
+      },
+      "expect": {
+        "level": "period",
+        "year": 2026,
+        "index": 12,
+        "start": "2026-03-01",
+        "end_exclusive": "2026-04-01",
+        "last_day": "2026-03-31",
+        "days": 31,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "period",
+      "args": {
+        "level": "period",
+        "year": 2026,
+        "index": 13
+      },
+      "expect": {
+        "level": "period",
+        "year": 2026,
+        "index": 13,
+        "start": "2026-04-01",
+        "end_exclusive": "2026-04-01",
+        "last_day": "2026-03-31",
+        "days": 0,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "period",
+      "args": {
+        "level": "period",
+        "year": 2026,
+        "index": 14
+      },
+      "expect": {
+        "level": "period",
+        "year": 2026,
+        "index": 14,
+        "start": "2026-04-01",
+        "end_exclusive": "2026-04-01",
+        "last_day": "2026-03-31",
+        "days": 0,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "period",
+      "args": {
+        "level": "period",
+        "year": 2026,
+        "index": 15
+      },
+      "expect_error": {
+        "code": "PERIOD_NOT_FOUND",
+        "path": "index"
+      }
+    },
+    {
+      "op": "locate",
+      "args": {
+        "date": "2026-03-31"
+      },
+      "expect": {
+        "date": "2026-03-31",
+        "year": {
+          "level": "year",
+          "year": 2026,
+          "index": null,
+          "start": "2025-04-01",
+          "end_exclusive": "2026-04-01",
+          "last_day": "2026-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "quarter": {
+          "level": "quarter",
+          "year": 2026,
+          "index": 4,
+          "start": "2026-01-01",
+          "end_exclusive": "2026-04-01",
+          "last_day": "2026-03-31",
+          "days": 90,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "period": {
+          "level": "period",
+          "year": 2026,
+          "index": 12,
+          "start": "2026-03-01",
+          "end_exclusive": "2026-04-01",
+          "last_day": "2026-03-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "week": {
+          "level": "week",
+          "year": 2026,
+          "index": 53,
+          "start": "2026-03-30",
+          "end_exclusive": "2026-04-01",
+          "last_day": "2026-03-31",
+          "days": 2,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "day_of_year": 365,
+        "day_of_quarter": 90,
+        "day_of_period": 31,
+        "day_of_week": 2
+      }
+    },
+    {
+      "op": "locate",
+      "args": {
+        "date": "2026-04-01"
+      },
+      "expect": {
+        "date": "2026-04-01",
+        "year": {
+          "level": "year",
+          "year": 2027,
+          "index": null,
+          "start": "2026-04-01",
+          "end_exclusive": "2027-04-01",
+          "last_day": "2027-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "quarter": {
+          "level": "quarter",
+          "year": 2027,
+          "index": 1,
+          "start": "2026-04-01",
+          "end_exclusive": "2026-07-01",
+          "last_day": "2026-06-30",
+          "days": 91,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "period": {
+          "level": "period",
+          "year": 2027,
+          "index": 1,
+          "start": "2026-04-01",
+          "end_exclusive": "2026-05-01",
+          "last_day": "2026-04-30",
+          "days": 30,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "week": {
+          "level": "week",
+          "year": 2027,
+          "index": 1,
+          "start": "2026-04-01",
+          "end_exclusive": "2026-04-06",
+          "last_day": "2026-04-05",
+          "days": 5,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "day_of_year": 1,
+        "day_of_quarter": 1,
+        "day_of_period": 1,
+        "day_of_week": 3
+      }
+    },
+    {
+      "op": "locate",
+      "args": {
+        "date": "2026-04-02"
+      },
+      "expect": {
+        "date": "2026-04-02",
+        "year": {
+          "level": "year",
+          "year": 2027,
+          "index": null,
+          "start": "2026-04-01",
+          "end_exclusive": "2027-04-01",
+          "last_day": "2027-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "quarter": {
+          "level": "quarter",
+          "year": 2027,
+          "index": 1,
+          "start": "2026-04-01",
+          "end_exclusive": "2026-07-01",
+          "last_day": "2026-06-30",
+          "days": 91,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "period": {
+          "level": "period",
+          "year": 2027,
+          "index": 1,
+          "start": "2026-04-01",
+          "end_exclusive": "2026-05-01",
+          "last_day": "2026-04-30",
+          "days": 30,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "week": {
+          "level": "week",
+          "year": 2027,
+          "index": 1,
+          "start": "2026-04-01",
+          "end_exclusive": "2026-04-06",
+          "last_day": "2026-04-05",
+          "days": 5,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "day_of_year": 2,
+        "day_of_quarter": 2,
+        "day_of_period": 2,
+        "day_of_week": 4
+      }
+    },
+    {
+      "op": "children",
+      "args": {
+        "period": {
+          "level": "year",
+          "year": 2026,
+          "index": null
+        },
+        "level": "period"
+      },
+      "expect": [
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 1,
+          "start": "2025-04-01",
+          "end_exclusive": "2025-05-01",
+          "last_day": "2025-04-30",
+          "days": 30,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 2,
+          "start": "2025-05-01",
+          "end_exclusive": "2025-06-01",
+          "last_day": "2025-05-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 3,
+          "start": "2025-06-01",
+          "end_exclusive": "2025-07-01",
+          "last_day": "2025-06-30",
+          "days": 30,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 4,
+          "start": "2025-07-01",
+          "end_exclusive": "2025-08-01",
+          "last_day": "2025-07-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 5,
+          "start": "2025-08-01",
+          "end_exclusive": "2025-09-01",
+          "last_day": "2025-08-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 6,
+          "start": "2025-09-01",
+          "end_exclusive": "2025-10-01",
+          "last_day": "2025-09-30",
+          "days": 30,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 7,
+          "start": "2025-10-01",
+          "end_exclusive": "2025-11-01",
+          "last_day": "2025-10-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 8,
+          "start": "2025-11-01",
+          "end_exclusive": "2025-12-01",
+          "last_day": "2025-11-30",
+          "days": 30,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 9,
+          "start": "2025-12-01",
+          "end_exclusive": "2026-01-01",
+          "last_day": "2025-12-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 10,
+          "start": "2026-01-01",
+          "end_exclusive": "2026-02-01",
+          "last_day": "2026-01-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 11,
+          "start": "2026-02-01",
+          "end_exclusive": "2026-03-01",
+          "last_day": "2026-02-28",
+          "days": 28,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 12,
+          "start": "2026-03-01",
+          "end_exclusive": "2026-04-01",
+          "last_day": "2026-03-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 13,
+          "start": "2026-04-01",
+          "end_exclusive": "2026-04-01",
+          "last_day": "2026-03-31",
+          "days": 0,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 14,
+          "start": "2026-04-01",
+          "end_exclusive": "2026-04-01",
+          "last_day": "2026-03-31",
+          "days": 0,
+          "weeks": null,
+          "has_extra_week": false
+        }
+      ]
+    },
+    {
+      "op": "children",
+      "args": {
+        "period": {
+          "level": "quarter",
+          "year": 2026,
+          "index": 4
+        },
+        "level": "period"
+      },
+      "expect": [
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 10,
+          "start": "2026-01-01",
+          "end_exclusive": "2026-02-01",
+          "last_day": "2026-01-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 11,
+          "start": "2026-02-01",
+          "end_exclusive": "2026-03-01",
+          "last_day": "2026-02-28",
+          "days": 28,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 12,
+          "start": "2026-03-01",
+          "end_exclusive": "2026-04-01",
+          "last_day": "2026-03-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 13,
+          "start": "2026-04-01",
+          "end_exclusive": "2026-04-01",
+          "last_day": "2026-03-31",
+          "days": 0,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 14,
+          "start": "2026-04-01",
+          "end_exclusive": "2026-04-01",
+          "last_day": "2026-03-31",
+          "days": 0,
+          "weeks": null,
+          "has_extra_week": false
+        }
+      ]
+    },
+    {
+      "op": "children",
+      "args": {
+        "period": {
+          "level": "quarter",
+          "year": 2026,
+          "index": 1
+        },
+        "level": "period"
+      },
+      "expect": [
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 1,
+          "start": "2025-04-01",
+          "end_exclusive": "2025-05-01",
+          "last_day": "2025-04-30",
+          "days": 30,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 2,
+          "start": "2025-05-01",
+          "end_exclusive": "2025-06-01",
+          "last_day": "2025-05-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2026,
+          "index": 3,
+          "start": "2025-06-01",
+          "end_exclusive": "2025-07-01",
+          "last_day": "2025-06-30",
+          "days": 30,
+          "weeks": null,
+          "has_extra_week": false
+        }
+      ]
+    },
+    {
+      "op": "children",
+      "args": {
+        "period": {
+          "level": "period",
+          "year": 2026,
+          "index": 13
+        },
+        "level": "week"
+      },
+      "expect_error": {
+        "code": "LEVEL_NOT_NESTED",
+        "path": "level"
+      }
+    },
+    {
+      "op": "parent",
+      "args": {
+        "period": {
+          "level": "period",
+          "year": 2026,
+          "index": 14
+        }
+      },
+      "expect": {
+        "level": "quarter",
+        "year": 2026,
+        "index": 4,
+        "start": "2026-01-01",
+        "end_exclusive": "2026-04-01",
+        "last_day": "2026-03-31",
+        "days": 90,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "shift",
+      "args": {
+        "period": {
+          "level": "period",
+          "year": 2026,
+          "index": 12
+        },
+        "n": 1
+      },
+      "expect": {
+        "level": "period",
+        "year": 2027,
+        "index": 1,
+        "start": "2026-04-01",
+        "end_exclusive": "2026-05-01",
+        "last_day": "2026-04-30",
+        "days": 30,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "shift",
+      "args": {
+        "period": {
+          "level": "period",
+          "year": 2026,
+          "index": 1
+        },
+        "n": -1
+      },
+      "expect": {
+        "level": "period",
+        "year": 2025,
+        "index": 12,
+        "start": "2025-03-01",
+        "end_exclusive": "2025-04-01",
+        "last_day": "2025-03-31",
+        "days": 31,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "shift",
+      "args": {
+        "period": {
+          "level": "period",
+          "year": 2026,
+          "index": 13
+        },
+        "n": 1
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "period"
+      }
+    },
+    {
+      "op": "shift",
+      "args": {
+        "period": {
+          "level": "period",
+          "year": 2026,
+          "index": 13
+        },
+        "n": 0
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "period"
+      }
+    },
+    {
+      "op": "format",
+      "args": {
+        "period": {
+          "level": "period",
+          "year": 2026,
+          "index": 12
+        }
+      },
+      "expect": {
+        "label": "FY2026 P12",
+        "scheme": "fy"
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "FY2026 P12"
+      },
+      "expect": {
+        "level": "period",
+        "year": 2026,
+        "index": 12,
+        "start": "2026-03-01",
+        "end_exclusive": "2026-04-01",
+        "last_day": "2026-03-31",
+        "days": 31,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "format",
+      "args": {
+        "period": {
+          "level": "period",
+          "year": 2026,
+          "index": 13
+        }
+      },
+      "expect": {
+        "label": "FY2026 P13",
+        "scheme": "fy"
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "FY2026 P13"
+      },
+      "expect": {
+        "level": "period",
+        "year": 2026,
+        "index": 13,
+        "start": "2026-04-01",
+        "end_exclusive": "2026-04-01",
+        "last_day": "2026-03-31",
+        "days": 0,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "format",
+      "args": {
+        "period": {
+          "level": "period",
+          "year": 2026,
+          "index": 14
+        }
+      },
+      "expect": {
+        "label": "FY2026 P14",
+        "scheme": "fy"
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "FY2026 P14"
+      },
+      "expect": {
+        "level": "period",
+        "year": 2026,
+        "index": 14,
+        "start": "2026-04-01",
+        "end_exclusive": "2026-04-01",
+        "last_day": "2026-03-31",
+        "days": 0,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "dimension",
+      "args": {
+        "start": "2026-03-31",
+        "end_exclusive": "2026-04-02"
+      },
+      "expect": [
+        {
+          "date": "2026-03-31",
+          "calendar_id": "e527faede83525a5",
+          "fiscal_year": 2026,
+          "quarter": 4,
+          "period": 12,
+          "week": 53,
+          "day_of_year": 365,
+          "day_of_quarter": 90,
+          "day_of_period": 31,
+          "day_of_week": 2,
+          "year_start": "2025-04-01",
+          "year_last_day": "2026-03-31",
+          "quarter_start": "2026-01-01",
+          "quarter_last_day": "2026-03-31",
+          "period_start": "2026-03-01",
+          "period_last_day": "2026-03-31",
+          "week_start": "2026-03-30",
+          "week_last_day": "2026-03-31",
+          "year_has_extra_week": false,
+          "period_has_extra_week": false,
+          "week_is_extra_week": false,
+          "label_fy_year": "FY2026",
+          "label_fy_quarter": "FY2026 Q4",
+          "label_fy_period": "FY2026 P12",
+          "label_fy_week": "FY2026 W53"
+        },
+        {
+          "date": "2026-04-01",
+          "calendar_id": "e527faede83525a5",
+          "fiscal_year": 2027,
+          "quarter": 1,
+          "period": 1,
+          "week": 1,
+          "day_of_year": 1,
+          "day_of_quarter": 1,
+          "day_of_period": 1,
+          "day_of_week": 3,
+          "year_start": "2026-04-01",
+          "year_last_day": "2027-03-31",
+          "quarter_start": "2026-04-01",
+          "quarter_last_day": "2026-06-30",
+          "period_start": "2026-04-01",
+          "period_last_day": "2026-04-30",
+          "week_start": "2026-04-01",
+          "week_last_day": "2026-04-05",
+          "year_has_extra_week": false,
+          "period_has_extra_week": false,
+          "week_is_extra_week": false,
+          "label_fy_year": "FY2027",
+          "label_fy_quarter": "FY2027 Q1",
+          "label_fy_period": "FY2027 P01",
+          "label_fy_week": "FY2027 W01"
+        }
+      ]
+    },
+    {
+      "op": "period",
+      "args": {
+        "level": "period",
+        "year": 2025,
+        "index": 13
+      },
+      "expect_error": {
+        "code": "PERIOD_NOT_FOUND",
+        "path": "index"
+      }
+    }
+  ]
+}

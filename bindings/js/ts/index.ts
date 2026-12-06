@@ -47,8 +47,13 @@ export type PeriodRef = Pick<Period, "level" | "year" | "index">;
 export type DateLike = string | { readonly [Symbol.toStringTag]: "Temporal.PlainDate"; toString(): string };
 
 // `candidates` comes with AMBIGUOUS_LABEL (spec/api-v1.md), `years` with
-// YEAR_NUMBER_COLLISION and MAJORITY_TIE (spec/definition-v1.md).
-type ErrorDetails = null | { candidates: { period: Period; scheme: string; level: Level }[] } | { years: number[] };
+// YEAR_NUMBER_COLLISION and MAJORITY_TIE as numbers, and with RULE_CONFLICT
+// as fiscal years identified by dates (spec/definition-v1.md).
+type ErrorDetails =
+  | null
+  | { candidates: { period: Period; scheme: string; level: Level }[] }
+  | { years: number[] }
+  | { years: { start: string; end_exclusive: string; subdivision_end_exclusive: string | null }[] };
 
 export interface ErrorObject {
   code: string;

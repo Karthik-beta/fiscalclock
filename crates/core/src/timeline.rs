@@ -14,8 +14,8 @@ use alloc::vec::Vec;
 use crate::calendar::Level;
 use crate::date::{Date, Weekday, days_in_month};
 use crate::definition::{
-    AnchorDay, Definition, Edge, Rule, ShortMonth, Structure, Tabled, TransitionSubdivision,
-    YearRule,
+    AnchorDay, AnchoredYear, Definition, Edge, Rule, ShortMonth, Structure, StubYear, Tabled,
+    TransitionSubdivision, YearRule,
 };
 
 /// The internal identity of a fiscal year: an ordinal that increases by one
@@ -72,8 +72,79 @@ fn week_boundary(
     }
 }
 
+/// The anchor date of the stub year that starts on `start` (ADR-0024): the
+/// day before `week.starts_on` chosen by `anchor.rule` from the first
+/// occurrence of (`anchor.month`, `anchor.day`) on or after `start`. Period 1
+/// ends on it, and every later period starts on `week.starts_on`.
+pub(crate) fn stub_anchor(s: &StubYear, week_start: Weekday, start: Date) -> Date {
+    let target = |y: i32| {
+        let day = match s.anchor_day {
+            AnchorDay::Day(d) => d,
+            AnchorDay::Last => days_in_month(y, s.anchor_month),
+        };
+        Date::civil(y, s.anchor_month, day)
+    };
+    let y = if target(start.year()) >= start {
+        start.year()
+    } else {
+        start.year() + 1
+    };
+    week_boundary(
+        (Edge::End, s.anchor_month, s.anchor_day, s.anchor_rule),
+        week_start,
+        y,
+    )
+}
+
+/// The most periods an `anchored` subdivision can have.
+pub(crate) const MAX_ANCHORED: usize = 12;
+
+/// The period starts of the anchored year that starts on `start`
+/// (ADR-0033): entry 0 is `start`, and entry `k` is the day after period
+/// `k` ends, for `k` from 1 to the number of `months`. Later entries are
+/// unused. Target `k` is the first (`months[k - 1]`, `anchor.day`) on or
+/// after `start` for `k = 1`, and after target `k - 1` otherwise; period `k`
+/// ends on the day before `week.starts_on` that `anchor.rule` picks from it.
+/// Validation (`RULE_CONFLICT`) makes the entries increase and the last one
+/// the year's `end_exclusive`.
+pub(crate) fn anchored_starts(
+    a: &AnchoredYear,
+    week_start: Weekday,
+    start: Date,
+) -> [Date; MAX_ANCHORED + 1] {
+    let mut out = [start; MAX_ANCHORED + 1];
+    let mut previous = start.add(-1);
+    for (k, &month) in a.months.iter().enumerate() {
+        let target = |y: i32| {
+            let day = match a.anchor_day {
+                AnchorDay::Day(d) => d,
+                AnchorDay::Last => days_in_month(y, month),
+            };
+            Date::civil(y, month, day)
+        };
+        let y = if target(previous.year()) > previous {
+            previous.year()
+        } else {
+            previous.year() + 1
+        };
+        previous = target(y);
+        out[k + 1] = week_boundary(
+            (Edge::End, month, a.anchor_day, a.anchor_rule),
+            week_start,
+            y,
+        )
+        .add(1);
+    }
+    out
+}
+
 /// `[start, end_exclusive)` of the fixed-date year with rule key `y`.
-fn fixed_bounds(month: u32, day: u32, short_month: Option<ShortMonth>, y: i32) -> (Date, Date) {
+pub(crate) fn fixed_bounds(
+    month: u32,
+    day: u32,
+    short_month: Option<ShortMonth>,
+    y: i32,
+) -> (Date, Date) {
     (
         month_start(day, short_month, month_index(y, month)),
         month_start(day, short_month, month_index(y + 1, month)),
@@ -188,6 +259,8 @@ impl Structure {
             Structure::FixedDate(f) => fixed_bounds(f.month, f.day, f.short_month, y),
             Structure::WeekBased(w) => week_bounds((w.edge, w.month, w.day, w.rule), week_start, y),
             Structure::Tabled(t) => t.year.bounds(week_start, y),
+            Structure::Stub(s) => fixed_bounds(s.month, s.day, s.short_month, y),
+            Structure::Anchored(a) => week_bounds((a.edge, a.month, a.day, a.rule), week_start, y),
         }
     }
 
@@ -273,6 +346,14 @@ impl Shape {
                 rule: Structure::Tabled(t),
                 ..
             } => (&t.quarters, &[]),
+            Shape::Rule {
+                rule: Structure::Stub(s),
+                ..
+            } => (&s.quarters, &s.periods),
+            Shape::Rule {
+                rule: Structure::Anchored(a),
+                ..
+            } => (&a.quarters, &[]),
             Shape::Transition(TransitionSubdivision::CalendarMonths { quarters, .. }) => {
                 (quarters, &[])
             }
@@ -510,6 +591,10 @@ impl Timeline {
         let seg = &self.segments[i];
         let position = key.0 - seg.first.0;
         let week_totals = &seg.totals.weeks[..];
+        let special = match &seg.shape {
+            Shape::Rule { rule, .. } => rule.special_periods(),
+            Shape::Transition(_) => 0,
+        };
         let (start, end, division) = match &seg.shape {
             Shape::Rule {
                 rule,
@@ -537,6 +622,16 @@ impl Timeline {
                             starts: &t.boundaries[first..=first + periods],
                         }
                     }
+                    Structure::Stub(s) => {
+                        let weeks = 7 * s.periods[0] as i32;
+                        Division::Stub {
+                            week_totals,
+                            grid: stub_anchor(s, self.week_start, start).add(1 - weeks),
+                        }
+                    }
+                    Structure::Anchored(a) => Division::Anchored {
+                        starts: anchored_starts(a, self.week_start, start),
+                    },
                 };
                 (start, end, division)
             }
@@ -569,6 +664,7 @@ impl Timeline {
             origin: start.add(-back),
             quarter_totals: &seg.totals.quarters,
             division,
+            special,
         }
     }
 }
@@ -596,6 +692,18 @@ pub(crate) enum Division<'a> {
     /// Listed periods: period `k` runs from `starts[k - 1]` to the day before
     /// `starts[k]`; the last entry is the year's `end_exclusive`.
     Table { starts: &'a [Date] },
+    /// Runs of whole weeks with a stub at each end (ADR-0024): period `k`
+    /// ends the day before `grid + 7 × week_totals[k]`, except that period 1
+    /// starts with the year and the last period ends with it.
+    Stub {
+        /// As for [`Division::Weeks`].
+        week_totals: &'a [u32],
+        /// Where period 1 would start if it had its nominal length.
+        grid: Date,
+    },
+    /// Periods that end where anchors put them (ADR-0033): period `k` runs
+    /// from `starts[k - 1]` to the day before `starts[k]`.
+    Anchored { starts: [Date; MAX_ANCHORED + 1] },
 }
 
 /// Size `k` (from 1) of the sizes whose running totals are `totals` (see
@@ -622,6 +730,9 @@ pub(crate) struct FiscalYear<'a> {
     /// [`running_totals`]).
     quarter_totals: &'a [u32],
     pub division: Division<'a>,
+    /// The number of special periods after the last regular period
+    /// (ADR-0034): empty periods at the year's `end_exclusive`.
+    pub special: u32,
 }
 
 impl FiscalYear<'_> {
@@ -630,9 +741,24 @@ impl FiscalYear<'_> {
         self.end.add(-1).year()
     }
 
-    /// Whether the year is split into runs of weeks (`week_pattern`).
+    /// Whether every period is a run of whole weeks, so that `weeks` is set:
+    /// a `week_based` year (with a `week_pattern` or `anchored` subdivision)
+    /// or a `week_pattern` transition.
     pub(crate) fn is_week_pattern(&self) -> bool {
-        matches!(self.division, Division::Weeks { .. })
+        matches!(
+            self.division,
+            Division::Weeks { .. } | Division::Anchored { .. }
+        )
+    }
+
+    /// Whether weeks nest inside periods: every period after the first
+    /// starts on `week.starts_on`. True for every `week_pattern`
+    /// subdivision, including a stub year's.
+    pub(crate) fn weeks_nest(&self) -> bool {
+        matches!(
+            self.division,
+            Division::Weeks { .. } | Division::Stub { .. } | Division::Anchored { .. }
+        )
     }
 
     /// The period that holds this year's extra week, if it has one.
@@ -661,15 +787,33 @@ impl FiscalYear<'_> {
         }
     }
 
-    /// First and last period of quarter `q`.
+    /// The number of quarters, periods or weeks that coordinates can name:
+    /// [`FiscalYear::count`] plus the special periods at the period level.
+    pub(crate) fn addressable(&self, level: Level) -> u32 {
+        self.count(level)
+            + if level == Level::Period {
+                self.special
+            } else {
+                0
+            }
+    }
+
+    /// Whether period `k` is a special period (ADR-0034).
+    pub(crate) fn is_special(&self, k: u32) -> bool {
+        k > self.count(Level::Period)
+    }
+
+    /// First and last regular period of quarter `q`.
     pub(crate) fn quarter_periods(&self, q: u32) -> (u32, u32) {
         let q = q as usize;
         (self.quarter_totals[q - 1] + 1, self.quarter_totals[q])
     }
 
-    /// The quarter holding period `k`: the first whose periods reach `k`.
+    /// The quarter holding period `k`: the first whose periods reach `k`. A
+    /// special period belongs to the last quarter.
     pub(crate) fn quarter_of_period(&self, k: u32) -> u32 {
-        self.quarter_totals.partition_point(|&total| total < k) as u32
+        let last = self.count(Level::Quarter);
+        (self.quarter_totals.partition_point(|&total| total < k) as u32).min(last)
     }
 
     /// The number of weeks in periods 1 to `k` of a year of runs of weeks,
@@ -680,11 +824,17 @@ impl FiscalYear<'_> {
             Division::Weeks { week_totals, .. } => {
                 week_totals[k as usize] + u32::from(self.extra_period().is_some_and(|e| e <= k))
             }
-            Division::Months { .. } | Division::Table { .. } => 0,
+            Division::Months { .. }
+            | Division::Table { .. }
+            | Division::Stub { .. }
+            | Division::Anchored { .. } => 0,
         }
     }
 
     pub(crate) fn period_bounds(&self, k: u32) -> (Date, Date) {
+        if self.is_special(k) {
+            return (self.end, self.end);
+        }
         match self.division {
             Division::Months {
                 first,
@@ -707,6 +857,15 @@ impl FiscalYear<'_> {
                 )
             }
             Division::Table { starts } => (starts[k as usize - 1], starts[k as usize]),
+            Division::Anchored { starts } => (starts[k as usize - 1], starts[k as usize]),
+            Division::Stub { week_totals, grid } => {
+                let n = self.count(Level::Period);
+                let at = |i: u32| grid.add(7 * week_totals[i as usize] as i32);
+                (
+                    if k == 1 { self.start } else { at(k - 1) },
+                    if k == n { self.end } else { at(k) },
+                )
+            }
         }
     }
 
@@ -748,6 +907,14 @@ impl FiscalYear<'_> {
             // The number of listed periods that start on or before the date.
             Division::Table { starts } => {
                 starts[..periods as usize].partition_point(|&d| d <= date) as u32
+            }
+            Division::Anchored { starts } => {
+                starts[..periods as usize].partition_point(|&d| d <= date) as u32
+            }
+            // One more than the number of interior boundaries on or before the date.
+            Division::Stub { week_totals, grid } => {
+                let ends = &week_totals[1..periods as usize];
+                1 + ends.partition_point(|&w| grid.add(7 * w as i32) <= date) as u32
             }
         }
     }
