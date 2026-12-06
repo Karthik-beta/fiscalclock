@@ -59,5 +59,5 @@ pub use calendar::{FiscalCalendar, Level, Location, Period};
 pub use date::{Date, ParseDateError, Weekday};
 pub use definition::Definition;
 pub use dimension::{DimensionRow, FIXED_COLUMNS};
-pub use error::{Candidate, Details, Error, ErrorCode, Errors};
+pub use error::{Candidate, Details, Error, ErrorCode, Errors, RuleConflict};
 pub use explain::{Explanation, Step};

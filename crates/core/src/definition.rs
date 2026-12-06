@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 
 use crate::calendar::{FiscalCalendar, Level};
 use crate::date::{Date, Weekday};
-use crate::error::{Error, ErrorCode, Errors};
+use crate::error::{Details, Error, ErrorCode, Errors, RuleConflict};
 use crate::json::{write_list, write_str};
 use crate::label::Template;
 use crate::timeline::month_index;
@@ -48,6 +48,7 @@ named_enum!(SubdivisionType {
     CalendarMonths => "calendar_months",
     WeekPattern => "week_pattern",
     Table => "table",
+    Anchored => "anchored",
 });
 named_enum!(Numbering { ContainsStart => "contains_start" });
 
@@ -95,6 +96,22 @@ pub(crate) struct StubYear {
     pub quarters: Vec<u32>,
 }
 
+/// A `week_based` year with an `anchored` subdivision (ADR-0033): period
+/// `k` ends on the week end that `anchor_rule` picks from the `k`-th target
+/// date, the first (`months[k - 1]`, `anchor_day`) after the previous target.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct AnchoredYear {
+    pub edge: Edge,
+    pub month: u32,
+    pub day: AnchorDay,
+    pub rule: Rule,
+    /// 4 or 12 entries, each 1 to 12.
+    pub months: Vec<u32>,
+    pub anchor_day: AnchorDay,
+    pub anchor_rule: Rule,
+    pub quarters: Vec<u32>,
+}
+
 /// The `year` block of a rule whose subdivision is a `table`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum YearRule {
@@ -131,6 +148,7 @@ pub(crate) enum Structure {
     WeekBased(WeekBased),
     Tabled(Tabled),
     Stub(StubYear),
+    Anchored(AnchoredYear),
 }
 
 /// How a transition year is split into periods.
@@ -317,10 +335,12 @@ impl Definition {
         let mut errors = Vec::new();
         table_errors(&self.structure, ws, "", &mut errors);
         stub_errors(&self.structure, ws, "", &mut errors);
+        conflict_errors(&self.structure, ws, "", &mut errors);
         for (i, change) in self.history.iter().enumerate() {
             let prefix = format!("exceptions.history[{i}]");
             table_errors(&change.structure, ws, &prefix, &mut errors);
             stub_errors(&change.structure, ws, &prefix, &mut errors);
+            conflict_errors(&change.structure, ws, &prefix, &mut errors);
         }
         // The previous regime's rule, its `from` (none for regime 0) and its name.
         let mut previous = (&self.structure, None, String::from("the top-level rule"));
@@ -459,6 +479,48 @@ fn stub_errors(structure: &Structure, ws: Weekday, prefix: &str, errors: &mut Ve
             );
             return;
         }
+    }
+}
+
+/// `RULE_CONFLICT` of ADR-0033 for an anchored rule at `prefix`: in every
+/// fiscal year of the supported range, the last period must end with the
+/// year and no period may be empty. Every conflicting year is listed.
+fn conflict_errors(structure: &Structure, ws: Weekday, prefix: &str, errors: &mut Vec<Error>) {
+    let Structure::Anchored(a) = structure else {
+        return;
+    };
+    let (lo, hi) = (Date::civil(1, 1, 2), Date::MAX);
+    let mut years = Vec::new();
+    for y in -1..=10_001 {
+        let (start, end) = structure.bounds(ws, y);
+        if start < lo || end > hi {
+            continue;
+        }
+        let starts = crate::timeline::anchored_starts(a, ws, start);
+        let n = a.months.len();
+        let last = starts[n];
+        if last != end || starts[..=n].windows(2).any(|w| w[1] <= w[0]) {
+            years.push(RuleConflict {
+                start,
+                end_exclusive: end,
+                subdivision_end_exclusive: (last <= Date::MAX).then_some(last),
+            });
+        }
+    }
+    if let Some(first) = years.first() {
+        let mut e = Error::new(
+            ErrorCode::RuleConflict,
+            join(prefix, "subdivision.anchor"),
+            format!(
+                "the period anchors and the year anchor disagree in {} fiscal years, the first from {} to {}",
+                years.len(),
+                first.start,
+                first.end_exclusive.add(-1),
+            ),
+        )
+        .hint("change subdivision.anchor or the year anchor so that the last period ends where the year ends; details lists every conflicting year");
+        e.details = Some(Details::Conflicts(years));
+        errors.push(e);
     }
 }
 
@@ -664,6 +726,14 @@ fn dates_value(dates: &[Date]) -> Value {
     Value::Array(dates.iter().map(|d| format!("{d}").into()).collect())
 }
 
+/// The canonical form of an anchor's `day`.
+fn anchor_day_value(day: AnchorDay) -> Value {
+    match day {
+        AnchorDay::Day(d) => d.into(),
+        AnchorDay::Last => "last".into(),
+    }
+}
+
 /// The canonical `year` and `subdivision` blocks of a rule.
 fn rule_values(structure: &Structure) -> (Value, Value) {
     match structure {
@@ -710,6 +780,21 @@ fn rule_values(structure: &Structure) -> (Value, Value) {
                     ]),
                 ),
                 ("type", SubdivisionType::WeekPattern.name().into()),
+            ]),
+        ),
+        Structure::Anchored(a) => (
+            week_year_value(a.edge, a.month, a.day, a.rule),
+            obj([
+                (
+                    "anchor",
+                    obj([
+                        ("day", anchor_day_value(a.anchor_day)),
+                        ("rule", a.anchor_rule.name().into()),
+                    ]),
+                ),
+                ("months", a.months.clone().into()),
+                ("quarters", a.quarters.clone().into()),
+                ("type", SubdivisionType::Anchored.name().into()),
             ]),
         ),
         Structure::Tabled(t) => (
@@ -870,6 +955,7 @@ enum SubKind {
         extra: bool,
     },
     Table,
+    Anchored,
 }
 
 /// A parsed `subdivision.stub.anchor`: month, day and rule.
@@ -889,6 +975,12 @@ enum SubSpec {
     },
     Table {
         boundaries: Vec<Date>,
+        quarters: Vec<u32>,
+    },
+    Anchored {
+        months: Vec<u32>,
+        anchor_day: AnchorDay,
+        anchor_rule: Rule,
         quarters: Vec<u32>,
     },
 }
@@ -994,6 +1086,17 @@ impl Validator {
             }
         }
         match (&year_kind, &sub_kind) {
+            (Some(YearKind::Fixed { .. } | YearKind::Table), Some(SubKind::Anchored)) => {
+                self.push(
+                    Error::new(
+                        ErrorCode::UnsupportedCombination,
+                        join(&sub_path, "type"),
+                        "an anchored subdivision is valid only inside a week_based year",
+                    )
+                    .hint("use a week_based year, or another subdivision type"),
+                );
+                return None;
+            }
             (
                 Some(YearKind::Table),
                 Some(SubKind::CalendarMonths { .. } | SubKind::WeekPattern { .. }),
@@ -1143,6 +1246,29 @@ impl Validator {
                 anchor_day,
                 anchor_rule,
                 periods,
+                quarters,
+            })),
+            (
+                YearRule::Week {
+                    edge,
+                    month,
+                    day,
+                    rule,
+                },
+                SubSpec::Anchored {
+                    months,
+                    anchor_day,
+                    anchor_rule,
+                    quarters,
+                },
+            ) => Some(Structure::Anchored(AnchoredYear {
+                edge,
+                month,
+                day,
+                rule,
+                months,
+                anchor_day,
+                anchor_rule,
                 quarters,
             })),
             _ => None,
@@ -1346,21 +1472,27 @@ impl Validator {
         allow_table: bool,
     ) -> Option<SubdivisionType> {
         let t = self.required(m, path, "type")?;
+        let type_path = join(path, "type");
         let options: &[SubdivisionType] = if allow_table {
             SubdivisionType::ALL
         } else {
+            if t.as_str() == Some(SubdivisionType::Anchored.name()) {
+                self.push(
+                    Error::new(
+                        ErrorCode::UnsupportedCombination,
+                        type_path,
+                        "a transition cannot use an anchored subdivision, because it has no year anchor",
+                    )
+                    .hint("use a calendar_months or week_pattern subdivision for the transition"),
+                );
+                return None;
+            }
             &[
                 SubdivisionType::CalendarMonths,
                 SubdivisionType::WeekPattern,
             ]
         };
-        self.choice(
-            t,
-            &join(path, "type"),
-            options,
-            SubdivisionType::name,
-            &["anchored"],
-        )
+        self.choice(t, &type_path, options, SubdivisionType::name, &[])
     }
 
     fn subdivision(&mut self, v: &Value, path: &str) -> (Option<SubKind>, Option<SubSpec>) {
@@ -1371,6 +1503,9 @@ impl Validator {
             return (None, None);
         };
         let quarters_path = join(path, "quarters");
+        if kind == SubdivisionType::Anchored {
+            return (Some(SubKind::Anchored), self.anchored(m, path));
+        }
         if kind == SubdivisionType::Table {
             self.fields(
                 m,
@@ -1511,6 +1646,79 @@ impl Validator {
             };
             (Some(kind), spec)
         }
+    }
+
+    /// The fields of an `anchored` subdivision at `path` (ADR-0033):
+    /// `months`, 4 or 12 months 1–12; `anchor` with `day` and `rule`; and
+    /// `quarters`, which must sum to the number of `months`.
+    fn anchored(&mut self, m: &Map<String, Value>, path: &str) -> Option<SubSpec> {
+        self.fields(
+            m,
+            path,
+            &["type", "months", "anchor", "quarters"],
+            &["stub", "special_periods"],
+        );
+        let months_path = join(path, "months");
+        let months = self.required(m, path, "months").and_then(|v| {
+            let Some(items) = v.as_array() else {
+                self.type_error(v, &months_path, "an array of months 1-12");
+                return None;
+            };
+            let mut out = Vec::new();
+            let mut ok = true;
+            for (i, item) in items.iter().enumerate() {
+                match self.int_in(item, &format!("{months_path}[{i}]"), 1, 12) {
+                    Some(n) => out.push(n as u32),
+                    None => ok = false,
+                }
+            }
+            if ok && ![4, 12].contains(&out.len()) {
+                self.push(Error::new(
+                    ErrorCode::InvalidValue,
+                    months_path.as_str(),
+                    format!("months has {} entries, expected 4 or 12", out.len()),
+                ));
+                ok = false;
+            }
+            ok.then_some(out)
+        });
+        let ap = join(path, "anchor");
+        let anchor = self.required(m, path, "anchor").and_then(|a| {
+            let am = self.object(a, &ap)?;
+            self.fields(am, &ap, &["day", "rule"], &[]);
+            let day = self
+                .required(am, &ap, "day")
+                .and_then(|v| self.anchor_day(v, &join(&ap, "day")));
+            let rule = self
+                .required(am, &ap, "rule")
+                .and_then(|v| self.choice(v, &join(&ap, "rule"), Rule::ALL, Rule::name, &[]));
+            Some((day?, rule?))
+        });
+        let quarters_path = join(path, "quarters");
+        let quarters = self
+            .required(m, path, "quarters")
+            .and_then(|v| self.positive_array(v, &quarters_path))?;
+        if let Some(months) = &months {
+            let sum: u64 = quarters.iter().map(|&x| u64::from(x)).sum();
+            if sum != months.len() as u64 {
+                self.push(
+                    Error::new(
+                        ErrorCode::QuartersSumMismatch,
+                        quarters_path,
+                        format!("quarters sum to {sum} periods, expected {}", months.len()),
+                    )
+                    .hint("make the quarter sizes add up to the number of entries in months"),
+                );
+                return None;
+            }
+        }
+        let (anchor_day, anchor_rule) = anchor?;
+        Some(SubSpec::Anchored {
+            months: months?,
+            anchor_day,
+            anchor_rule,
+            quarters,
+        })
     }
 
     /// The `quarters` of a `week_pattern` subdivision at `path`, which must

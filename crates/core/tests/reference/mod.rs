@@ -10,6 +10,8 @@ use std::collections::HashMap;
 
 // Not every test target uses calendars that change.
 #[allow(dead_code)]
+pub mod anchored;
+#[allow(dead_code)]
 pub mod cases;
 #[allow(dead_code)]
 pub mod history;

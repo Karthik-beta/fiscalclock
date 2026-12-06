@@ -399,6 +399,23 @@ fn write_error(out: &mut String, e: &Error) {
             });
             out.push_str("]}");
         }
+        Some(Details::Conflicts(years)) => {
+            out.push_str("{\"years\":[");
+            write_list(out, years, |out, y| {
+                let _ = write!(
+                    out,
+                    "{{\"start\":\"{}\",\"end_exclusive\":\"{}\",\"subdivision_end_exclusive\":",
+                    y.start, y.end_exclusive
+                );
+                match y.subdivision_end_exclusive {
+                    Some(d) => {
+                        let _ = write!(out, "\"{d}\"}}");
+                    }
+                    None => out.push_str("null}"),
+                }
+            });
+            out.push_str("]}");
+        }
         Some(Details::Candidates(candidates)) => {
             out.push_str("{\"candidates\":[");
             write_list(out, candidates, |out, c| {

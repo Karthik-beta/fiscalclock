@@ -14,7 +14,7 @@ use alloc::vec::Vec;
 use crate::calendar::Level;
 use crate::date::{Date, Weekday, days_in_month};
 use crate::definition::{
-    AnchorDay, Definition, Edge, Rule, ShortMonth, Structure, StubYear, Tabled,
+    AnchorDay, AnchoredYear, Definition, Edge, Rule, ShortMonth, Structure, StubYear, Tabled,
     TransitionSubdivision, YearRule,
 };
 
@@ -94,6 +94,48 @@ pub(crate) fn stub_anchor(s: &StubYear, week_start: Weekday, start: Date) -> Dat
         week_start,
         y,
     )
+}
+
+/// The most periods an `anchored` subdivision can have.
+pub(crate) const MAX_ANCHORED: usize = 12;
+
+/// The period starts of the anchored year that starts on `start`
+/// (ADR-0033): entry 0 is `start`, and entry `k` is the day after period
+/// `k` ends, for `k` from 1 to the number of `months`. Later entries are
+/// unused. Target `k` is the first (`months[k - 1]`, `anchor.day`) on or
+/// after `start` for `k = 1`, and after target `k - 1` otherwise; period `k`
+/// ends on the day before `week.starts_on` that `anchor.rule` picks from it.
+/// Validation (`RULE_CONFLICT`) makes the entries increase and the last one
+/// the year's `end_exclusive`.
+pub(crate) fn anchored_starts(
+    a: &AnchoredYear,
+    week_start: Weekday,
+    start: Date,
+) -> [Date; MAX_ANCHORED + 1] {
+    let mut out = [start; MAX_ANCHORED + 1];
+    let mut previous = start.add(-1);
+    for (k, &month) in a.months.iter().enumerate() {
+        let target = |y: i32| {
+            let day = match a.anchor_day {
+                AnchorDay::Day(d) => d,
+                AnchorDay::Last => days_in_month(y, month),
+            };
+            Date::civil(y, month, day)
+        };
+        let y = if target(previous.year()) > previous {
+            previous.year()
+        } else {
+            previous.year() + 1
+        };
+        previous = target(y);
+        out[k + 1] = week_boundary(
+            (Edge::End, month, a.anchor_day, a.anchor_rule),
+            week_start,
+            y,
+        )
+        .add(1);
+    }
+    out
 }
 
 /// `[start, end_exclusive)` of the fixed-date year with rule key `y`.
@@ -218,6 +260,7 @@ impl Structure {
             Structure::WeekBased(w) => week_bounds((w.edge, w.month, w.day, w.rule), week_start, y),
             Structure::Tabled(t) => t.year.bounds(week_start, y),
             Structure::Stub(s) => fixed_bounds(s.month, s.day, s.short_month, y),
+            Structure::Anchored(a) => week_bounds((a.edge, a.month, a.day, a.rule), week_start, y),
         }
     }
 
@@ -307,6 +350,10 @@ impl Shape {
                 rule: Structure::Stub(s),
                 ..
             } => (&s.quarters, &s.periods),
+            Shape::Rule {
+                rule: Structure::Anchored(a),
+                ..
+            } => (&a.quarters, &[]),
             Shape::Transition(TransitionSubdivision::CalendarMonths { quarters, .. }) => {
                 (quarters, &[])
             }
@@ -578,6 +625,9 @@ impl Timeline {
                             grid: stub_anchor(s, self.week_start, start).add(1 - weeks),
                         }
                     }
+                    Structure::Anchored(a) => Division::Anchored {
+                        starts: anchored_starts(a, self.week_start, start),
+                    },
                 };
                 (start, end, division)
             }
@@ -646,6 +696,9 @@ pub(crate) enum Division<'a> {
         /// Where period 1 would start if it had its nominal length.
         grid: Date,
     },
+    /// Periods that end where anchors put them (ADR-0033): period `k` runs
+    /// from `starts[k - 1]` to the day before `starts[k]`.
+    Anchored { starts: [Date; MAX_ANCHORED + 1] },
 }
 
 /// Size `k` (from 1) of the sizes whose running totals are `totals` (see
@@ -681,9 +734,13 @@ impl FiscalYear<'_> {
     }
 
     /// Whether every period is a run of whole weeks, so that `weeks` is set:
-    /// a `week_based` year or a `week_pattern` transition.
+    /// a `week_based` year (with a `week_pattern` or `anchored` subdivision)
+    /// or a `week_pattern` transition.
     pub(crate) fn is_week_pattern(&self) -> bool {
-        matches!(self.division, Division::Weeks { .. })
+        matches!(
+            self.division,
+            Division::Weeks { .. } | Division::Anchored { .. }
+        )
     }
 
     /// Whether weeks nest inside periods: every period after the first
@@ -692,7 +749,7 @@ impl FiscalYear<'_> {
     pub(crate) fn weeks_nest(&self) -> bool {
         matches!(
             self.division,
-            Division::Weeks { .. } | Division::Stub { .. }
+            Division::Weeks { .. } | Division::Stub { .. } | Division::Anchored { .. }
         )
     }
 
@@ -741,7 +798,10 @@ impl FiscalYear<'_> {
             Division::Weeks { week_totals, .. } => {
                 week_totals[k as usize] + u32::from(self.extra_period().is_some_and(|e| e <= k))
             }
-            Division::Months { .. } | Division::Table { .. } | Division::Stub { .. } => 0,
+            Division::Months { .. }
+            | Division::Table { .. }
+            | Division::Stub { .. }
+            | Division::Anchored { .. } => 0,
         }
     }
 
@@ -768,6 +828,7 @@ impl FiscalYear<'_> {
                 )
             }
             Division::Table { starts } => (starts[k as usize - 1], starts[k as usize]),
+            Division::Anchored { starts } => (starts[k as usize - 1], starts[k as usize]),
             Division::Stub { week_totals, grid } => {
                 let n = self.count(Level::Period);
                 let at = |i: u32| grid.add(7 * week_totals[i as usize] as i32);
@@ -816,6 +877,9 @@ impl FiscalYear<'_> {
             }
             // The number of listed periods that start on or before the date.
             Division::Table { starts } => {
+                starts[..periods as usize].partition_point(|&d| d <= date) as u32
+            }
+            Division::Anchored { starts } => {
                 starts[..periods as usize].partition_point(|&d| d <= date) as u32
             }
             // One more than the number of interior boundaries on or before the date.

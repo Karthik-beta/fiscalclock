@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from datetime import date
 
+import anchored_vectors
 import history_vectors as hv
 import table_vectors as tv
 from fiscal_oracle import Calendar, iso
@@ -332,7 +333,6 @@ HISTORY_BLOCK = [
     ("transition-start-equals-from-and-month-start-day-29", edit(jul_to_apr(), both(hset("transition.start", "2025-04-01"), hset("transition.subdivision.month_start_day", 29))), [{"code": "INVALID_VALUE", "path": T0 + ".start"}, {"code": "INVALID_VALUE", "path": TS0 + ".month_start_day"}], "transitions", "transition.start on or after from and a month_start_day outside 1-28 are both block-level, and block-level errors are reported together, sorted by path"),
     ("transition-subdivision-stub", edit(jul_to_apr(), hset("transition.subdivision.stub", {})), {"code": "UNSUPPORTED_FEATURE", "path": TS0 + ".stub"}, "transitions", "The field stub is reserved in a transition subdivision, as at the top level"),
     ("transition-subdivision-special-periods", edit(jul_to_apr(), hset("transition.subdivision.special_periods", [])), {"code": "UNSUPPORTED_FEATURE", "path": TS0 + ".special_periods"}, "transitions", "The field special_periods is reserved in a transition subdivision, as at the top level"),
-    ("transition-type-anchored", edit(jul_to_apr(), hset("transition.subdivision.type", "anchored")), {"code": "UNSUPPORTED_FEATURE", "path": TS0 + ".type"}, "transitions", "Transition subdivision type anchored is reserved (UNSUPPORTED_FEATURE), as at the top level"),
     ("transition-type-table", edit(jul_to_apr(), hset("transition.subdivision.type", "table")), {"code": "INVALID_VALUE", "path": TS0 + ".type"}, "transitions", "Any other unknown transition subdivision type, including table, is INVALID_VALUE"),
     ("invalid-template-yy-end-alone", edit(fixed, setp("naming.schemes.fy.templates.year", "FY{yy_end}")), {"code": "INVALID_TEMPLATE", "path": "naming.schemes.fy.templates.year"}, "templates", "Every template must contain {yyyy} or {yy}; {yy_end} alone is not enough"),
     ("invalid-template-yy-next-and-yy-end", edit(fixed, setp("naming.schemes.fy.templates.year", "FY{yy_next}-{yy_end}")), {"code": "INVALID_TEMPLATE", "path": "naming.schemes.fy.templates.year"}, "templates", "{yy_next} and {yy_end} together are not enough without {yyyy} or {yy}"),
@@ -585,6 +585,48 @@ STUB_CROSS = [
 ]
 
 
+ANCHORED_SPEC = "spec/definition-v1.md, subdivision type anchored (fiscalclock 0.3.0, ADR-0033), and spec/api-v1.md error catalogue"
+ANCHORED_CHECKED = (
+    "Manual reading of the 0.3.0 text of " + SPEC_BASE + "definition-v1.md (subdivision type anchored, Transitions) and "
+    + SPEC_BASE + "api-v1.md#error-catalogue, 2026-12-06"
+)
+CHANGED_87 = "This vector replaces a 0.2.0 vector whose expected error changed in 0.3.0, as issue #87 and ADR-0033 explain"
+broadcast = anchored_vectors.broadcast_definition()
+
+# (name, definition, expected error(s), section anchor in definition-v1.md, paraphrase of the spec rule)
+ANCHORED_BLOCK = [
+    ("anchored-in-fixed-date", edit(fixed, setp("subdivision", anchored_vectors.broadcast_subdivision())), {"code": "UNSUPPORTED_COMBINATION", "path": "subdivision.type"}, "type-anchored",
+     "An anchored subdivision is valid only inside a week_based year; inside a fixed_date year it is UNSUPPORTED_COMBINATION"),
+    ("transition-unsupported-combination-anchored", edit(jul_to_apr(), hset("transition.subdivision.type", "anchored")), {"code": "UNSUPPORTED_COMBINATION", "path": TS0 + ".type"}, "transitions",
+     "A transition cannot use an anchored subdivision: UNSUPPORTED_COMBINATION at its type. " + CHANGED_87 + ", definition-transition-type-anchored, which expected UNSUPPORTED_FEATURE"),
+    ("anchored-months-length", edit(broadcast, both(setp("subdivision.months", [3, 6, 9]), setp("subdivision.quarters", [1, 1, 1]))), {"code": "INVALID_VALUE", "path": "subdivision.months"}, "type-anchored",
+     "months must have 4 or 12 entries; any other length is INVALID_VALUE"),
+    ("anchored-month-13", edit(broadcast, setp("subdivision.months", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13])), {"code": "INVALID_VALUE", "path": "subdivision.months[11]"}, "type-anchored",
+     "Each entry of months is a month from 1 to 12"),
+    ("anchored-quarters-sum-mismatch", edit(broadcast, setp("subdivision.quarters", [3, 3, 3, 2])), {"code": "QUARTERS_SUM_MISMATCH", "path": "subdivision.quarters"}, "type-anchored",
+     "quarters must sum to the number of entries in months, otherwise QUARTERS_SUM_MISMATCH"),
+    ("anchored-extra-week", edit(broadcast, setp("subdivision.extra_week", {"period": 12})), {"code": "UNKNOWN_FIELD", "path": "subdivision.extra_week"}, "type-anchored",
+     "extra_week is not a field of an anchored subdivision: UNKNOWN_FIELD"),
+    ("anchored-anchor-month", edit(broadcast, setp("subdivision.anchor.month", 12)), {"code": "UNKNOWN_FIELD", "path": "subdivision.anchor.month"}, "type-anchored",
+     "anchor has day and rule only; month is UNKNOWN_FIELD, because months gives each period's month"),
+    ("anchored-anchor-day-29", edit(broadcast, setp("subdivision.anchor.day", 29)), {"code": "INVALID_VALUE", "path": "subdivision.anchor.day"}, "type-anchored",
+     "anchor.day is 1 to 28 or last, as in a week_based anchor"),
+    ("anchored-anchor-missing", edit(broadcast, delp("subdivision.anchor")), {"code": "MISSING_FIELD", "path": "subdivision.anchor"}, "type-anchored",
+     "anchor is required"),
+]
+
+
+def anchored_error_vectors() -> list[dict]:
+    out = []
+    for name, defn, expected, anchor, rule in ANCHORED_BLOCK:
+        desc = (
+            f"Invalid definition (fiscalclock 0.3.0). Spec rule, paraphrased: {rule}. The definition has no other error, so the complete "
+            "error list is asserted (code and path of each error, sorted by path, then code)."
+        )
+        out.append(vector(f"definition-{name}", desc, source("errors", ANCHORED_SPEC, ANCHORED_CHECKED, f"{DEFINITION_URL}#{anchor}"), defn, [{"op": "validate", "args": {}, "expect_error": as_list(expected)}]))
+    return out
+
+
 def stub_error_vectors() -> list[dict]:
     out = []
     for name, defn, expected, anchor, rule in STUB_BLOCK:
@@ -635,4 +677,4 @@ def table_error_vectors() -> list[dict]:
 
 
 def build() -> list[dict]:
-    return invalid_definition_vectors() + naming_error_vectors() + runtime_vectors() + history_error_vectors() + table_error_vectors() + stub_error_vectors()
+    return invalid_definition_vectors() + naming_error_vectors() + runtime_vectors() + history_error_vectors() + table_error_vectors() + stub_error_vectors() + anchored_error_vectors()

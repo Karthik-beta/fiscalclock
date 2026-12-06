@@ -45,6 +45,7 @@ A change to `expected_output.txt` needs a linked issue that explains why the res
 | C20 | Vishay's reported first-quarter ends for 2024–2026 are the Saturday nearest 1 April, and its second and third quarters are 13 weeks each | `research/filers/vishay.md`; ADR-0024 |
 | C21 | "Saturday nearest 31 March", the research documents' anchor for Vishay, gives 28 March 2026, not the reported 4 April 2026 | `research/filers/vishay.md`; wiki Evidence |
 | C22 | In a 1 January to 31 December year of four 13-week quarters, a first quarter ending on the Saturday nearest 31 March (ADR-0024's illustrative anchor) is 4 days shorter to 3 days longer than 91 days and the fourth quarter 1 day shorter to 5 days longer, in every year 1–9999; with the Saturday nearest 1 April both stay within 4 days. Both are inside the seven-day bound | ADR-0024; `spec/definition-v1.md` (`stub`) |
+| C23 | Under the inclusive reading of D11, Care.com's year rule and quarter rule give different fourth-quarter ends in 4275 fiscal years from 0001-01-02 to 9999-12-30; in the last, the quarter rule's end falls after 9999-12-31. The SHA-256 of the list fixes every year | ADR-0033; the cited vector [`care-com-10q-rule-conflict.json`](../../conformance/vectors/cited/care-com-10q-rule-conflict.json) |
 
 ## Relationship to the conformance vectors
 

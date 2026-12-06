@@ -165,6 +165,39 @@ For example, a calendar year of four 13-week quarters whose first quarter ends o
 }
 ```
 
+### `type: "anchored"`
+
+Each period ends where an anchor rule applied to a calendar month puts it, so the number of weeks in a period can change from year to year ([ADR-0033](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0033-anchored-subdivision-and-rule-conflict)). Valid only inside a `week_based` year, at the top level and in a history entry. Inside a `fixed_date` or `table` year it is `UNSUPPORTED_COMBINATION` at `subdivision.type`, and a transition cannot use it (`UNSUPPORTED_COMBINATION` at `transition.subdivision.type`).
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `months` | array of 4 or 12 integers, each 1–12 | yes | The calendar month that holds each period's target date, in period order. Any other length is `INVALID_VALUE` at `subdivision.months`, and an entry outside 1–12 is `INVALID_VALUE` at that entry. |
+| `anchor` | object | yes | `day` (1–28 or `"last"`) and `rule` (`"last"`, `"first"` or `"nearest"`), with the vocabulary and checks of a `week_based` year's [`anchor`](#type-week_based), but without `month` or `edge`: those are `UNKNOWN_FIELD`. |
+| `quarters` | array of positive integers | yes | Number of periods in each quarter. Must sum to the length of `months`, otherwise `QUARTERS_SUM_MISMATCH`. With four months it is `[1, 1, 1, 1]`. |
+
+`extra_week` is not a field of this subdivision (`UNKNOWN_FIELD`). In each fiscal year, with *n* the length of `months`:
+
+1. Target 1 is the first date on or after the fiscal year's first day that is day `anchor.day` of month `months[0]`. Target *k* is the first such date in month `months[k − 1]` after target *k* − 1.
+2. Period *k* ends on the day before `week.starts_on` that `anchor.rule` picks from target *k*, as for `edge: "end"` in a `week_based` year: `"last"` on or before it, `"first"` on or after it, `"nearest"` either side. So every period ends where a week ends.
+3. Period 1 starts on the fiscal year's first day, and period *k* starts on the day after period *k* − 1 ends.
+
+The [cross-block checks](#cross-block-checks) reject the definition with `RULE_CONFLICT` if, in any fiscal year of the supported range, period *n* does not end on the fiscal year's last day or a period is empty. Every period is a whole number of weeks, so `weeks` is set ([`api-v1.md`](api-v1.md#period)). A 53-week year's extra week falls in whichever period its anchors make longer; no period is marked as holding it, so `has_extra_week` is false throughout.
+
+For example, the broadcast calendar's months end on the last Sunday of each calendar month, with weeks from Monday ([TVB](https://www.tvb.org/research-measurement-analytics/research/tv-programming/broadcast-calendar-nielsen-survey-dates/)); the vector [`anchored-broadcast.json`](../conformance/vectors/oracle/anchored-broadcast.json) checks it against checks C10 to C14 of [`research/verification/`](../research/verification/README.md):
+
+```json
+"year": {"type": "week_based", "anchor": {"month": 12, "day": "last", "rule": "last", "edge": "end"}},
+"week": {"starts_on": "monday", "numbering": "contains_start"},
+"subdivision": {
+  "type": "anchored",
+  "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  "anchor": {"day": "last", "rule": "last"},
+  "quarters": [3, 3, 3, 3]
+}
+```
+
+Care.com's fiscal 2019 10-Q gives a year rule and a quarter rule that disagree in some years. Written as data, with the year anchor read as "on or before 31 December", it is rejected with `RULE_CONFLICT` (the vector [`care-com-10q-rule-conflict.json`](../conformance/vectors/cited/care-com-10q-rule-conflict.json)).
+
 ### `type: "table"`
 
 The periods are listed instead of following a rule ([ADR-0022](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0022-table-years-with-period-boundaries)). Valid inside every year type. A transition cannot use it: `"table"` there is `INVALID_VALUE`, as any other unknown type is.
@@ -291,7 +324,7 @@ A transition is one fiscal year, `[transition.start, from)`, between the last fi
 | `start` | date | yes | The transition's first day. It must be before the entry's `from`; on or after `from` is `INVALID_VALUE` at `exceptions.history[i].transition.start`. |
 | `subdivision` | object | yes | How the transition is split into quarters and periods: `type` `"calendar_months"` or `"week_pattern"`, with the fields below. |
 
-A transition has no `year` block, so the top-level `UNSUPPORTED_COMBINATION` rules do not apply to it: either subdivision type is allowed whatever the regimes on each side. The reserved parts of a subdivision are rejected as at the top level: `type: "anchored"` and the fields `stub` and `special_periods` are `UNSUPPORTED_FEATURE`, and any other unknown `type`, including `"table"`, is `INVALID_VALUE`.
+A transition has no `year` block, so the top-level `UNSUPPORTED_COMBINATION` rules do not apply to it: either subdivision type is allowed whatever the regimes on each side. The reserved fields `stub` and `special_periods` are rejected as at the top level, with `UNSUPPORTED_FEATURE`. `type: "anchored"` is `UNSUPPORTED_COMBINATION`, because a transition has no year anchor, and any other unknown `type`, including `"table"`, is `INVALID_VALUE`.
 
 `calendar_months` in a transition:
 
@@ -338,6 +371,14 @@ For every stub year rule (the top level, and every history entry with its paths 
 | Condition | Error |
 | --- | --- |
 | Period 1 or period *n* is empty, or differs from `periods[0]` or `periods[n − 1]` weeks by seven days or more | `STUB_OUT_OF_BOUNDS` at `subdivision.stub`, once; the message names the earliest such year |
+
+For every rule with an `anchored` subdivision (the top level, and every history entry with its paths prefixed by `exceptions.history[i].`), over every fiscal year its `year` block produces that lies wholly between 0001-01-02 and 9999-12-30, whether or not the regime uses that year:
+
+| Condition | Error |
+| --- | --- |
+| Period *n* does not end on the fiscal year's last day, or a period is empty or would end before it starts | `RULE_CONFLICT` at `subdivision.anchor`, once, with every such year in `details` |
+
+`details` is `{"years": [{"start": …, "end_exclusive": …, "subdivision_end_exclusive": …}, …]}`, one entry per conflicting fiscal year in date order: the year's bounds under the `year` block, and the day after period *n* ends under the anchors. `subdivision_end_exclusive` is `null` when that day would be after 9999-12-31. Years are identified by dates, not numbers, so the check does not depend on `naming`.
 
 For every rule with a `table` subdivision (the top level, and every history entry with its paths prefixed by `exceptions.history[i].`), where *n* is the index of the last entry of `subdivision.boundaries`:
 
@@ -430,7 +471,6 @@ These parts of the format are designed in the [research proposal](https://github
 
 | Field or value | Planned |
 | --- | --- |
-| `subdivision.type: "anchored"` | 0.3, as decided in [ADR-0033](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0033-anchored-subdivision-and-rule-conflict) |
 | `subdivision.stub` in a `calendar_months` or `table` subdivision, or in a transition | Not scheduled: `stub` is implemented only in a `week_pattern` subdivision ([ADR-0024](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0024-stub-semantics)) |
 | `subdivision.special_periods` | 0.3, as decided in [ADR-0034](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0034-special-periods) |
 | `extra_week.standalone`, `extra_week.by_year` | Not scheduled ([ADR-0035](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0035-extra-week-standalone-and-by-year)) |
