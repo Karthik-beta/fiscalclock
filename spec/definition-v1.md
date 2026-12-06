@@ -24,7 +24,7 @@ Unknown fields at any level are rejected with `UNKNOWN_FIELD`. A missing require
 
 An object that repeats a key is rejected with `INVALID_JSON` at path `""`. RFC 8259 leaves the meaning of a repeated key to the parser, so a definition with two `year` blocks has more than one reading.
 
-`null` for an optional field without a default (`short_month`, `century_pivot`, a history entry's `transition`) means the field is absent, so the canonical form, which writes them as `null`, validates again. `null` for `exceptions` also means absent; the canonical form leaves `exceptions` out in that case. `null` for a reserved field (`exceptions.overrides`, `eras`) is still `UNSUPPORTED_FEATURE`.
+`null` for an optional field without a default (`short_month`, `century_pivot`, a history entry's `transition`) means the field is absent, so the canonical form, which writes them as `null`, validates again. `null` for `exceptions` and for `subdivision.special_periods` also means absent; the canonical form leaves them out in that case. `null` for a reserved field (`exceptions.overrides`, `eras`) is still `UNSUPPORTED_FEATURE`.
 
 Weekday values are the lower-case English names `monday` … `sunday`. Month values are integers 1–12.
 
@@ -221,6 +221,16 @@ A `table` subdivision does not split periods into weeks. Weeks are counted from 
 
 Quarter *q* consists of the periods given by `quarters[q − 1]`, taken in order. A quarter's length comes only from its periods. No rule assumes 13-week quarters.
 
+### Special periods
+
+ERP calendars add adjustment periods for closing after the last regular period ([ADR-0034](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0034-special-periods)). `subdivision.special_periods` gives each fiscal year of the rule that many:
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `special_periods` | integer 1–4 | no | The number of special periods after the last regular period. Absent or `null` means none. Outside 1–4 is `INVALID_VALUE`. Allowed in `calendar_months`, `week_pattern` (with or without `stub`) and `anchored` subdivisions, at the top level and in a history entry; in a `table` subdivision and in a transition it is `UNSUPPORTED_COMBINATION`. |
+
+With *n* regular periods, special period *j* is period *n* + *j*. Its `start` and `end_exclusive` are both the fiscal year's `end_exclusive`, so it holds no day and every half-open interval rule still holds. It belongs to the last quarter, after period *n*, but adds nothing to the quarter's or the year's bounds. Regular periods still tile the year. How the operations treat special periods is in [`api-v1.md`](api-v1.md#special-periods). The canonical form leaves `special_periods` out when it is absent, so a definition without it keeps its 0.2.0 canonical form and `calendar_id`.
+
 ## `naming`
 
 | Field | Type | Required | Meaning |
@@ -324,7 +334,7 @@ A transition is one fiscal year, `[transition.start, from)`, between the last fi
 | `start` | date | yes | The transition's first day. It must be before the entry's `from`; on or after `from` is `INVALID_VALUE` at `exceptions.history[i].transition.start`. |
 | `subdivision` | object | yes | How the transition is split into quarters and periods: `type` `"calendar_months"` or `"week_pattern"`, with the fields below. |
 
-A transition has no `year` block, so the top-level `UNSUPPORTED_COMBINATION` rules do not apply to it: either subdivision type is allowed whatever the regimes on each side. The reserved fields `stub` and `special_periods` are rejected as at the top level, with `UNSUPPORTED_FEATURE`. `type: "anchored"` is `UNSUPPORTED_COMBINATION`, because a transition has no year anchor, and any other unknown `type`, including `"table"`, is `INVALID_VALUE`.
+A transition has no `year` block, so the top-level `UNSUPPORTED_COMBINATION` rules do not apply to it: either subdivision type is allowed whatever the regimes on each side. The reserved field `stub` is rejected as at the top level, with `UNSUPPORTED_FEATURE`. `type: "anchored"` is `UNSUPPORTED_COMBINATION`, because a transition has no year anchor, and so is `special_periods`. Any other unknown `type`, including `"table"`, is `INVALID_VALUE`.
 
 `calendar_months` in a transition:
 
@@ -472,7 +482,6 @@ These parts of the format are designed in the [research proposal](https://github
 | Field or value | Planned |
 | --- | --- |
 | `subdivision.stub` in a `calendar_months` or `table` subdivision, or in a transition | Not scheduled: `stub` is implemented only in a `week_pattern` subdivision ([ADR-0024](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0024-stub-semantics)) |
-| `subdivision.special_periods` | 0.3, as decided in [ADR-0034](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0034-special-periods) |
 | `extra_week.standalone`, `extra_week.by_year` | Not scheduled ([ADR-0035](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0035-extra-week-standalone-and-by-year)) |
 | `week.numbering: "first_full"` | Not scheduled ([ADR-0036](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0036-first-full-week-numbering-deferred)) |
 | `naming.schemes.*.eras` | 0.3, as decided in [ADR-0037](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0037-eras-and-templates-ambiguous) |

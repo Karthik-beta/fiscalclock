@@ -452,7 +452,7 @@ impl FiscalCalendar {
                 format!("index is required for a {}", level.name()),
             )),
             (_, Some(i)) => {
-                let n = fy.count(level);
+                let n = fy.addressable(level);
                 if (1..=n).contains(&i) {
                     Ok((fy, Some(i)))
                 } else {
@@ -565,6 +565,14 @@ impl FiscalCalendar {
         if n.unsigned_abs() > self.timeline.capacity(level) {
             return Err(oor());
         }
+        if level == Level::Period && fy.is_special(index.unwrap_or(1)) {
+            return Err(Error::new(
+                ErrorCode::InvalidArgument,
+                "period",
+                "a special period cannot be shifted: it has no place in the sequence of regular periods",
+            )
+            .hint("shift the last regular period of its fiscal year instead"));
+        }
         let mut fy = fy;
         let mut i = i64::from(index.unwrap_or(1)) + n;
         while i > i64::from(fy.count(level)) {
@@ -641,11 +649,20 @@ impl FiscalCalendar {
             .hint("ask for the weeks of the year instead"));
         }
         let i = index.unwrap_or(1);
+        if period.level == Level::Period && fy.is_special(i) {
+            // A special period holds no day, so no week.
+            return Ok(Vec::new());
+        }
         let range = match (period.level, level) {
-            (Level::Year, l) => 1..=fy.count(l),
+            (Level::Year, l) => 1..=fy.addressable(l),
+            // The last quarter also holds the special periods.
             (Level::Quarter, Level::Period) => {
                 let (a, b) = fy.quarter_periods(i);
-                a..=b
+                if i == fy.count(Level::Quarter) {
+                    a..=fy.addressable(Level::Period)
+                } else {
+                    a..=b
+                }
             }
             // Weeks of a quarter or period, which start and end on week boundaries.
             (Level::Quarter | Level::Period, _) => {
@@ -837,7 +854,7 @@ impl FiscalCalendar {
                         None
                     } else {
                         match c.index {
-                            Some(i) if (1..=fy.count(level)).contains(&i) => Some(i),
+                            Some(i) if (1..=fy.addressable(level)).contains(&i) => Some(i),
                             _ => continue,
                         }
                     };
@@ -858,10 +875,11 @@ impl FiscalCalendar {
         });
         let mut merged: Vec<Candidate> = Vec::new();
         for c in candidates {
-            if !merged
-                .iter()
-                .any(|m| m.level == c.level && m.period.start == c.period.start)
-            {
+            if !merged.iter().any(|m| {
+                m.level == c.level
+                    && m.period.start == c.period.start
+                    && m.period.index == c.period.index
+            }) {
                 merged.push(c);
             }
         }

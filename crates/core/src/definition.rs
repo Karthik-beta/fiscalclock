@@ -67,6 +67,8 @@ pub(crate) struct FixedDate {
     /// `Some` exactly when `day` is 29 or more.
     pub short_month: Option<ShortMonth>,
     pub quarters: Vec<u32>,
+    /// `subdivision.special_periods`, 0 when absent (ADR-0034).
+    pub special_periods: u32,
 }
 
 /// A `week_based` year with its `week_pattern` subdivision.
@@ -79,6 +81,8 @@ pub(crate) struct WeekBased {
     pub periods: Vec<u32>,
     pub quarters: Vec<u32>,
     pub extra_period: u32,
+    /// `subdivision.special_periods`, 0 when absent (ADR-0034).
+    pub special_periods: u32,
 }
 
 /// A `fixed_date` year with a `week_pattern` subdivision and its `stub`
@@ -94,6 +98,8 @@ pub(crate) struct StubYear {
     pub anchor_rule: Rule,
     pub periods: Vec<u32>,
     pub quarters: Vec<u32>,
+    /// `subdivision.special_periods`, 0 when absent (ADR-0034).
+    pub special_periods: u32,
 }
 
 /// A `week_based` year with an `anchored` subdivision (ADR-0033): period
@@ -110,6 +116,8 @@ pub(crate) struct AnchoredYear {
     pub anchor_day: AnchorDay,
     pub anchor_rule: Rule,
     pub quarters: Vec<u32>,
+    /// `subdivision.special_periods`, 0 when absent (ADR-0034).
+    pub special_periods: u32,
 }
 
 /// The `year` block of a rule whose subdivision is a `table`.
@@ -149,6 +157,30 @@ pub(crate) enum Structure {
     Tabled(Tabled),
     Stub(StubYear),
     Anchored(AnchoredYear),
+}
+
+impl Structure {
+    /// The number of special periods after the last regular period of each
+    /// fiscal year (ADR-0034); 0 for a `table` subdivision.
+    pub(crate) fn special_periods(&self) -> u32 {
+        match self {
+            Structure::FixedDate(f) => f.special_periods,
+            Structure::WeekBased(w) => w.special_periods,
+            Structure::Stub(s) => s.special_periods,
+            Structure::Anchored(a) => a.special_periods,
+            Structure::Tabled(_) => 0,
+        }
+    }
+
+    fn set_special_periods(&mut self, n: u32) {
+        match self {
+            Structure::FixedDate(f) => f.special_periods = n,
+            Structure::WeekBased(w) => w.special_periods = n,
+            Structure::Stub(s) => s.special_periods = n,
+            Structure::Anchored(a) => a.special_periods = n,
+            Structure::Tabled(_) => {}
+        }
+    }
 }
 
 /// How a transition year is split into periods.
@@ -734,8 +766,19 @@ fn anchor_day_value(day: AnchorDay) -> Value {
     }
 }
 
-/// The canonical `year` and `subdivision` blocks of a rule.
+/// The canonical `year` and `subdivision` blocks of a rule. `special_periods`
+/// is left out when absent, so that a definition without it keeps its 0.2.0
+/// canonical form and `calendar_id`.
 fn rule_values(structure: &Structure) -> (Value, Value) {
+    let (year, mut subdivision) = rule_values_without_special(structure);
+    let n = structure.special_periods();
+    if let (true, Value::Object(map)) = (n > 0, &mut subdivision) {
+        map.insert(String::from("special_periods"), n.into());
+    }
+    (year, subdivision)
+}
+
+fn rule_values_without_special(structure: &Structure) -> (Value, Value) {
     match structure {
         Structure::FixedDate(f) => (
             fixed_year_value(f.month, f.day, f.short_month),
@@ -1069,9 +1112,9 @@ impl Validator {
         let (year_kind, year_spec) = self
             .required(m, prefix, "year")
             .map_or((None, None), |v| self.year(v, &year_path));
-        let (sub_kind, sub_spec) = self
+        let (sub_kind, sub_spec, special) = self
             .required(m, prefix, "subdivision")
-            .map_or((None, None), |v| self.subdivision(v, &sub_path));
+            .map_or((None, None, None), |v| self.subdivision(v, &sub_path));
 
         if let Some(SubKind::WeekPattern { extra: false, .. }) = &sub_kind {
             if !matches!(year_kind, Some(YearKind::Fixed { .. })) {
@@ -1179,7 +1222,7 @@ impl Validator {
             }
             _ => {}
         }
-        match (year_spec?, sub_spec?) {
+        let structure = match (year_spec?, sub_spec?) {
             (
                 year,
                 SubSpec::Table {
@@ -1203,6 +1246,7 @@ impl Validator {
                 day,
                 short_month,
                 quarters,
+                special_periods: 0,
             })),
             (
                 YearRule::Week {
@@ -1225,6 +1269,7 @@ impl Validator {
                 periods,
                 quarters,
                 extra_period,
+                special_periods: 0,
             })),
             (
                 YearRule::Fixed {
@@ -1247,6 +1292,7 @@ impl Validator {
                 anchor_rule,
                 periods,
                 quarters,
+                special_periods: 0,
             })),
             (
                 YearRule::Week {
@@ -1270,9 +1316,13 @@ impl Validator {
                 anchor_day,
                 anchor_rule,
                 quarters,
+                special_periods: 0,
             })),
             _ => None,
-        }
+        };
+        let mut structure = structure?;
+        structure.set_special_periods(special?);
+        Some(structure)
     }
 
     fn year(&mut self, v: &Value, path: &str) -> (Option<YearKind>, Option<YearRule>) {
@@ -1495,13 +1545,55 @@ impl Validator {
         self.choice(t, &type_path, options, SubdivisionType::name, &[])
     }
 
-    fn subdivision(&mut self, v: &Value, path: &str) -> (Option<SubKind>, Option<SubSpec>) {
+    fn subdivision(
+        &mut self,
+        v: &Value,
+        path: &str,
+    ) -> (Option<SubKind>, Option<SubSpec>, Option<u32>) {
         let Some(m) = self.object(v, path) else {
-            return (None, None);
+            return (None, None, None);
         };
         let Some(kind) = self.subdivision_type(m, path, true) else {
-            return (None, None);
+            return (None, None, None);
         };
+        let special = self.special_periods(m, path, kind != SubdivisionType::Table);
+        let (kind, spec) = self.subdivision_fields(m, path, kind);
+        (kind, spec, special)
+    }
+
+    /// `subdivision.special_periods` at `path` (ADR-0034): an integer 1–4,
+    /// or 0 when absent or `null`. Where `allowed` is false (a `table`
+    /// subdivision or a transition) it is `UNSUPPORTED_COMBINATION`.
+    fn special_periods(
+        &mut self,
+        m: &Map<String, Value>,
+        path: &str,
+        allowed: bool,
+    ) -> Option<u32> {
+        let sp = join(path, "special_periods");
+        match m.get("special_periods") {
+            None | Some(Value::Null) => Some(0),
+            Some(_) if !allowed => {
+                self.push(
+                    Error::new(
+                        ErrorCode::UnsupportedCombination,
+                        sp,
+                        "special_periods is not allowed here: it needs a regular last period to follow",
+                    )
+                    .hint("special periods are valid in calendar_months, week_pattern and anchored subdivisions of a year rule"),
+                );
+                None
+            }
+            Some(v) => self.int_in(v, &sp, 1, 4).map(|n| n as u32),
+        }
+    }
+
+    fn subdivision_fields(
+        &mut self,
+        m: &Map<String, Value>,
+        path: &str,
+        kind: SubdivisionType,
+    ) -> (Option<SubKind>, Option<SubSpec>) {
         let quarters_path = join(path, "quarters");
         if kind == SubdivisionType::Anchored {
             return (Some(SubKind::Anchored), self.anchored(m, path));
@@ -1510,8 +1602,8 @@ impl Validator {
             self.fields(
                 m,
                 path,
-                &["type", "boundaries", "quarters"],
-                &["stub", "special_periods"],
+                &["type", "boundaries", "quarters", "special_periods"],
+                &["stub"],
             );
             let boundaries = self
                 .required(m, path, "boundaries")
@@ -1532,8 +1624,8 @@ impl Validator {
             self.fields(
                 m,
                 path,
-                &["type", "month_start_day", "quarters"],
-                &["stub", "special_periods"],
+                &["type", "month_start_day", "quarters", "special_periods"],
+                &["stub"],
             );
             let msd = self.required(m, path, "month_start_day").and_then(|v| {
                 self.int_in(v, &join(path, "month_start_day"), 1, 31)
@@ -1575,8 +1667,15 @@ impl Validator {
             self.fields(
                 m,
                 path,
-                &["type", "periods", "quarters", "extra_week", "stub"],
-                &["special_periods"],
+                &[
+                    "type",
+                    "periods",
+                    "quarters",
+                    "extra_week",
+                    "stub",
+                    "special_periods",
+                ],
+                &[],
             );
             let periods_path = join(path, "periods");
             let mut periods = self
@@ -1655,8 +1754,8 @@ impl Validator {
         self.fields(
             m,
             path,
-            &["type", "months", "anchor", "quarters"],
-            &["stub", "special_periods"],
+            &["type", "months", "anchor", "quarters", "special_periods"],
+            &["stub"],
         );
         let months_path = join(path, "months");
         let months = self.required(m, path, "months").and_then(|v| {
@@ -1901,12 +2000,23 @@ impl Validator {
     fn transition_subdivision(&mut self, v: &Value, path: &str) -> Option<TransitionSubdivision> {
         let m = self.object(v, path)?;
         let kind = self.subdivision_type(m, path, false)?;
+        let special = self.special_periods(m, path, false);
+        let sub = self.transition_fields(m, path, kind);
+        special.and(sub)
+    }
+
+    fn transition_fields(
+        &mut self,
+        m: &Map<String, Value>,
+        path: &str,
+        kind: SubdivisionType,
+    ) -> Option<TransitionSubdivision> {
         if kind == SubdivisionType::CalendarMonths {
             self.fields(
                 m,
                 path,
-                &["type", "month_start_day", "quarters"],
-                &["stub", "special_periods"],
+                &["type", "month_start_day", "quarters", "special_periods"],
+                &["stub"],
             );
             let month_start_day = self.required(m, path, "month_start_day").and_then(|v| {
                 self.int_in(v, &join(path, "month_start_day"), 1, 28)
@@ -1923,8 +2033,8 @@ impl Validator {
             self.fields(
                 m,
                 path,
-                &["type", "periods", "quarters"],
-                &["stub", "special_periods"],
+                &["type", "periods", "quarters", "special_periods"],
+                &["stub"],
             );
             let periods_path = join(path, "periods");
             let periods = self

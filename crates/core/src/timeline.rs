@@ -591,6 +591,10 @@ impl Timeline {
         let seg = &self.segments[i];
         let position = key.0 - seg.first.0;
         let week_totals = &seg.totals.weeks[..];
+        let special = match &seg.shape {
+            Shape::Rule { rule, .. } => rule.special_periods(),
+            Shape::Transition(_) => 0,
+        };
         let (start, end, division) = match &seg.shape {
             Shape::Rule {
                 rule,
@@ -660,6 +664,7 @@ impl Timeline {
             origin: start.add(-back),
             quarter_totals: &seg.totals.quarters,
             division,
+            special,
         }
     }
 }
@@ -725,6 +730,9 @@ pub(crate) struct FiscalYear<'a> {
     /// [`running_totals`]).
     quarter_totals: &'a [u32],
     pub division: Division<'a>,
+    /// The number of special periods after the last regular period
+    /// (ADR-0034): empty periods at the year's `end_exclusive`.
+    pub special: u32,
 }
 
 impl FiscalYear<'_> {
@@ -779,15 +787,33 @@ impl FiscalYear<'_> {
         }
     }
 
-    /// First and last period of quarter `q`.
+    /// The number of quarters, periods or weeks that coordinates can name:
+    /// [`FiscalYear::count`] plus the special periods at the period level.
+    pub(crate) fn addressable(&self, level: Level) -> u32 {
+        self.count(level)
+            + if level == Level::Period {
+                self.special
+            } else {
+                0
+            }
+    }
+
+    /// Whether period `k` is a special period (ADR-0034).
+    pub(crate) fn is_special(&self, k: u32) -> bool {
+        k > self.count(Level::Period)
+    }
+
+    /// First and last regular period of quarter `q`.
     pub(crate) fn quarter_periods(&self, q: u32) -> (u32, u32) {
         let q = q as usize;
         (self.quarter_totals[q - 1] + 1, self.quarter_totals[q])
     }
 
-    /// The quarter holding period `k`: the first whose periods reach `k`.
+    /// The quarter holding period `k`: the first whose periods reach `k`. A
+    /// special period belongs to the last quarter.
     pub(crate) fn quarter_of_period(&self, k: u32) -> u32 {
-        self.quarter_totals.partition_point(|&total| total < k) as u32
+        let last = self.count(Level::Quarter);
+        (self.quarter_totals.partition_point(|&total| total < k) as u32).min(last)
     }
 
     /// The number of weeks in periods 1 to `k` of a year of runs of weeks,
@@ -806,6 +832,9 @@ impl FiscalYear<'_> {
     }
 
     pub(crate) fn period_bounds(&self, k: u32) -> (Date, Date) {
+        if self.is_special(k) {
+            return (self.end, self.end);
+        }
         match self.division {
             Division::Months {
                 first,

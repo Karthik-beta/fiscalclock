@@ -22,6 +22,9 @@ are whole weeks, and the last period ends with the fiscal year.
 Anchored subdivisions (an `anchored` subdivision inside a `week_based` year, fiscalclock 0.3.0, ADR-0033)
 follow the 0.3.0 text of the spec: period k ends on the week end its anchor rule picks from the k-th
 target date, and RULE_CONFLICT lists every fiscal year whose last period does not end with the year.
+
+Special periods (`subdivision.special_periods`, fiscalclock 0.3.0, ADR-0034) follow the 0.3.0 text of the spec: empty
+periods n + 1 to n + s at the fiscal year's end_exclusive, in the last quarter, never located, never shifted.
 """
 
 from __future__ import annotations
@@ -122,6 +125,7 @@ class Rule:
         self.kind = year["type"]
         self.sub_kind = sub["type"]
         self.quarters = list(sub["quarters"])
+        self.special = sub.get("special_periods") or 0
         # The listed period starts of a table subdivision; the rule's years lie between its first and last entry.
         self.table = [parse_iso(b) for b in sub["boundaries"]] if self.sub_kind == "table" else None
         if self.kind == "table":
@@ -592,7 +596,9 @@ class Calendar:
             return self._week_spans(k)
         periods = self._period_spans(k)
         if level == "period":
-            return periods
+            special = 0 if fy.regime is None else self.rules[fy.regime].special
+            n = len(periods)
+            return periods + [Span("period", n + j, e, e, 0 if pattern else None, False) for j in range(1, special + 1)]
         quarters = self.rules[fy.regime].quarters if fy.regime is not None else fy.transition["quarters"]
         out, i = [], 0
         for q, n in enumerate(quarters, start=1):
@@ -735,8 +741,17 @@ class Calendar:
         out["day_of_week"] = (weekday_of(o) - self.week_start) % 7 + 1
         return out
 
+    def special(self, k: int) -> int:
+        """The number of special periods of fiscal year k (none in a transition)."""
+        fy = self.seq[k]
+        return 0 if fy.regime is None else self.rules[fy.regime].special
+
     def count(self, k: int, level: str) -> int:
-        return len(self.spans(k, level))
+        """The number of regular quarters, periods or weeks: special periods are not counted."""
+        return len(self.spans(k, level)) - (self.special(k) if level == "period" else 0)
+
+    def is_special(self, k: int, sp: Span) -> bool:
+        return sp.level == "period" and sp.index > self.count(k, "period")
 
     def shift(self, p: dict, n: int) -> dict:
         """Steps through the sequence of fiscal years, and through each year's own quarters, periods or weeks."""
@@ -747,6 +762,8 @@ class Calendar:
             if not self.in_range(k + n):
                 raise FiscalError("OUT_OF_RANGE", "n")
             return self.period_value(k + n, self.spans(k + n, "year")[0])
+        if self.is_special(k, sp):
+            raise FiscalError("INVALID_ARGUMENT", "period")
         idx = sp.index + n
         while idx > self.count(k, sp.level):
             idx -= self.count(k, sp.level)
@@ -769,6 +786,8 @@ class Calendar:
         }.get(sp.level)
         if up is None:
             raise FiscalError("INVALID_ARGUMENT", "period")
+        if self.is_special(k, sp):
+            return self.period_value(k, self.spans(k, "quarter")[-1])
         (par,) = [x for x in self.spans(k, up) if x.start <= sp.start < x.end]
         return self.period_value(k, par)
 
@@ -779,7 +798,9 @@ class Calendar:
         if not self.week_pattern(k) and level == "week" and sp.level in ("quarter", "period"):
             raise FiscalError("LEVEL_NOT_NESTED", "level")
         assert LEVELS.index(level) > LEVELS.index(sp.level)
-        return [self.period_value(k, x) for x in self.spans(k, level) if sp.start <= x.start < sp.end]
+        # A special period lies at the year's end, inside the year and its last quarter.
+        out = [x for x in self.spans(k, level) if sp.start <= x.start < sp.end or (x.start == x.end == sp.end == self.seq[k].end and sp.start < sp.end)]
+        return [self.period_value(k, x) for x in out]
 
     def years(self, first: int, last: int) -> list[dict]:
         """Every fiscal year whose number lies in [first, last]; empty only where numbers are skipped."""
@@ -875,7 +896,7 @@ class Calendar:
                 found.append((sp.start, name, level, self.period_value(k, sp)))
         merged = {}
         for start, name, level, value in found:
-            merged.setdefault((level, start), (start, name, level, value))
+            merged.setdefault((level, start, value["index"]), (start, name, level, value))
         cands = sorted(merged.values(), key=lambda c: (c[0], c[1]))
         if not cands:
             raise FiscalError("OUT_OF_RANGE" if matched_outside and not matched_inside else "LABEL_NOT_RECOGNISED", "label")
