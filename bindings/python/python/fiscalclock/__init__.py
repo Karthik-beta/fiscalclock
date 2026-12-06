@@ -13,15 +13,30 @@ import json as _json
 import re as _re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Literal, Optional, Union
+from typing import TYPE_CHECKING, Any, Literal, Optional, TypedDict, Union, cast, final
 
 from . import _fiscalclock as _core
 
 __all__ = [
+    "Candidate",
+    "DateLike",
+    "DimensionRow",
+    "ErrorCode",
+    "ErrorDetails",
+    "ErrorObject",
+    "Explanation",
+    "ExplainStep",
     "FiscalCalendar",
     "FiscalclockError",
+    "Level",
     "Location",
     "Period",
+    "PeriodJson",
+    "PeriodRef",
+    "RuleConflict",
+    "ValidateErrors",
+    "ValidateOk",
+    "ValidateResult",
     "call_json",
     "validate",
     "validate_json",
@@ -30,8 +45,205 @@ __all__ = [
 __version__ = "0.3.0"
 
 Level = Literal["year", "quarter", "period", "week"]
+"""A level of the fiscal hierarchy."""
+
+ErrorCode = Literal[
+    "INVALID_JSON",
+    "UNKNOWN_FIELD",
+    "MISSING_FIELD",
+    "INVALID_TYPE",
+    "INVALID_VALUE",
+    "UNSUPPORTED_SPEC_VERSION",
+    "UNSUPPORTED_FEATURE",
+    "UNSUPPORTED_COMBINATION",
+    "WEEKS_SUM_MISMATCH",
+    "QUARTERS_SUM_MISMATCH",
+    "EXTRA_WEEK_MISSING",
+    "EXTRA_WEEK_OUT_OF_RANGE",
+    "SHORT_MONTH_POLICY_MISSING",
+    "SUBDIVISION_YEAR_MISMATCH",
+    "TABLE_NOT_INCREASING",
+    "STUB_WITHOUT_FIXED_YEAR",
+    "STUB_OUT_OF_BOUNDS",
+    "RULE_CONFLICT",
+    "ERA_NOT_DEFINED",
+    "EXCEPTIONS_OVERLAP",
+    "CHANGE_NOT_ON_BOUNDARY",
+    "DEFAULT_SCHEME_MISSING",
+    "INVALID_TEMPLATE",
+    "CENTURY_PIVOT_MISSING",
+    "YEAR_NUMBER_COLLISION",
+    "MAJORITY_TIE",
+    "INVALID_DATE",
+    "TIMESTAMP_REJECTED",
+    "INVALID_ARGUMENT",
+    "OUT_OF_RANGE",
+    "PERIOD_NOT_FOUND",
+    "LEVEL_NOT_NESTED",
+    "SCHEME_NOT_FOUND",
+    "TEMPLATE_MISSING",
+    "LABEL_NOT_RECOGNISED",
+    "AMBIGUOUS_LABEL",
+]
+"""A stable error code from the catalogue in ``spec/api-v1.md``."""
+
 DateLike = Union[_dt.date, str]
 """An exact ``datetime.date`` or an ISO ``YYYY-MM-DD`` string."""
+
+
+class PeriodJson(TypedDict):
+    """A Period as the core's JSON gives it, with dates as ISO strings."""
+
+    level: Level
+    year: int
+    index: Optional[int]
+    start: str
+    end_exclusive: str
+    last_day: str
+    days: int
+    weeks: Optional[int]
+    has_extra_week: bool
+
+
+class _PeriodCoordinates(TypedDict):
+    level: Level
+    year: int
+
+
+class PeriodRef(_PeriodCoordinates, total=False):
+    """A period's coordinates; ``index`` is omitted or ``None`` for a year."""
+
+    index: Optional[int]
+
+
+class Candidate(TypedDict):
+    """One period an ambiguous label could denote."""
+
+    period: PeriodJson
+    scheme: str
+    level: Level
+
+
+class RuleConflict(TypedDict):
+    """One fiscal year in which an ``anchored`` subdivision's rules conflict."""
+
+    start: str
+    end_exclusive: str
+    subdivision_end_exclusive: Optional[str]
+    """``None`` when that day would be after 9999-12-31."""
+
+
+@final
+class _CandidatesDetails(TypedDict):
+    candidates: list[Candidate]
+
+
+@final
+class _YearNumbersDetails(TypedDict):
+    years: list[int]
+
+
+@final
+class _RuleConflictDetails(TypedDict):
+    years: list[RuleConflict]
+
+
+ErrorDetails = Union[_CandidatesDetails, _YearNumbersDetails, _RuleConflictDetails]
+"""``candidates`` comes with ``AMBIGUOUS_LABEL``; ``years`` with
+``YEAR_NUMBER_COLLISION`` and ``MAJORITY_TIE`` as numbers, and with
+``RULE_CONFLICT`` as fiscal years identified by dates. Every other code has
+``None``."""
+
+
+class ErrorObject(TypedDict):
+    """One error from the core."""
+
+    code: ErrorCode
+    path: str
+    message: str
+    hint: Optional[str]
+    details: Optional[ErrorDetails]
+
+
+@final
+class ValidateOk(TypedDict):
+    """The result of ``validate`` for a valid definition."""
+
+    ok: Literal[True]
+    calendar_id: str
+    canonical: str
+
+
+@final
+class ValidateErrors(TypedDict):
+    """The result of ``validate`` for an invalid definition."""
+
+    errors: list[ErrorObject]
+
+
+ValidateResult = Union[ValidateOk, ValidateErrors]
+
+
+class ExplainStep(TypedDict):
+    """One step of ``explain``. ``rule`` and ``result`` are English for people;
+    the wording may change in any release."""
+
+    level: Level
+    rule: str
+    result: str
+
+
+class Explanation(TypedDict):
+    """The result of ``explain``."""
+
+    date: str
+    calendar_id: str
+    steps: list[ExplainStep]
+
+
+class _DimensionColumns(TypedDict):
+    date: str
+    calendar_id: str
+    fiscal_year: int
+    quarter: int
+    period: int
+    week: int
+    day_of_year: int
+    day_of_quarter: int
+    day_of_period: int
+    day_of_week: int
+    year_start: str
+    year_last_day: str
+    quarter_start: str
+    quarter_last_day: str
+    period_start: str
+    period_last_day: str
+    week_start: str
+    week_last_day: str
+    year_has_extra_week: bool
+    period_has_extra_week: bool
+    week_is_extra_week: bool
+
+
+if TYPE_CHECKING:
+    # PEP 728 extra items: pyright reads the label columns as Optional[str].
+    # mypy 2.3.1 does not support extra_items and reads only the fixed
+    # columns; with it, read a label column with row.get(name).
+    from typing_extensions import TypedDict as _OpenTypedDict
+
+    class DimensionRow(_DimensionColumns, _OpenTypedDict, extra_items=Optional[str]):  # type: ignore[call-arg]
+        """One row of ``dimension``."""
+
+else:
+
+    class DimensionRow(_DimensionColumns):
+        """One row of ``dimension``: the fixed columns of ``spec/api-v1.md``, then
+        one ``label_<scheme>_<level>`` column per template.
+
+        The definition's naming schemes name the label columns, so they are
+        open extra keys whose values are ``str``, or ``None`` when a label
+        cannot be formatted. At run time a row is a plain ``dict``.
+        """
 
 
 class FiscalclockError(ValueError):
@@ -41,14 +253,14 @@ class FiscalclockError(ValueError):
     the other attributes describe the first.
     """
 
-    def __init__(self, errors: list[dict[str, Any]]) -> None:
-        self.errors = errors
+    def __init__(self, errors: list[ErrorObject]) -> None:
+        self.errors: list[ErrorObject] = errors
         first = errors[0]
-        self.code: str = first["code"]
+        self.code: ErrorCode = first["code"]
         self.path: str = first["path"]
         self.message: str = first["message"]
         self.hint: Optional[str] = first.get("hint")
-        self.details: Optional[dict[str, Any]] = first.get("details")
+        self.details: Optional[ErrorDetails] = first.get("details")
         text = f"{self.code} at {self.path or '(whole input)'}: {self.message}"
         if self.hint:
             text += f" (hint: {self.hint})"
@@ -181,24 +393,26 @@ def _date_arg(value: Any, name: str) -> Any:
     return {"unsupported_type": type(value).__name__}
 
 
-def _period_arg(period: Union[Period, Mapping[str, Any]]) -> Any:
+def _period_arg(period: Union[Period, PeriodRef]) -> Any:
     if isinstance(period, Period):
         return {"level": period.level, "year": period.year, "index": period.index}
     # The core reads only these keys, so other values, such as dates, need not
     # serialise. Anything that is not a mapping goes to the core, which reports
     # it at "period".
-    if isinstance(period, Mapping):
-        return {k: period[k] for k in ("level", "year", "index") if k in period}
-    return period
+    value: object = period
+    if isinstance(value, Mapping):
+        mapping = cast("Mapping[str, object]", value)
+        return {k: mapping[k] for k in ("level", "year", "index") if k in mapping}
+    return value
 
 
-def validate(definition: Union[str, Mapping[str, Any]]) -> dict[str, Any]:
+def validate(definition: Union[str, Mapping[str, Any]]) -> ValidateResult:
     """Validates a definition.
 
     Returns ``{"ok": True, "calendar_id": ..., "canonical": ...}`` or
     ``{"errors": [...]}``; it does not raise for an invalid definition.
     """
-    return _json.loads(_core.validate(_definition_text(definition)))
+    return cast(ValidateResult, _json.loads(_core.validate(_definition_text(definition))))
 
 
 def validate_json(definition: str) -> str:
@@ -224,7 +438,7 @@ class FiscalCalendar:
         cal, errors = _core.Calendar.build(_definition_text(definition))
         if errors is not None:
             raise FiscalclockError(_json.loads(errors)["errors"])
-        self._cal = cal
+        self._cal = cast(_core.Calendar, cal)
 
     @property
     def calendar_id(self) -> str:
@@ -255,15 +469,15 @@ class FiscalCalendar:
             args["index"] = index
         return Period._from_json(self._call("period", args))
 
-    def shift(self, period: Union[Period, Mapping[str, Any]], n: int) -> Period:
+    def shift(self, period: Union[Period, PeriodRef], n: int) -> Period:
         """The period ``n`` steps away at the same level."""
         return Period._from_json(self._call("shift", {"period": _period_arg(period), "n": n}))
 
-    def parent(self, period: Union[Period, Mapping[str, Any]]) -> Period:
+    def parent(self, period: Union[Period, PeriodRef]) -> Period:
         """The enclosing period one level up."""
         return Period._from_json(self._call("parent", {"period": _period_arg(period)}))
 
-    def children(self, period: Union[Period, Mapping[str, Any]], level: Level) -> list[Period]:
+    def children(self, period: Union[Period, PeriodRef], level: Level) -> list[Period]:
         """The periods at ``level`` inside ``period``, in order."""
         out = self._call("children", {"period": _period_arg(period), "level": level})
         return [Period._from_json(p) for p in out]
@@ -272,31 +486,31 @@ class FiscalCalendar:
         """The fiscal years numbered ``first`` to ``last`` inclusive."""
         return [Period._from_json(p) for p in self._call("years", {"from": first, "to": last})]
 
-    def format(self, period: Union[Period, Mapping[str, Any]], scheme: Optional[str] = None) -> str:
+    def format(self, period: Union[Period, PeriodRef], scheme: Optional[str] = None) -> str:
         """The label of ``period`` under ``scheme``, or the default scheme."""
         args: dict[str, Any] = {"period": _period_arg(period)}
         if scheme is not None:
             args["scheme"] = scheme
-        return self._call("format", args)["label"]
+        return cast(str, self._call("format", args)["label"])
 
     def parse(self, label: str) -> Period:
         """The period a label names. Raises with code ``AMBIGUOUS_LABEL`` when several match."""
         return Period._from_json(self._call("parse", {"label": label}))
 
-    def dimension(self, start: DateLike, end_exclusive: DateLike) -> list[dict[str, Any]]:
+    def dimension(self, start: DateLike, end_exclusive: DateLike) -> list[DimensionRow]:
         """One row per day in ``[start, end_exclusive)``, with dates as ISO strings."""
-        return self._call(
+        return cast(list[DimensionRow], self._call(
             "dimension",
             {"start": _date_arg(start, "start"), "end_exclusive": _date_arg(end_exclusive, "end_exclusive")},
-        )
+        ))
 
     def dimension_csv(self, start: DateLike, end_exclusive: DateLike) -> str:
         """The rows of ``dimension`` as RFC 4180 CSV text."""
-        return self._call(
+        return cast(str, self._call(
             "dimension_csv",
             {"start": _date_arg(start, "start"), "end_exclusive": _date_arg(end_exclusive, "end_exclusive")},
-        )
+        ))
 
-    def explain(self, date: DateLike) -> dict[str, Any]:
+    def explain(self, date: DateLike) -> Explanation:
         """The rules applied to locate ``date``, step by step."""
-        return self._call("explain", {"date": _date_arg(date, "date")})
+        return cast(Explanation, self._call("explain", {"date": _date_arg(date, "date")}))

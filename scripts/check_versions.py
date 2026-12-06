@@ -46,6 +46,10 @@ PINS = {
         (".github/workflows/release.yml", MATURIN_ENV),
         ("AGENTS.md", r"needs maturin (\d+\.\d+\.\d+)"),
     ],
+    "mypy": [
+        (".github/workflows/ci.yml", r'MYPY_VERSION: "([^"]+)"'),
+        ("AGENTS.md", r"mypy==(\d+\.\d+\.\d+)"),
+    ],
     "wasm-bindgen": [
         ("bindings/js/Cargo.toml", r'^wasm-bindgen = "=([^"]+)"'),
         ("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"'),

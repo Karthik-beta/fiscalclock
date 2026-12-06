@@ -40,6 +40,7 @@ Each rule is phrased so that a reviewer can check it. A change that breaks one n
 8. **Ambiguity is an error with candidates.** When an input has more than one reading, the operation returns `AMBIGUOUS_LABEL` (or the relevant ambiguity code) with every candidate in `details`. It never picks one.
 9. **Identical JSON across languages.** Bindings call the core's JSON API (`fiscalclock::json`) and return its JSON unchanged on their `*_json` methods. No binding reimplements a computation, reorders keys or reformats values in that JSON. The cross-binding test compares the raw strings byte for byte.
 10. **No silent defaults for organisation-specific choices.** Naming (`year_number`), extra-week placement (`extra_week`), equivalent-day mode and proration basis have no default value in the spec or in any binding's function signature. Omitting them is an error.
+11. **Typed public API.** No public signature in a binding uses `Any` (Python), `unknown`, `any` or bare `object` (TypeScript) where `spec/` fixes the shape. Levels and error codes are closed types (`Literal` in Python, a string-literal union in TypeScript), and `scripts/check_binding_types.py` checks them, and the fixed dimension columns, against the core. Each binding's `typecheck/usage` file type-checks in strict mode, and its lines marked to fail still fail ([ADR-0030](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0030-type-safe-public-api-in-every-package)). The definition argument is not yet typed.
 
 Before adding any dependency to `crates/core`, ask the maintainer in the issue or pull request and wait for agreement. The current core dependencies are `serde`, `serde_json` and `sha2`.
 
@@ -116,12 +117,16 @@ Python package (needs maturin 1.15.0):
 maturin build --release --locked --out wheels --manifest-path bindings/python/Cargo.toml
 python -m pip install --no-index --find-links wheels fiscalclock
 python -m unittest discover -s bindings/python/tests
+python -I scripts/check_binding_types.py
+python -m pip install mypy==2.3.1
+python -m mypy --strict bindings/python/typecheck/usage.py
+python -m mypy --strict --python-version 3.10 bindings/python/typecheck/usage.py
 ```
 
 npm package (needs `wasm-bindgen-cli` at the version pinned in `bindings/js/Cargo.toml`):
 
 ```sh
-cd bindings/js && npm ci && npm run build && npm test
+cd bindings/js && npm ci && npm run build && npm test && npm run typecheck
 ```
 
 Each conformance run writes `target/transcripts/<language>.txt`. After running all three, `cmp target/transcripts/rust.txt target/transcripts/python.txt` and the same for `js.txt` must report no difference.

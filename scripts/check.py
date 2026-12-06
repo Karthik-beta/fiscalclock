@@ -65,6 +65,7 @@ def pinned(path, pattern):
 
 
 MATURIN = pinned(".github/workflows/ci.yml", r'MATURIN_VERSION: "([^"]+)"')
+MYPY = pinned(".github/workflows/ci.yml", r'MYPY_VERSION: "([^"]+)"')
 WASM_BINDGEN = pinned("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"')
 MSRV = pinned("crates/core/Cargo.toml", r'^rust-version = "([^"]+)"')
 FUZZ_NIGHTLY = "+" + pinned(".github/workflows/ci.yml", r"FUZZ_NIGHTLY: (\S+)")
@@ -158,12 +159,18 @@ GROUPS = {
              "--find-links", WHEELS, "fiscalclock"],
         ),
         Step("py_tests", [VENV_PYTHON, "-m", "unittest", "discover", "-s", "bindings/python/tests"]),
+        Step("py_binding_types", [sys.executable, "-I", "scripts/check_binding_types.py"]),
+        Step("py_mypy", [VENV_PYTHON, "-m", "pip", "install", f"mypy=={MYPY}"]),
+        Step("py_typecheck", [VENV_PYTHON, "-m", "mypy", "--strict", "bindings/python/typecheck/usage.py"]),
+        Step("py_typecheck_310", [VENV_PYTHON, "-m", "mypy", "--strict", "--python-version", "3.10",
+                                  "bindings/python/typecheck/usage.py"]),
     ],
     "js": [
         Step("wasm_bindgen_version", wasm_bindgen_version, "wasm-bindgen --version equals the version in Cargo.lock", gate=True),
         Step("js_install", ["npm", "ci"], cwd="bindings/js"),
         Step("js_build", ["npm", "run", "build"], cwd="bindings/js"),
         Step("js_tests", ["npm", "test"], cwd="bindings/js"),
+        Step("js_typecheck", ["npm", "run", "typecheck"], cwd="bindings/js"),
     ],
     "transcripts": [
         Step("transcript_python", functools.partial(transcripts_match, language="python"),

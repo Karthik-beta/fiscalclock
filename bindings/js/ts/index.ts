@@ -12,7 +12,47 @@ import {
   validate as wasmValidate,
 } from "../dist/wasm/fiscalclock_wasm.js";
 
+/** A level of the fiscal hierarchy. */
 export type Level = "year" | "quarter" | "period" | "week";
+
+/** A stable error code from the catalogue in `spec/api-v1.md`. */
+export type ErrorCode =
+  | "INVALID_JSON"
+  | "UNKNOWN_FIELD"
+  | "MISSING_FIELD"
+  | "INVALID_TYPE"
+  | "INVALID_VALUE"
+  | "UNSUPPORTED_SPEC_VERSION"
+  | "UNSUPPORTED_FEATURE"
+  | "UNSUPPORTED_COMBINATION"
+  | "WEEKS_SUM_MISMATCH"
+  | "QUARTERS_SUM_MISMATCH"
+  | "EXTRA_WEEK_MISSING"
+  | "EXTRA_WEEK_OUT_OF_RANGE"
+  | "SHORT_MONTH_POLICY_MISSING"
+  | "SUBDIVISION_YEAR_MISMATCH"
+  | "TABLE_NOT_INCREASING"
+  | "STUB_WITHOUT_FIXED_YEAR"
+  | "STUB_OUT_OF_BOUNDS"
+  | "RULE_CONFLICT"
+  | "ERA_NOT_DEFINED"
+  | "EXCEPTIONS_OVERLAP"
+  | "CHANGE_NOT_ON_BOUNDARY"
+  | "DEFAULT_SCHEME_MISSING"
+  | "INVALID_TEMPLATE"
+  | "CENTURY_PIVOT_MISSING"
+  | "YEAR_NUMBER_COLLISION"
+  | "MAJORITY_TIE"
+  | "INVALID_DATE"
+  | "TIMESTAMP_REJECTED"
+  | "INVALID_ARGUMENT"
+  | "OUT_OF_RANGE"
+  | "PERIOD_NOT_FOUND"
+  | "LEVEL_NOT_NESTED"
+  | "SCHEME_NOT_FOUND"
+  | "TEMPLATE_MISSING"
+  | "LABEL_NOT_RECOGNISED"
+  | "AMBIGUOUS_LABEL";
 
 /** A fiscal period: the half-open interval `[start, end_exclusive)`. Dates are ISO `YYYY-MM-DD` strings. */
 export interface Period {
@@ -46,29 +86,101 @@ export type PeriodRef = Pick<Period, "level" | "year" | "index">;
 /** An ISO `YYYY-MM-DD` string or a `Temporal.PlainDate`. */
 export type DateLike = string | { readonly [Symbol.toStringTag]: "Temporal.PlainDate"; toString(): string };
 
-// `candidates` comes with AMBIGUOUS_LABEL (spec/api-v1.md), `years` with
-// YEAR_NUMBER_COLLISION and MAJORITY_TIE as numbers, and with RULE_CONFLICT
-// as fiscal years identified by dates (spec/definition-v1.md).
-type ErrorDetails =
-  | null
-  | { candidates: { period: Period; scheme: string; level: Level }[] }
-  | { years: number[] }
-  | { years: { start: string; end_exclusive: string; subdivision_end_exclusive: string | null }[] };
+/** One period an ambiguous label could denote. */
+export interface Candidate {
+  period: Period;
+  scheme: string;
+  level: Level;
+}
 
+/** One fiscal year in which an `anchored` subdivision's rules conflict. */
+export interface RuleConflict {
+  start: string;
+  end_exclusive: string;
+  /** `null` when that day would be after 9999-12-31. */
+  subdivision_end_exclusive: string | null;
+}
+
+/**
+ * `candidates` comes with `AMBIGUOUS_LABEL` (spec/api-v1.md), `years` with
+ * `YEAR_NUMBER_COLLISION` and `MAJORITY_TIE` as numbers, and with
+ * `RULE_CONFLICT` as fiscal years identified by dates (spec/definition-v1.md).
+ * Every other code has `null`.
+ */
+export type ErrorDetails = null | { candidates: Candidate[] } | { years: number[] } | { years: RuleConflict[] };
+
+/** One error from the core. */
 export interface ErrorObject {
-  code: string;
+  code: ErrorCode;
   path: string;
   message: string;
   hint: string | null;
   details: ErrorDetails;
 }
 
-export type ValidateResult = { ok: true; calendar_id: string; canonical: string } | { errors: ErrorObject[] };
+/** The result of `validate` for a valid definition. */
+export interface ValidateOk {
+  ok: true;
+  calendar_id: string;
+  canonical: string;
+}
+
+/** The result of `validate` for an invalid definition. */
+export interface ValidateErrors {
+  errors: ErrorObject[];
+}
+
+export type ValidateResult = ValidateOk | ValidateErrors;
+
+/**
+ * One row of `dimension`: the fixed columns of spec/api-v1.md, then one
+ * `label_<scheme>_<level>` column per template. The definition's naming
+ * schemes name the label columns, so they are an open map; a label that
+ * cannot be formatted is `null`.
+ */
+export interface DimensionRow {
+  date: string;
+  calendar_id: string;
+  fiscal_year: number;
+  quarter: number;
+  period: number;
+  week: number;
+  day_of_year: number;
+  day_of_quarter: number;
+  day_of_period: number;
+  day_of_week: number;
+  year_start: string;
+  year_last_day: string;
+  quarter_start: string;
+  quarter_last_day: string;
+  period_start: string;
+  period_last_day: string;
+  week_start: string;
+  week_last_day: string;
+  year_has_extra_week: boolean;
+  period_has_extra_week: boolean;
+  week_is_extra_week: boolean;
+  [label: `label_${string}`]: string | null;
+}
+
+/** One step of `explain`. Its `rule` and `result` are English for people; the wording may change in any release. */
+export interface ExplainStep {
+  level: Level;
+  rule: string;
+  result: string;
+}
+
+/** The result of `explain`. */
+export interface Explanation {
+  date: string;
+  calendar_id: string;
+  steps: ExplainStep[];
+}
 
 /** An error from the core, with its stable `code` and JSON `path`. `errors` holds every error reported. */
 export class FiscalclockError extends Error {
   readonly errors: ErrorObject[];
-  readonly code: string;
+  readonly code: ErrorCode;
   readonly path: string;
   readonly hint: string | null;
   readonly details: ErrorDetails;
@@ -226,7 +338,7 @@ export class FiscalCalendar {
   }
 
   /** One row per day in `[start, endExclusive)`. */
-  dimension(start: DateLike, endExclusive: DateLike): Record<string, unknown>[] {
+  dimension(start: DateLike, endExclusive: DateLike): DimensionRow[] {
     return this.#call("dimension", { start: dateArg(start, "start"), end_exclusive: dateArg(endExclusive, "end_exclusive") });
   }
 
@@ -236,7 +348,7 @@ export class FiscalCalendar {
   }
 
   /** The rules applied to locate `date`, step by step. */
-  explain(date: DateLike): { date: string; calendar_id: string; steps: { level: Level; rule: string; result: string }[] } {
+  explain(date: DateLike): Explanation {
     return this.#call("explain", { date: dateArg(date, "date") });
   }
 }

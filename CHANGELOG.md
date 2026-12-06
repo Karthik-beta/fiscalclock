@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking, types only:** the npm and Python packages give closed and named types where `spec/` fixes the shape, as [ADR-0030](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0030-type-safe-public-api-in-every-package) decides ([#38](https://github.com/Karthik-beta/fiscalclock/issues/38)). An error's `code` is an `ErrorCode` string-literal union in TypeScript and a `Literal` in Python, listing the error catalogue. `dimension` returns `DimensionRow`, `explain` returns `Explanation`, `validate` returns `ValidateOk` or `ValidateErrors`, and error `details` are `Candidate` lists, year numbers or `RuleConflict` years. Python's period arguments are a `Period` or a `PeriodRef`. Code that relied on the wider types may no longer type-check; nothing changes at run time, and the `*_json` methods still return the core's JSON unchanged.
+
+### Added
+
+- Consumer-side type checks in CI: `bindings/python/typecheck/usage.py` with `mypy --strict`, and `bindings/js/typecheck/usage.ts` under `nodenext`, `bundler` and `node10` resolution (`npm run typecheck`), each with lines that must fail. `scripts/check_binding_types.py` checks that the bindings' error codes, levels and dimension columns equal the Rust core's.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
