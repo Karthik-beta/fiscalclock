@@ -1,6 +1,6 @@
 {
   "name": "japan-era-fiscal-years",
-  "description": "Japanese fiscal-year labels by era. The year runs from 1 April to 31 March and is numbered by its start. Scheme reiwa labels the 2019 fiscal year 令和元年度, as Nagoya does from the era change; scheme heisei, whose 令和 starts at 2020, keeps the earlier label 平成31年度, so both labels of that year are formatted and parsed. Only the cited labels and dates are asserted.",
+  "description": "Fiscal-year labels by era, as Japan writes them. The year runs from 1 April to 31 March and is numbered by its start. Scheme reiwa labels the 2019 fiscal year 令和元年度, as Nagoya does from the era change; scheme heisei, whose 令和 starts at 2020, keeps the earlier label 平成31年度, so both labels of that year are formatted and parsed. Only the cited labels and dates are asserted.",
   "source": {
     "kind": "cited",
     "citation": "Yamagata Labour Bureau (MHLW): \"令和8年度の雇用保険料率について\" with the period \"令和8年4月1日～令和9年3月31日\" (claim E089). Public Finance Act, article 11: \"国の会計年度は、毎年四月一日に始まり、翌年三月三十一日に終るものとする。\" (claim E090). City of Nagoya: \"改元日（5月1日）以降は、会計年度の名称を「平成31年度」から「令和元年度」としますが、改元日以前に作成した印刷物等は、「平成」のまま表示しています。\" (claim E091). Claims in research/evidence/claims.json.",
