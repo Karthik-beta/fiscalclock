@@ -16,6 +16,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   MATURIN_VERSION: "1.15.0"
+  # The strict type checker for the Python consumer-side check (ADR-0030).
+  MYPY_VERSION: "2.3.1"
   MSRV: "1.85"
   # The fuzz crate needs nightly Rust (fuzz/README.md). A dated nightly keeps runs reproducible.
   FUZZ_NIGHTLY: nightly-2026-11-01
@@ -42,7 +44,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             # HEAD is the pull request merged into its base, HEAD^1 the base.
             changed=$(git diff --name-only HEAD^1 HEAD)
-            if ! grep -qE '^(crates/|bindings/|conformance/|fuzz/|docs/examples/|Cargo\.(toml|lock)$|\.gitattributes$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+            if ! grep -qE '^(crates/|bindings/|conformance/|fuzz/|docs/examples/|Cargo\.(toml|lock)$|scripts/check_binding_types\.py$|\.gitattributes$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
               packages=false
             fi
           fi
@@ -140,6 +142,15 @@ jobs:
           python -m pip install --no-index --find-links wheels fiscalclock
       - name: Tests
         run: python -m unittest discover -s bindings/python/tests -v
+      - name: Binding types match the core
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
+        run: python -I scripts/check_binding_types.py
+      - name: Consumer-side type check of the installed package
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
+        run: |
+          python -m pip install "mypy==$MYPY_VERSION"
+          python -m mypy --strict bindings/python/typecheck/usage.py
+          python -m mypy --strict --python-version 3.10 bindings/python/typecheck/usage.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: transcript-python-${{ matrix.os }}-${{ matrix.python }}
@@ -183,6 +194,9 @@ jobs:
       - name: Tests
         working-directory: bindings/js
         run: npm test
+      - name: Consumer-side type check under nodenext, bundler and node10
+        working-directory: bindings/js
+        run: npm run typecheck
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: transcript-js-${{ matrix.os }}-${{ matrix.node }}

@@ -21,6 +21,8 @@ manylinux
 msvc
 musl
 musllinux
+mypy
+nodenext
 npmjs
 perf
 proptest
@@ -30,6 +32,7 @@ ruleset
 streetsidesoftware
 textarea
 truthy
+typecheck
 walkthrough
 worktrees
 zizmor
