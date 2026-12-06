@@ -1,0 +1,72 @@
+{
+  "name": "definition-eras-duplicate-name",
+  "description": "Invalid definition (fiscalclock 0.3.0). Spec rule, paraphrased: Era names are unique in the list. The definition has no other error, so the complete error list is asserted (code and path of each error, sorted by path, then code).",
+  "source": {
+    "kind": "errors",
+    "citation": "spec/definition-v1.md, naming eras (fiscalclock 0.3.0, ADR-0037), and spec/api-v1.md error catalogue",
+    "url": "https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md#eras",
+    "checked_by": "Manual reading of the 0.3.0 text of https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md (eras, Templates), 2026-12-06"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 1,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "naming": {
+      "default": "fy",
+      "schemes": {
+        "fy": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era}{era_year}年度"
+          },
+          "eras": {
+            "year_one": "元",
+            "list": [
+              {
+                "name": "平成",
+                "year_one": 1989,
+                "first_year": 1989
+              },
+              {
+                "name": "平成",
+                "year_one": 2019,
+                "first_year": 2019
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect_error": [
+        {
+          "code": "INVALID_VALUE",
+          "path": "naming.schemes.fy.eras.list[1].name"
+        }
+      ]
+    }
+  ]
+}

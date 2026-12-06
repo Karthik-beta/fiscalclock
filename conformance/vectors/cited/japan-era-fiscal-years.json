@@ -1,0 +1,173 @@
+{
+  "name": "japan-era-fiscal-years",
+  "description": "Fiscal-year labels by era, as Japan writes them. The year runs from 1 April to 31 March and is numbered by its start. Scheme reiwa labels the 2019 fiscal year 令和元年度, as Nagoya does from the era change; scheme heisei, whose 令和 starts at 2020, keeps the earlier label 平成31年度, so both labels of that year are formatted and parsed. Only the cited labels and dates are asserted.",
+  "source": {
+    "kind": "cited",
+    "citation": "Yamagata Labour Bureau (MHLW): \"令和8年度の雇用保険料率について\" with the period \"令和8年4月1日～令和9年3月31日\" (claim E089). Public Finance Act, article 11: \"国の会計年度は、毎年四月一日に始まり、翌年三月三十一日に終るものとする。\" (claim E090). City of Nagoya: \"改元日（5月1日）以降は、会計年度の名称を「平成31年度」から「令和元年度」としますが、改元日以前に作成した印刷物等は、「平成」のまま表示しています。\" (claim E091). Claims in research/evidence/claims.json.",
+    "url": "https://jsite.mhlw.go.jp/yamagata-roudoukyoku/koyouhoken-20260316.html",
+    "checked_by": "Quotes checked against the sources (research/evidence/check_quotes.py). The era years come from the cited labels: 令和8 is 2026 (E089, and the MLIT table it cites), so 令和 year 1 is 2019; 平成31 is the 2019 fiscal year (E091), so 平成 year 1 is 1989. fiscal_oracle.py agrees (asserted by the generator)"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 4,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "naming": {
+      "default": "reiwa",
+      "schemes": {
+        "reiwa": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era}{era_year}年度"
+          },
+          "eras": {
+            "year_one": "元",
+            "list": [
+              {
+                "name": "平成",
+                "year_one": 1989,
+                "first_year": 1989
+              },
+              {
+                "name": "令和",
+                "year_one": 2019,
+                "first_year": 2019
+              }
+            ]
+          }
+        },
+        "heisei": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era}{era_year}年度"
+          },
+          "eras": {
+            "year_one": "元",
+            "list": [
+              {
+                "name": "平成",
+                "year_one": 1989,
+                "first_year": 1989
+              },
+              {
+                "name": "令和",
+                "year_one": 2019,
+                "first_year": 2020
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "cbe6be3089057493",
+        "canonical": "{\"naming\":{\"default\":\"reiwa\",\"schemes\":{\"heisei\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1989,\"name\":\"平成\",\"year_one\":1989},{\"first_year\":2020,\"name\":\"令和\",\"year_one\":2019}],\"year_one\":\"元\"},\"offset\":0,\"templates\":{\"year\":\"{era}{era_year}年度\"},\"year_number\":\"start\"},\"reiwa\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1989,\"name\":\"平成\",\"year_one\":1989},{\"first_year\":2019,\"name\":\"令和\",\"year_one\":2019}],\"year_one\":\"元\"},\"offset\":0,\"templates\":{\"year\":\"{era}{era_year}年度\"},\"year_number\":\"start\"}}},\"spec_version\":1,\"subdivision\":{\"month_start_day\":1,\"quarters\":[3,3,3,3],\"type\":\"calendar_months\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"monday\"},\"year\":{\"short_month\":null,\"start\":{\"day\":1,\"month\":4},\"type\":\"fixed_date\"}}"
+      }
+    },
+    {
+      "op": "period",
+      "args": {
+        "level": "year",
+        "year": 2026
+      },
+      "expect_subset": {
+        "start": "2026-04-01",
+        "last_day": "2027-03-31"
+      }
+    },
+    {
+      "op": "format",
+      "args": {
+        "period": {
+          "level": "year",
+          "year": 2026,
+          "index": null
+        }
+      },
+      "expect_subset": {
+        "label": "令和8年度"
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "令和8年度"
+      },
+      "expect_subset": {
+        "start": "2026-04-01",
+        "last_day": "2027-03-31"
+      }
+    },
+    {
+      "op": "format",
+      "args": {
+        "period": {
+          "level": "year",
+          "year": 2019,
+          "index": null
+        }
+      },
+      "expect_subset": {
+        "label": "令和元年度"
+      }
+    },
+    {
+      "op": "format",
+      "args": {
+        "period": {
+          "level": "year",
+          "year": 2019,
+          "index": null
+        },
+        "scheme": "heisei"
+      },
+      "expect_subset": {
+        "label": "平成31年度"
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "令和元年度"
+      },
+      "expect_subset": {
+        "start": "2019-04-01",
+        "last_day": "2020-03-31"
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "平成31年度"
+      },
+      "expect_subset": {
+        "start": "2019-04-01",
+        "last_day": "2020-03-31"
+      }
+    }
+  ]
+}

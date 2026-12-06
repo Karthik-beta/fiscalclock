@@ -25,6 +25,9 @@ target date, and RULE_CONFLICT lists every fiscal year whose last period does no
 
 Special periods (`subdivision.special_periods`, fiscalclock 0.3.0, ADR-0034) follow the 0.3.0 text of the spec: empty
 periods n + 1 to n + s at the fiscal year's end_exclusive, in the last quarter, never located, never shifted.
+
+Eras (`naming.schemes.*.eras`, fiscalclock 0.3.0, ADR-0037) follow the 0.3.0 text of the spec: `{era}` and `{era_year}` name
+the era whose first_year is the last on or before the year number, and parse matches an era label only if that era labels it.
 """
 
 from __future__ import annotations
@@ -816,10 +819,28 @@ class Calendar:
 
     # Labels --------------------------------------------------------------
 
-    def _fill(self, template: str, number: int, k: int, sp: Span) -> str:
+    @staticmethod
+    def era_of(eras: dict, number: int) -> dict | None:
+        """The era that labels year number `number`: the last listed era whose first_year is on or before it."""
+        found = None
+        for era in eras["list"]:
+            if era["first_year"] <= number:
+                found = era
+        return found
+
+    def _fill(self, template: str, number: int, k: int, sp: Span, eras: dict | None = None) -> str:
         if "{yyyy}" in template and not 1 <= number <= 9999:
             raise FiscalError("OUT_OF_RANGE", "period")
+        era_name = era_year = ""
+        if "{era}" in template:
+            era = self.era_of(eras, number)
+            if era is None:
+                raise FiscalError("ERA_NOT_DEFINED", "period")
+            n = number - era["year_one"] + 1
+            era_name, era_year = era["name"], eras["year_one"] if n == 1 else str(n)
         values = {
+            "era": era_name,
+            "era_year": era_year,
             "yyyy": "%04d" % number,
             "yy": "%02d" % (number % 100),
             "yy_next": "%02d" % ((number + 1) % 100),
@@ -838,11 +859,14 @@ class Calendar:
         template = self.schemes[name]["templates"].get(sp.level)
         if template is None:
             raise FiscalError("TEMPLATE_MISSING", "period")
-        return {"label": self._fill(template, self.scheme_number(k, name), k, sp), "scheme": name}
+        return {"label": self._fill(template, self.scheme_number(k, name), k, sp, self.schemes[name].get("eras")), "scheme": name}
 
     @staticmethod
-    def _compile(template: str) -> re.Pattern:
+    def _compile(template: str, eras: dict | None = None) -> re.Pattern:
         widths = {"yyyy": "[0-9]{4}", "yy": "[0-9]{2}", "yy_next": "[0-9]{2}", "yy_end": "[0-9]{2}", "q": "[1-9][0-9]?", "pp": "[0-9]{2}", "ww": "[0-9]{2}"}
+        if eras is not None:
+            widths["era"] = "|".join(re.escape(e["name"]) for e in eras["list"])
+            widths["era_year"] = re.escape(eras["year_one"]) + "|[1-9][0-9]{0,8}"
         out, pos = [], 0
         for m in re.finditer(r"\{([a-z_]+)\}", template):
             out.append(re.escape(template[pos : m.start()]))
@@ -863,11 +887,18 @@ class Calendar:
                 template = sc["templates"].get(level)
                 if template is None:
                     continue
-                m = self._compile(template).fullmatch(label)
+                m = self._compile(template, sc.get("eras")).fullmatch(label)
                 if not m:
                     continue
                 g = m.groupdict()
-                if "yyyy" in g:
+                if "era" in g:
+                    eras = sc["eras"]
+                    (era,) = [e for e in eras["list"] if e["name"] == g["era"]]
+                    n = 1 if g["era_year"] == eras["year_one"] else int(g["era_year"])
+                    number = era["year_one"] + n - 1
+                    if self.era_of(eras, number) is not era or ("yyyy" in g and int(g["yyyy"]) != number):
+                        continue
+                elif "yyyy" in g:
                     number = int(g["yyyy"])
                 else:
                     pivot = sc["century_pivot"]
@@ -954,7 +985,11 @@ class Calendar:
                 "week_is_extra_week": w["has_extra_week"],
             }
             for name, level in self.label_columns():
-                row[f"label_{name}_{level}"] = self.format(loc[level], name)["label"]
+                try:
+                    row[f"label_{name}_{level}"] = self.format(loc[level], name)["label"]
+                except FiscalError as err:
+                    assert err.code in ("ERA_NOT_DEFINED", "OUT_OF_RANGE")
+                    row[f"label_{name}_{level}"] = None
             rows.append(row)
         return rows
 

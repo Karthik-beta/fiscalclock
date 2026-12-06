@@ -782,13 +782,32 @@ impl FiscalCalendar {
             ));
         };
         let number = self.number(&fy, s);
-        let label = t.render(number, fy.last_day_year(), index).ok_or_else(|| {
-            out_of_range(
-                "period",
-                format!("year number {number} under scheme \"{}\"", s.name),
-            )
-            .hint("{yyyy} formats year numbers from 1 to 9999")
-        })?;
+        let era = match (&s.eras, t.has_era()) {
+            (Some(eras), true) => match eras.labelling(number) {
+                Some(e) => Some((eras, e)),
+                None => {
+                    return Err(Error::new(
+                        ErrorCode::EraNotDefined,
+                        "period",
+                        format!(
+                            "no era of scheme \"{}\" labels year number {number}; the first era starts at {}",
+                            s.name, eras.list[0].first_year
+                        ),
+                    )
+                    .hint("add an earlier era to eras.list, or format with a scheme whose template has no {era}"));
+                }
+            },
+            _ => None,
+        };
+        let label = t
+            .render(number, fy.last_day_year(), index, era)
+            .ok_or_else(|| {
+                out_of_range(
+                    "period",
+                    format!("year number {number} under scheme \"{}\"", s.name),
+                )
+                .hint("{yyyy} formats year numbers from 1 to 9999")
+            })?;
         Ok((label, s.name.as_str()))
     }
 
@@ -806,7 +825,15 @@ impl FiscalCalendar {
             Level::Period => &loc.period,
             Level::Week => &loc.week,
         };
-        t.render(self.number(fy, scheme), fy.last_day_year(), p.index)
+        let number = self.number(fy, scheme);
+        let era = scheme
+            .eras
+            .as_ref()
+            .and_then(|eras| Some((eras, eras.labelling(number)?)));
+        if t.has_era() && era.is_none() {
+            return None;
+        }
+        t.render(number, fy.last_day_year(), p.index, era)
     }
 
     /// The period a label denotes. Reports every match rather than choosing one.
@@ -829,7 +856,7 @@ impl FiscalCalendar {
                 let Some(t) = &scheme.templates[level.index()] else {
                     continue;
                 };
-                for c in t.captures(label) {
+                for c in t.captures(label, scheme.eras.as_ref()) {
                     // Validation gives every template {yyyy} or {yy}, and a
                     // century pivot to a scheme that has {yy} without {yyyy}.
                     let Some(number) = label_number(&c, scheme) else {
@@ -965,6 +992,15 @@ impl FiscalCalendar {
 /// `None` when the template has neither or the pivot is missing, which
 /// validation rules out.
 fn label_number(c: &Captures, scheme: &Scheme) -> Option<i64> {
+    // An era and its year name the year number directly; the match counts
+    // only if that era labels it, and any {yyyy} or {yy} must agree.
+    if let (Some(e), Some(ey), Some(eras)) = (c.era, c.era_year, &scheme.eras) {
+        let era = &eras.list[e as usize];
+        let number = era.year_one + i64::from(ey) - 1;
+        let agrees = eras.labelling(number) == Some(e as usize)
+            && c.yyyy.is_none_or(|y| i64::from(y) == number);
+        return agrees.then_some(number);
+    }
     match (c.yyyy, c.yy, scheme.century_pivot) {
         (Some(yyyy), _, _) => Some(i64::from(yyyy)),
         (None, Some(yy), Some(pivot)) => {

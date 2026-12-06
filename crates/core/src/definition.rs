@@ -12,7 +12,7 @@ use crate::calendar::{FiscalCalendar, Level};
 use crate::date::{Date, Weekday};
 use crate::error::{Details, Error, ErrorCode, Errors, RuleConflict};
 use crate::json::{write_list, write_str};
-use crate::label::Template;
+use crate::label::{Era, Eras, Template};
 use crate::timeline::month_index;
 
 /// Declares a fieldless enum for a definition field that takes one of a fixed
@@ -228,6 +228,8 @@ pub(crate) struct Scheme {
     pub year_number: YearNumber,
     pub offset: i32,
     pub century_pivot: Option<i32>,
+    /// The era table, for `{era}` and `{era_year}` (ADR-0037).
+    pub eras: Option<Eras>,
     /// Indexed by [`Level::index`].
     pub templates: [Option<Template>; 4],
     /// The number, before `offset`, of the first fiscal year of each segment
@@ -313,18 +315,38 @@ impl Definition {
                     templates.insert(level.name().to_owned(), t.source.clone().into());
                 }
             }
-            schemes.insert(
-                s.name.clone(),
-                obj([
-                    (
-                        "century_pivot",
-                        s.century_pivot.map_or(Value::Null, Value::from),
-                    ),
-                    ("offset", s.offset.into()),
-                    ("templates", Value::Object(templates)),
-                    ("year_number", s.year_number.name().into()),
-                ]),
-            );
+            let mut scheme = obj([
+                (
+                    "century_pivot",
+                    s.century_pivot.map_or(Value::Null, Value::from),
+                ),
+                ("offset", s.offset.into()),
+                ("templates", Value::Object(templates)),
+                ("year_number", s.year_number.name().into()),
+            ]);
+            // Absent eras are left out, so that a scheme without them keeps
+            // its 0.2.0 canonical form and calendar_id.
+            if let (Some(eras), Value::Object(map)) = (&s.eras, &mut scheme) {
+                let list = eras
+                    .list
+                    .iter()
+                    .map(|e| {
+                        obj([
+                            ("first_year", e.first_year.into()),
+                            ("name", e.name.clone().into()),
+                            ("year_one", e.year_one.into()),
+                        ])
+                    })
+                    .collect();
+                map.insert(
+                    String::from("eras"),
+                    obj([
+                        ("list", Value::Array(list)),
+                        ("year_one", eras.year_one.clone().into()),
+                    ]),
+                );
+            }
+            schemes.insert(s.name.clone(), scheme);
         }
         let mut top = obj([
             (
@@ -2233,9 +2255,20 @@ impl Validator {
         self.fields(
             m,
             &path,
-            &["year_number", "offset", "century_pivot", "templates"],
-            &["eras"],
+            &[
+                "year_number",
+                "offset",
+                "century_pivot",
+                "templates",
+                "eras",
+            ],
+            &[],
         );
+        let eras = match m.get("eras") {
+            None | Some(Value::Null) => Some(None),
+            Some(v) => self.eras(v, &join(&path, "eras")).map(Some),
+        };
+        let has_eras = !matches!(m.get("eras"), None | Some(Value::Null));
         let year_number = self.required(m, &path, "year_number").and_then(|v| {
             self.choice(
                 v,
@@ -2283,13 +2316,13 @@ impl Validator {
                             ok = false;
                             continue;
                         };
-                        match Template::compile(src, level) {
+                        match Template::compile(src, level, has_eras) {
                             Ok(t) => out[level.index()] = Some(t),
                             Err(reason) => {
                                 ok = false;
                                 self.push(
                                     Error::new(ErrorCode::InvalidTemplate, lp, reason).hint(
-                                        "placeholders are {yyyy} {yy} {yy_next} {yy_end} everywhere, {q} in quarter, {pp} in period and {ww} in week templates",
+                                        "placeholders are {yyyy} {yy} {yy_next} {yy_end}, and {era} with {era_year} in a scheme with eras, everywhere; {q} in quarter, {pp} in period and {ww} in week templates",
                                     ),
                                 );
                             }
@@ -2322,8 +2355,109 @@ impl Validator {
             year_number: year_number?,
             offset: offset?,
             century_pivot: pivot?,
+            eras: eras?,
             templates: templates?,
             numbers: Vec::new(),
+        })
+    }
+
+    /// A scheme's `eras` at `path` (ADR-0037): `year_one`, a non-empty
+    /// string, and `list`, at least one era with a unique non-empty `name`,
+    /// `year_one` and `first_year`, where `first_year` is at least `year_one`
+    /// and strictly increases along the list.
+    fn eras(&mut self, v: &Value, path: &str) -> Option<Eras> {
+        let m = self.object(v, path)?;
+        self.fields(m, path, &["year_one", "list"], &[]);
+        let text = |me: &mut Self, v: &Value, p: &str| -> Option<String> {
+            let s = me.string(v, p)?;
+            if s.is_empty() {
+                me.push(Error::new(
+                    ErrorCode::InvalidValue,
+                    p,
+                    "the text must not be empty",
+                ));
+                return None;
+            }
+            Some(s.to_owned())
+        };
+        let yp = join(path, "year_one");
+        let year_one = self
+            .required(m, path, "year_one")
+            .and_then(|v| text(self, v, &yp));
+        let lp = join(path, "list");
+        let list = self.required(m, path, "list").and_then(|v| {
+            let Some(items) = v.as_array() else {
+                self.type_error(v, &lp, "an array of eras");
+                return None;
+            };
+            if items.is_empty() {
+                self.push(
+                    Error::new(ErrorCode::InvalidValue, lp.as_str(), "list must have at least one era")
+                        .hint("add an era such as {\"name\": \"令和\", \"year_one\": 2019, \"first_year\": 2019}"),
+                );
+                return None;
+            }
+            let mut out: Vec<Era> = Vec::new();
+            let mut ok = true;
+            for (i, item) in items.iter().enumerate() {
+                let ep = format!("{lp}[{i}]");
+                let Some(em) = self.object(item, &ep) else {
+                    ok = false;
+                    continue;
+                };
+                self.fields(em, &ep, &["name", "year_one", "first_year"], &[]);
+                let np = join(&ep, "name");
+                let name = self.required(em, &ep, "name").and_then(|v| text(self, v, &np));
+                let limit = OFFSET_LIMIT + 10_000;
+                let one = self
+                    .required(em, &ep, "year_one")
+                    .and_then(|v| self.int_in(v, &join(&ep, "year_one"), -limit, limit));
+                let first = self
+                    .required(em, &ep, "first_year")
+                    .and_then(|v| self.int_in(v, &join(&ep, "first_year"), -limit, limit));
+                let (Some(name), Some(one), Some(first)) = (name, one, first) else {
+                    ok = false;
+                    continue;
+                };
+                if out.iter().any(|e| e.name == name) {
+                    self.push(Error::new(
+                        ErrorCode::InvalidValue,
+                        np,
+                        format!("the era name \"{name}\" is given twice"),
+                    ));
+                    ok = false;
+                } else if first < one {
+                    self.push(
+                        Error::new(
+                            ErrorCode::InvalidValue,
+                            join(&ep, "first_year"),
+                            format!("first_year {first} is before year_one {one}, so the era would label years before its year 1"),
+                        )
+                        .hint("set first_year to year_one or later"),
+                    );
+                    ok = false;
+                } else if out.last().is_some_and(|e| first <= e.first_year) {
+                    self.push(
+                        Error::new(
+                            ErrorCode::InvalidValue,
+                            join(&ep, "first_year"),
+                            format!("first_year {first} is not after the previous era's first_year"),
+                        )
+                        .hint("list eras in order, each first_year after the one before it"),
+                    );
+                    ok = false;
+                }
+                out.push(Era {
+                    name,
+                    year_one: one,
+                    first_year: first,
+                });
+            }
+            ok.then_some(out)
+        });
+        Some(Eras {
+            year_one: year_one?,
+            list: list?,
         })
     }
 

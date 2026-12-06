@@ -53,6 +53,8 @@ pub enum ErrorCode {
     /// An `anchored` subdivision's last period does not end with its fiscal
     /// year, or one of its periods is empty, in some fiscal year.
     RuleConflict,
+    /// `format` of a fiscal year that no era of the scheme labels.
+    EraNotDefined,
     /// A history entry's change point is on or before the previous entry's `from`.
     ExceptionsOverlap,
     /// A history entry's change point is not the first day of a fiscal year
@@ -115,6 +117,7 @@ impl ErrorCode {
             ErrorCode::StubWithoutFixedYear => "STUB_WITHOUT_FIXED_YEAR",
             ErrorCode::StubOutOfBounds => "STUB_OUT_OF_BOUNDS",
             ErrorCode::RuleConflict => "RULE_CONFLICT",
+            ErrorCode::EraNotDefined => "ERA_NOT_DEFINED",
             ErrorCode::ExceptionsOverlap => "EXCEPTIONS_OVERLAP",
             ErrorCode::ChangeNotOnBoundary => "CHANGE_NOT_ON_BOUNDARY",
             ErrorCode::DefaultSchemeMissing => "DEFAULT_SCHEME_MISSING",

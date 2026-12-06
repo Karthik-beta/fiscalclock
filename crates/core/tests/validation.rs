@@ -219,14 +219,10 @@ fn unsupported_feature_for_every_reserved_part() {
     // No longer reserved: ADR-0022 numbers table years by start, end or majority.
     only(&d, ErrorCode::InvalidValue, "naming.schemes.fy.year_number");
 
+    // eras is implemented in 0.3 (ADR-0037): null means absent.
     let mut d = nrf();
     d["naming"]["schemes"]["fy"]["eras"] = json!(null);
-    only(&d, ErrorCode::UnsupportedFeature, "naming.schemes.fy.eras");
-
-    let e = &Definition::from_json(&d.to_string())
-        .unwrap_err()
-        .into_vec()[0];
-    assert!(e.hint.as_deref().unwrap().contains("0.3"));
+    assert!(Definition::from_json(&d.to_string()).is_ok());
 
     // ADR-0036 leaves first_full unscheduled; the hint for a reserved value says so.
     let mut d = nrf();
@@ -1379,5 +1375,54 @@ fn rule_conflict_lists_every_conflicting_year_at_the_prefixed_path() {
             String::from("exceptions.history[0].subdivision.anchor")
         )),
         "{errors:?}"
+    );
+}
+
+#[test]
+fn era_checks() {
+    let eras = json!({"year_one": "元", "list": [
+        {"name": "平成", "year_one": 1989, "first_year": 1989},
+        {"name": "令和", "year_one": 2019, "first_year": 2019}
+    ]});
+    let mut d = fixed_date(4, 1, None, "monday", &[3, 3, 3, 3], "start");
+    d["naming"]["schemes"]["fy"]["eras"] = eras.clone();
+    d["naming"]["schemes"]["fy"]["templates"] =
+        json!({"year": "{era}{era_year}年度", "quarter": "{era_year}{era}Q{q}"});
+    let with = Definition::from_json(&d.to_string()).unwrap();
+    assert!(
+        with.canonical_json()
+            .contains("\"eras\":{\"list\":[{\"first_year\":1989")
+    );
+
+    // Templates with eras keep {yyyy} too.
+    d["naming"]["schemes"]["fy"]["templates"]["year"] = json!("{yyyy} {era}{era_year}");
+    assert!(Definition::from_json(&d.to_string()).is_ok());
+
+    for (template, ok) in [
+        ("{era}年度", false),
+        ("{era_year}年度", false),
+        ("FY{yyyy}", true),
+    ] {
+        d["naming"]["schemes"]["fy"]["templates"]["year"] = json!(template);
+        let got = Definition::from_json(&d.to_string());
+        assert_eq!(got.is_ok(), ok, "{template}");
+    }
+    d["naming"]["schemes"]["fy"]["templates"]["year"] = json!("{era}{era_year}年度");
+    let mut e = d.clone();
+    e["naming"]["schemes"]["fy"]["eras"]["list"][0]["year_one"] = json!("1989");
+    only(
+        &e,
+        ErrorCode::InvalidType,
+        "naming.schemes.fy.eras.list[0].year_one",
+    );
+    let mut e = d.clone();
+    e["naming"]["schemes"]["fy"]["eras"]["extra"] = json!(1);
+    only(&e, ErrorCode::UnknownField, "naming.schemes.fy.eras.extra");
+    let mut e = d.clone();
+    e["naming"]["schemes"]["fy"]["eras"]["list"][1]["name"] = json!("");
+    only(
+        &e,
+        ErrorCode::InvalidValue,
+        "naming.schemes.fy.eras.list[1].name",
     );
 }
