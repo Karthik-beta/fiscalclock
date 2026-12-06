@@ -60,7 +60,7 @@ def japan_vector() -> dict:
         "fiscal_oracle.py agrees (asserted by the generator)"
     )
     desc = (
-        "Japanese fiscal-year labels by era. The year runs from 1 April to 31 March and is numbered by its start. Scheme reiwa labels the "
+        "Fiscal-year labels by era, as Japan writes them. The year runs from 1 April to 31 March and is numbered by its start. Scheme reiwa labels the "
         "2019 fiscal year 令和元年度, as Nagoya does from the era change; scheme heisei, whose 令和 starts at 2020, keeps the earlier label "
         "平成31年度, so both labels of that year are formatted and parsed. Only the cited labels and dates are asserted."
     )
