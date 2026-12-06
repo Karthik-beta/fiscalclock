@@ -976,22 +976,17 @@ fn join(path: &str, key: &str) -> String {
     }
 }
 
-const PLANNED: &str = "planned for fiscalclock 0.3";
-
 /// The only value of `subdivision.stub.absorb` in spec version 1.
 const STUB_ABSORB: &str = "first_and_last";
 
-/// The hint for a reserved field or value: its planned release, or none for
-/// the parts that ADRs 0035, 0036 and 0038 leave unscheduled.
+/// The hint for a reserved field or value. ADRs 0024, 0035, 0036 and 0038
+/// schedule none of them for a release.
 fn planned(name: &str) -> &'static str {
     match name {
-        "standalone" | "by_year" | "first_full" | "overrides" => {
-            "not scheduled for any release; see the reserved table in spec/definition-v1.md"
-        }
         "stub" => {
             "stub is valid only in a week_pattern subdivision of a fixed_date year, and is not scheduled for any other place"
         }
-        _ => PLANNED,
+        _ => "not scheduled for any release; see the reserved table in spec/definition-v1.md",
     }
 }
 
@@ -2472,7 +2467,7 @@ impl Validator {
                     Error::new(
                         ErrorCode::UnsupportedFeature,
                         p.clone(),
-                        format!("{p} is reserved and not supported in fiscalclock 0.2"),
+                        format!("{p} is reserved and not supported"),
                     )
                     .hint(planned(key)),
                 );
@@ -2608,7 +2603,7 @@ impl Validator {
                 Error::new(
                     ErrorCode::UnsupportedFeature,
                     path,
-                    format!("{path} \"{s}\" is reserved and not supported in fiscalclock 0.2"),
+                    format!("{path} \"{s}\" is reserved and not supported"),
                 )
                 .hint(planned(s)),
             );
