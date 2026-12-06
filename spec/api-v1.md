@@ -76,7 +76,7 @@ Paths for common errors:
 | `PERIOD_NOT_FOUND` from `period` for a year number between the first and last supported numbers that no fiscal year has (a number skipped at a change of rule) | `year` |
 | Any error about a `period` argument, including `PERIOD_NOT_FOUND` from `shift` and `INVALID_ARGUMENT` from `parent` for a year | `period` |
 | `OUT_OF_RANGE` from `shift` | `n` |
-| `TEMPLATE_MISSING`, and `OUT_OF_RANGE` from `format` | `period` |
+| `TEMPLATE_MISSING`, `ERA_NOT_DEFINED`, and `OUT_OF_RANGE` from `format` | `period` |
 | `SCHEME_NOT_FOUND` from `format` | `scheme` |
 | `LABEL_NOT_RECOGNISED` and `AMBIGUOUS_LABEL` from `parse` | `label` |
 | `OUT_OF_RANGE` from `locate` and `explain` | `date` |
@@ -109,7 +109,7 @@ A failed operation returns `{"errors":[Error, …]}`. Validation reports every e
 | `parent` | `period` | The enclosing period one level up: week → period when the subdivision of the week's fiscal year is `week_pattern` (a `week_based` year or a `week_pattern` transition), week → year otherwise (a `calendar_months` or `table` subdivision, or a `calendar_months` transition), period → quarter, quarter → year. A year has no parent (`INVALID_ARGUMENT`). |
 | `children` | `period`, `level` | Periods at `level` inside `period`, in order. `week` children of a quarter or period are `LEVEL_NOT_NESTED` unless the subdivision of its fiscal year is `week_pattern`, because weeks cross period boundaries in a `calendar_months` or `table` subdivision and in a `calendar_months` transition. |
 | `years` | `from`, `to` (fiscal year numbers, inclusive, `from` ≤ `to`, at most 10,000 years: `to` − `from` + 1 ≤ 10,000) | Array of the year Periods whose numbers lie in [`from`, `to`], in order. It is empty only when every number in the range is skipped at a change of rule. |
-| `format` | `period`, `scheme` (optional) | `{"label":"…","scheme":"…"}`, or `TEMPLATE_MISSING` when the scheme has no template for the level, or `SCHEME_NOT_FOUND` |
+| `format` | `period`, `scheme` (optional) | `{"label":"…","scheme":"…"}`, or `TEMPLATE_MISSING` when the scheme has no template for the level, or `ERA_NOT_DEFINED` when no era labels the year, or `SCHEME_NOT_FOUND` |
 | `parse` | `label` | Period, or `AMBIGUOUS_LABEL`, or `LABEL_NOT_RECOGNISED` |
 | `dimension` | `start`, `end_exclusive` (`start` ≤ `end_exclusive`, at most 146,097 days, which is 400 years) | Array of rows, see below; an empty range gives `[]` |
 | `dimension_csv` | `start`, `end_exclusive` | The same rows as CSV text |
@@ -155,14 +155,15 @@ A definition with `exceptions` has a sequence of fiscal years in which the year 
 
 ### `parse`
 
-1. Each template of each scheme is compiled to an exact, case-sensitive pattern. `{yyyy}` matches 4 digits, `{yy}`, `{yy_next}` and `{yy_end}` 2 digits, `{pp}` and `{ww}` 2 digits, and `{q}` a digit 1–9 optionally followed by a second digit (no leading zero).
-2. A template *matches* the label when its pattern matches the whole label. Each match names a fiscal year number: the value of `{yyyy}`, or, in a template without `{yyyy}`, the value of `{yy}` resolved through the scheme's `century_pivot`, with the scheme's `offset` removed. The match is *out of range* when that number is below the first or above the last supported year number under that scheme (also without `offset`), and *in range* otherwise. A number skipped at a change of rule lies between the first and last supported numbers, so a match that names it is in range.
+1. Each template of each scheme is compiled to an exact, case-sensitive pattern. `{yyyy}` matches 4 digits, `{yy}`, `{yy_next}` and `{yy_end}` 2 digits, `{pp}` and `{ww}` 2 digits, and `{q}` a digit 1–9 optionally followed by a second digit (no leading zero). `{era}` matches the name of any era of the scheme, and `{era_year}` the scheme's `eras.year_one` text, which means 1, or 1 to 9 digits without a leading zero.
+2. A template *matches* the label when its pattern matches the whole label. Each match names a fiscal year number: in a template with `{era}`, the era's `year_one` plus the value of `{era_year}` minus one, with the scheme's `offset` removed; otherwise the value of `{yyyy}`, or, in a template without `{yyyy}`, the value of `{yy}` resolved through the scheme's `century_pivot`, with the scheme's `offset` removed. The match is *out of range* when that number is below the first or above the last supported year number under that scheme (also without `offset`), and *in range* otherwise. A number skipped at a change of rule lies between the first and last supported numbers, so a match that names it is in range.
 3. An in-range match yields a candidate when its values are consistent, that is, when all of these hold:
    - a fiscal year has the year number the match names;
    - the value of `{q}`, `{pp}` or `{ww}` is between 1 and the number of quarters, periods or weeks in that fiscal year;
    - when `{yyyy}` and `{yy}` both appear, `{yy}` equals `{yyyy}` mod 100;
    - when `{yy_next}` appears, it equals (`{yyyy}` + 1) mod 100, or, in a template without `{yyyy}`, (the year that `century_pivot` resolves `{yy}` to + 1) mod 100;
-   - when `{yy_end}` appears, it equals the calendar year of that fiscal year's last day mod 100.
+   - when `{yy_end}` appears, it equals the calendar year of that fiscal year's last day mod 100;
+   - when `{era}` appears, the era it matched is the era that labels that year number, and any `{yyyy}` or `{yy}` names the same number.
 
    These checks run only on an in-range match, so a match that names a year outside the range is out of range whatever its two-digit years say. A match that names a skipped number yields no candidate, because no fiscal year has that number. An out-of-range match yields no candidate.
 4. Candidates that denote the same period (same level and start) are merged.
@@ -186,7 +187,7 @@ One row per day in `[start, end_exclusive)`. Columns, in order:
 | `year_has_extra_week`, `period_has_extra_week` | boolean | `has_extra_week` of the day's year and period. |
 | `week_is_extra_week` | boolean | `has_extra_week` of the day's week: true when the day is in the extra week. |
 
-The fixed columns are never `null`. They are followed by one `label_<scheme>_<level>` column for every template, ordered by scheme name and then by level (`year`, `quarter`, `period`, `week`). A label that cannot be formatted, such as a `{yyyy}` year number outside 1–9999, is `null` in JSON and an empty field in CSV.
+The fixed columns are never `null`. They are followed by one `label_<scheme>_<level>` column for every template, ordered by scheme name and then by level (`year`, `quarter`, `period`, `week`). A label that cannot be formatted, such as a `{yyyy}` year number outside 1–9999 or a year that no era labels, is `null` in JSON and an empty field in CSV.
 
 In JSON each row is an object with those keys in that order. CSV output follows RFC 4180 with a header row (present even when there are no rows), `\n` line endings, a final newline, booleans as `true`/`false`, and fields quoted only when they contain a comma, quote or line break.
 
@@ -227,5 +228,6 @@ In JSON each row is an object with those keys in that order. CSV output follows 
 | `LEVEL_NOT_NESTED` | children | The requested level does not nest inside the period. |
 | `SCHEME_NOT_FOUND` | format | No scheme has that name. |
 | `TEMPLATE_MISSING` | format | The scheme has no template for the period's level. |
+| `ERA_NOT_DEFINED` | format | The template has `{era}`, and no era of the scheme labels the period's fiscal year, because its number is before the first era's `first_year` ([Eras](definition-v1.md#eras)). |
 | `LABEL_NOT_RECOGNISED` | parse | No template matches the label. |
 | `AMBIGUOUS_LABEL` | parse | More than one period matches; candidates in `details`. |

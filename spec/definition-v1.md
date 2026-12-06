@@ -24,7 +24,7 @@ Unknown fields at any level are rejected with `UNKNOWN_FIELD`. A missing require
 
 An object that repeats a key is rejected with `INVALID_JSON` at path `""`. RFC 8259 leaves the meaning of a repeated key to the parser, so a definition with two `year` blocks has more than one reading.
 
-`null` for an optional field without a default (`short_month`, `century_pivot`, a history entry's `transition`) means the field is absent, so the canonical form, which writes them as `null`, validates again. `null` for `exceptions` and for `subdivision.special_periods` also means absent; the canonical form leaves them out in that case. `null` for a reserved field (`exceptions.overrides`, `eras`) is still `UNSUPPORTED_FEATURE`.
+`null` for an optional field without a default (`short_month`, `century_pivot`, a history entry's `transition`) means the field is absent, so the canonical form, which writes them as `null`, validates again. `null` for `exceptions`, for `subdivision.special_periods` and for a scheme's `eras` also means absent; the canonical form leaves them out in that case. `null` for a reserved field (`exceptions.overrides`) is still `UNSUPPORTED_FEATURE`.
 
 Weekday values are the lower-case English names `monday` … `sunday`. Month values are integers 1–12.
 
@@ -246,7 +246,7 @@ Each scheme:
 | `offset` | integer −1,000,000,000 to 1,000,000,000 | no, default 0 | Added to the year number, for example 1 to label each fiscal year by the following calendar year. Outside the range is `INVALID_VALUE`, so that every year number fits a 32-bit integer. |
 | `century_pivot` | integer 100–9999 | see below | Resolves two-digit years when parsing. A two-digit value *yy* means the unique year in [`century_pivot` − 99, `century_pivot`] whose last two digits are *yy*. |
 | `templates` | object | yes | Label templates keyed by level: `year`, `quarter`, `period`, `week`. At least one; an empty object is `INVALID_VALUE` at `naming.schemes.<name>.templates`. Unknown keys are `UNKNOWN_FIELD`. |
-| `eras` | any | no | Reserved (`UNSUPPORTED_FEATURE`). |
+| `eras` | object | no | An era table for the `{era}` and `{era_year}` placeholders, described in [Eras](#eras). |
 
 ### Templates
 
@@ -261,8 +261,11 @@ A template is literal text with placeholders.
 | `{q}` | Quarter index, unpadded (no leading zero) | `quarter` |
 | `{pp}` | Period index, zero-padded to 2 digits | `period` |
 | `{ww}` | Week index, zero-padded to 2 digits | `week` |
+| `{era}` | Name of the era that labels the fiscal year, see [Eras](#eras) | every level, only in a scheme with `eras`, and only together with `{era_year}` |
+| `{era_year}` | Year within that era, unpadded, or the scheme's `eras.year_one` text for year 1 | every level, only in a scheme with `eras`, and only together with `{era}` |
 
-- Every template must contain `{yyyy}` or `{yy}`, so that a label identifies its year. `{yy_next}` or `{yy_end}` alone, or the two together, is not enough. Otherwise `INVALID_TEMPLATE`.
+- Every template must contain `{yyyy}` or `{yy}`, or `{era}` with `{era_year}`, so that a label identifies its year. `{yy_next}` or `{yy_end}` alone, or the two together, is not enough. Otherwise `INVALID_TEMPLATE`.
+- `{era}` or `{era_year}` in a scheme without `eras`, or one of the two without the other, is `INVALID_TEMPLATE`.
 - A `quarter`, `period` or `week` template must contain its index placeholder (`{q}`, `{pp}` or `{ww}`), otherwise its labels cannot tell the periods of one year apart. Otherwise `INVALID_TEMPLATE`.
 - An unknown placeholder, an unbalanced brace, or a placeholder used outside the levels shown is `INVALID_TEMPLATE`.
 - A template that contains `{yy}` but not `{yyyy}` needs `century_pivot`, otherwise `CENTURY_PIVOT_MISSING`. The pivot resolves `{yy}`, and `{yy_next}` is then checked against it. `{yy_end}` never needs a pivot: `parse` checks it against the fiscal year that the other placeholders name.
@@ -270,6 +273,25 @@ A template is literal text with placeholders.
 - An index of 100 or more, which only a long transition can have, is written in full by `{q}`, `{pp}` and `{ww}` (for example `105`). `parse` matches at most two digits for these placeholders, so it does not recognise such a label.
 
 `FY {yyyy}-{yy_end}` with `year_number: "start"` gives "FY 2024-26" for the Siemens Limited transition year from 1 October 2024 to 31 March 2026, which the company calls "FY 2024-26" ([`research/filers/siemens-india.md`](../research/filers/siemens-india.md)). For every twelve-month fiscal year from April to March numbered by `"start"` with `offset` 0, `{yy_end}` and `{yy_next}` give the same digits.
+
+### Eras
+
+Some calendars label fiscal years by era and year within the era, such as the Japanese 令和8年度 for the fiscal year from 1 April 2026 to 31 March 2027 ([ADR-0037](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0037-eras-and-templates-ambiguous)). A scheme's `eras` is an object:
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `year_one` | non-empty string | yes | Text that `{era_year}` writes for year 1 of an era, for example `"元"`. Write `"1"` to use the digit. |
+| `list` | array of eras, at least one | yes | The eras in order. An empty list is `INVALID_VALUE`. |
+
+Each era:
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `name` | non-empty string | yes | Text that `{era}` writes. Two eras with the same name are `INVALID_VALUE` at the second's `name`. |
+| `year_one` | integer | yes | The scheme's year number, `offset` included, whose era year is 1. |
+| `first_year` | integer | yes | The first year number, `offset` included, that the era labels. It must be `year_one` or later, and greater than the previous era's `first_year`, otherwise `INVALID_VALUE` at `first_year`. |
+
+The era that labels a fiscal year is the last era whose `first_year` is on or before the year's number under the scheme. Its era year is the number minus the era's `year_one`, plus one. A fiscal year before the first era's `first_year` has no era: `format` with a template that contains `{era}` returns `ERA_NOT_DEFINED`, and the `dimension` column of that template is `null`. Two schemes can start the same era at different years: Nagoya renamed the 2019 fiscal year from 平成31年度 to 令和元年度 at the era change, so a scheme can give 令和 `first_year` 2019 and another 2020 ([`japan-era-fiscal-years.json`](../conformance/vectors/cited/japan-era-fiscal-years.json)). Year numbers stay unique, because `{era}` and `{era_year}` only change how a number is written.
 
 ### Year numbers must be unique
 
@@ -484,7 +506,6 @@ These parts of the format are designed in the [research proposal](https://github
 | `subdivision.stub` in a `calendar_months` or `table` subdivision, or in a transition | Not scheduled: `stub` is implemented only in a `week_pattern` subdivision ([ADR-0024](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0024-stub-semantics)) |
 | `extra_week.standalone`, `extra_week.by_year` | Not scheduled ([ADR-0035](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0035-extra-week-standalone-and-by-year)) |
 | `week.numbering: "first_full"` | Not scheduled ([ADR-0036](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0036-first-full-week-numbering-deferred)) |
-| `naming.schemes.*.eras` | 0.3, as decided in [ADR-0037](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0037-eras-and-templates-ambiguous) |
 | `exceptions.overrides` | Not scheduled ([ADR-0038](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0038-exceptions-overrides-deferred)) |
 
 `exceptions.history`, with its transitions, is implemented in 0.2.0 and described in [`exceptions`](#exceptions). There is no separate `exceptions.transitions` field: a transition belongs to the history entry it leads into, and `exceptions.transitions` is `UNKNOWN_FIELD`.

@@ -86,7 +86,6 @@ INVALID = [
     ("invalid-value-century-pivot", edit(fixed, setp("naming.schemes.fy.century_pivot", 99)), {"code": "INVALID_VALUE", "path": "naming.schemes.fy.century_pivot"}, "century_pivot is an integer 100-9999"),
     ("unsupported-spec-version", edit(nrf, setp("spec_version", 2)), {"code": "UNSUPPORTED_SPEC_VERSION", "path": "spec_version"}, "A higher value is rejected with UNSUPPORTED_SPEC_VERSION"),
     ("unsupported-feature-first-full", edit(nrf, setp("week.numbering", "first_full")), {"code": "UNSUPPORTED_FEATURE", "path": "week.numbering"}, "first_full is reserved and rejected with UNSUPPORTED_FEATURE"),
-    ("unsupported-feature-eras", edit(nrf, setp("naming.schemes.nrf.eras", [])), {"code": "UNSUPPORTED_FEATURE", "path": "naming.schemes.nrf.eras"}, "eras: Reserved (UNSUPPORTED_FEATURE)"),
     ("unsupported-feature-standalone", edit(nrf, setp("subdivision.extra_week.standalone", True)), {"code": "UNSUPPORTED_FEATURE", "path": "subdivision.extra_week.standalone"}, "extra_week.standalone is reserved for 0.2"),
     ("unsupported-combination-calendar-months", edit(nrf, setp("subdivision", calendar_months_in_week_based)), {"code": "UNSUPPORTED_COMBINATION", "path": "subdivision.type"}, "calendar_months inside a week_based year is rejected with UNSUPPORTED_COMBINATION"),
     ("weeks-sum-mismatch", edit(nrf, setp("subdivision.periods", [4, 5, 4, 4, 5, 4, 4, 5, 4, 4, 4, 4])), {"code": "WEEKS_SUM_MISMATCH", "path": "subdivision.periods"}, "periods must sum to 52, otherwise WEEKS_SUM_MISMATCH"),
@@ -650,6 +649,46 @@ def special_error_vectors() -> list[dict]:
     return out
 
 
+ERA_SPEC = "spec/definition-v1.md, naming eras (fiscalclock 0.3.0, ADR-0037), and spec/api-v1.md error catalogue"
+ERA_CHECKED = "Manual reading of the 0.3.0 text of " + SPEC_BASE + "definition-v1.md (eras, Templates), 2026-12-06"
+CHANGED_90 = "This vector replaces a 0.2.0 vector whose expected error changed in 0.3.0, as issue #90 and ADR-0037 explain"
+ERAS = {"year_one": "元", "list": [{"name": "平成", "year_one": 1989, "first_year": 1989}, {"name": "令和", "year_one": 2019, "first_year": 2019}]}
+era_fixed = edit(fixed, both(setp("naming.schemes.fy.eras", ERAS), setp("naming.schemes.fy.templates", {"year": "{era}{era_year}年度"})))
+EP = "naming.schemes.fy"
+
+ERA_BLOCK = [
+    ("eras-not-object", edit(nrf, setp("naming.schemes.nrf.eras", [])), {"code": "INVALID_TYPE", "path": "naming.schemes.nrf.eras"}, "eras",
+     "eras is an object with year_one and list. " + CHANGED_90 + ", definition-unsupported-feature-eras, which expected UNSUPPORTED_FEATURE"),
+    ("era-placeholder-without-eras", edit(fixed, setp("naming.schemes.fy.templates.year", "{era}{era_year}年度")), {"code": "INVALID_TEMPLATE", "path": EP + ".templates.year"}, "templates",
+     "{era} and {era_year} need an eras table in the scheme; without one they are INVALID_TEMPLATE"),
+    ("era-without-era-year", edit(era_fixed, setp("naming.schemes.fy.templates.year", "{era}{yyyy}")), {"code": "INVALID_TEMPLATE", "path": EP + ".templates.year"}, "templates",
+     "{era} and {era_year} are allowed only together"),
+    ("eras-year-one-empty", edit(era_fixed, setp("naming.schemes.fy.eras.year_one", "")), {"code": "INVALID_VALUE", "path": EP + ".eras.year_one"}, "eras",
+     "eras.year_one is a non-empty string"),
+    ("eras-list-empty", edit(era_fixed, setp("naming.schemes.fy.eras.list", [])), {"code": "INVALID_VALUE", "path": EP + ".eras.list"}, "eras",
+     "eras.list has at least one era"),
+    ("eras-duplicate-name", edit(era_fixed, setp("naming.schemes.fy.eras.list.1.name", "平成")), {"code": "INVALID_VALUE", "path": EP + ".eras.list[1].name"}, "eras",
+     "Era names are unique in the list"),
+    ("eras-first-year-before-year-one", edit(era_fixed, setp("naming.schemes.fy.eras.list.1.first_year", 2018)), {"code": "INVALID_VALUE", "path": EP + ".eras.list[1].first_year"}, "eras",
+     "An era's first_year is at least its year_one"),
+    ("eras-first-year-not-increasing", edit(era_fixed, setp("naming.schemes.fy.eras.list.1", {"name": "令和", "year_one": 1980, "first_year": 1989})), {"code": "INVALID_VALUE", "path": EP + ".eras.list[1].first_year"}, "eras",
+     "first_year strictly increases along the list"),
+    ("eras-missing-list", edit(era_fixed, delp("naming.schemes.fy.eras.list")), {"code": "MISSING_FIELD", "path": EP + ".eras.list"}, "eras",
+     "eras.list is required"),
+]
+
+
+def era_error_vectors() -> list[dict]:
+    out = []
+    for name, defn, expected, anchor, rule in ERA_BLOCK:
+        desc = (
+            f"Invalid definition (fiscalclock 0.3.0). Spec rule, paraphrased: {rule}. The definition has no other error, so the complete "
+            "error list is asserted (code and path of each error, sorted by path, then code)."
+        )
+        out.append(vector(f"definition-{name}", desc, source("errors", ERA_SPEC, ERA_CHECKED, f"{DEFINITION_URL}#{anchor}"), defn, [{"op": "validate", "args": {}, "expect_error": as_list(expected)}]))
+    return out
+
+
 def anchored_error_vectors() -> list[dict]:
     out = []
     for name, defn, expected, anchor, rule in ANCHORED_BLOCK:
@@ -711,4 +750,4 @@ def table_error_vectors() -> list[dict]:
 
 
 def build() -> list[dict]:
-    return invalid_definition_vectors() + naming_error_vectors() + runtime_vectors() + history_error_vectors() + table_error_vectors() + stub_error_vectors() + anchored_error_vectors() + special_error_vectors()
+    return invalid_definition_vectors() + naming_error_vectors() + runtime_vectors() + history_error_vectors() + table_error_vectors() + stub_error_vectors() + anchored_error_vectors() + special_error_vectors() + era_error_vectors()

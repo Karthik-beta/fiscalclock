@@ -1,0 +1,347 @@
+{
+  "name": "era-naming",
+  "description": "ILLUSTRATIVE templates with {era} and {era_year} at every level, over a 1 April year numbered by its start, with 平成 from 1989 and 令和 from 2019. Era year 1 is written 元; parse also reads unpadded digits, so 令和1年度 is the 2019 year, but not 01 or 0. A year before the first era is ERA_NOT_DEFINED from format and a null label in the dimension. A label whose era does not label its year number, such as 平成31年度 here, does not match.",
+  "source": {
+    "kind": "oracle",
+    "citation": "Independent implementation of the spec in conformance/generators/fiscal_oracle.py, written with Python datetime and no fiscalclock code",
+    "url": null,
+    "checked_by": "fiscal_oracle.py: Calendar.era_of, _fill and parse"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 4,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "naming": {
+      "default": "jp",
+      "schemes": {
+        "jp": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era}{era_year}年度",
+            "quarter": "{era}{era_year}年度 第{q}四半期",
+            "period": "{era}{era_year}年度 {pp}月期"
+          },
+          "eras": {
+            "year_one": "元",
+            "list": [
+              {
+                "name": "平成",
+                "year_one": 1989,
+                "first_year": 1989
+              },
+              {
+                "name": "令和",
+                "year_one": 2019,
+                "first_year": 2019
+              }
+            ]
+          }
+        },
+        "fy": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "2e8b2dbdcfe027da",
+        "canonical": "{\"naming\":{\"default\":\"jp\",\"schemes\":{\"fy\":{\"century_pivot\":null,\"offset\":0,\"templates\":{\"year\":\"FY{yyyy}\"},\"year_number\":\"start\"},\"jp\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1989,\"name\":\"平成\",\"year_one\":1989},{\"first_year\":2019,\"name\":\"令和\",\"year_one\":2019}],\"year_one\":\"元\"},\"offset\":0,\"templates\":{\"period\":\"{era}{era_year}年度 {pp}月期\",\"quarter\":\"{era}{era_year}年度 第{q}四半期\",\"year\":\"{era}{era_year}年度\"},\"year_number\":\"start\"}}},\"spec_version\":1,\"subdivision\":{\"month_start_day\":1,\"quarters\":[3,3,3,3],\"type\":\"calendar_months\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"monday\"},\"year\":{\"short_month\":null,\"start\":{\"day\":1,\"month\":4},\"type\":\"fixed_date\"}}"
+      }
+    },
+    {
+      "op": "format",
+      "args": {
+        "period": {
+          "level": "year",
+          "year": 1989,
+          "index": null
+        }
+      },
+      "expect": {
+        "label": "平成元年度",
+        "scheme": "jp"
+      }
+    },
+    {
+      "op": "format",
+      "args": {
+        "period": {
+          "level": "year",
+          "year": 2018,
+          "index": null
+        }
+      },
+      "expect": {
+        "label": "平成30年度",
+        "scheme": "jp"
+      }
+    },
+    {
+      "op": "format",
+      "args": {
+        "period": {
+          "level": "quarter",
+          "year": 2019,
+          "index": 1
+        }
+      },
+      "expect": {
+        "label": "令和元年度 第1四半期",
+        "scheme": "jp"
+      }
+    },
+    {
+      "op": "format",
+      "args": {
+        "period": {
+          "level": "period",
+          "year": 2025,
+          "index": 12
+        }
+      },
+      "expect": {
+        "label": "令和7年度 12月期",
+        "scheme": "jp"
+      }
+    },
+    {
+      "op": "format",
+      "args": {
+        "period": {
+          "level": "year",
+          "year": 1988,
+          "index": null
+        }
+      },
+      "expect_error": {
+        "code": "ERA_NOT_DEFINED",
+        "path": "period"
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "令和7年度 第4四半期"
+      },
+      "expect": {
+        "level": "quarter",
+        "year": 2025,
+        "index": 4,
+        "start": "2026-01-01",
+        "end_exclusive": "2026-04-01",
+        "last_day": "2026-03-31",
+        "days": 90,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "令和1年度"
+      },
+      "expect": {
+        "level": "year",
+        "year": 2019,
+        "index": null,
+        "start": "2019-04-01",
+        "end_exclusive": "2020-04-01",
+        "last_day": "2020-03-31",
+        "days": 366,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "令和01年度"
+      },
+      "expect_error": {
+        "code": "LABEL_NOT_RECOGNISED",
+        "path": "label"
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "平成31年度"
+      },
+      "expect_error": {
+        "code": "LABEL_NOT_RECOGNISED",
+        "path": "label"
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "平成元年度"
+      },
+      "expect": {
+        "level": "year",
+        "year": 1989,
+        "index": null,
+        "start": "1989-04-01",
+        "end_exclusive": "1990-04-01",
+        "last_day": "1990-03-31",
+        "days": 365,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "令和元年度 03月期"
+      },
+      "expect": {
+        "level": "period",
+        "year": 2019,
+        "index": 3,
+        "start": "2019-06-01",
+        "end_exclusive": "2019-07-01",
+        "last_day": "2019-06-30",
+        "days": 30,
+        "weeks": null,
+        "has_extra_week": false
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "昭和64年度"
+      },
+      "expect_error": {
+        "code": "LABEL_NOT_RECOGNISED",
+        "path": "label"
+      }
+    },
+    {
+      "op": "parse",
+      "args": {
+        "label": "令和0年度"
+      },
+      "expect_error": {
+        "code": "LABEL_NOT_RECOGNISED",
+        "path": "label"
+      }
+    },
+    {
+      "op": "dimension",
+      "args": {
+        "start": "1989-03-30",
+        "end_exclusive": "1989-04-02"
+      },
+      "expect": [
+        {
+          "date": "1989-03-30",
+          "calendar_id": "2e8b2dbdcfe027da",
+          "fiscal_year": 1988,
+          "quarter": 4,
+          "period": 12,
+          "week": 53,
+          "day_of_year": 364,
+          "day_of_quarter": 89,
+          "day_of_period": 30,
+          "day_of_week": 4,
+          "year_start": "1988-04-01",
+          "year_last_day": "1989-03-31",
+          "quarter_start": "1989-01-01",
+          "quarter_last_day": "1989-03-31",
+          "period_start": "1989-03-01",
+          "period_last_day": "1989-03-31",
+          "week_start": "1989-03-27",
+          "week_last_day": "1989-03-31",
+          "year_has_extra_week": false,
+          "period_has_extra_week": false,
+          "week_is_extra_week": false,
+          "label_fy_year": "FY1988",
+          "label_jp_year": null,
+          "label_jp_quarter": null,
+          "label_jp_period": null
+        },
+        {
+          "date": "1989-03-31",
+          "calendar_id": "2e8b2dbdcfe027da",
+          "fiscal_year": 1988,
+          "quarter": 4,
+          "period": 12,
+          "week": 53,
+          "day_of_year": 365,
+          "day_of_quarter": 90,
+          "day_of_period": 31,
+          "day_of_week": 5,
+          "year_start": "1988-04-01",
+          "year_last_day": "1989-03-31",
+          "quarter_start": "1989-01-01",
+          "quarter_last_day": "1989-03-31",
+          "period_start": "1989-03-01",
+          "period_last_day": "1989-03-31",
+          "week_start": "1989-03-27",
+          "week_last_day": "1989-03-31",
+          "year_has_extra_week": false,
+          "period_has_extra_week": false,
+          "week_is_extra_week": false,
+          "label_fy_year": "FY1988",
+          "label_jp_year": null,
+          "label_jp_quarter": null,
+          "label_jp_period": null
+        },
+        {
+          "date": "1989-04-01",
+          "calendar_id": "2e8b2dbdcfe027da",
+          "fiscal_year": 1989,
+          "quarter": 1,
+          "period": 1,
+          "week": 1,
+          "day_of_year": 1,
+          "day_of_quarter": 1,
+          "day_of_period": 1,
+          "day_of_week": 6,
+          "year_start": "1989-04-01",
+          "year_last_day": "1990-03-31",
+          "quarter_start": "1989-04-01",
+          "quarter_last_day": "1989-06-30",
+          "period_start": "1989-04-01",
+          "period_last_day": "1989-04-30",
+          "week_start": "1989-04-01",
+          "week_last_day": "1989-04-02",
+          "year_has_extra_week": false,
+          "period_has_extra_week": false,
+          "week_is_extra_week": false,
+          "label_fy_year": "FY1989",
+          "label_jp_year": "平成元年度",
+          "label_jp_quarter": "平成元年度 第1四半期",
+          "label_jp_period": "平成元年度 01月期"
+        }
+      ]
+    }
+  ]
+}
