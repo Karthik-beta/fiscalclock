@@ -292,7 +292,7 @@ impl FiscalCalendar {
                             alt.name()
                         ),
                         None => String::from(
-                            "no year_number rule numbers this calendar uniquely; table numbering is planned for fiscalclock 0.3",
+                            "no year_number rule numbers this calendar uniquely; check the year boundaries that exceptions or a table set",
                         ),
                     };
                     for (code, years) in problems {

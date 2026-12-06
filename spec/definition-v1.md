@@ -499,7 +499,7 @@ The canonical form is the definition after parsing, serialised as JSON with:
 
 ## Reserved for later releases
 
-These parts of the format are designed in the [research proposal](https://github.com/Karthik-beta/fiscalclock/wiki/Definition-Format) but not implemented in 0.2.0. Each is rejected with `UNSUPPORTED_FEATURE` and a hint naming the planned release, or saying that none is scheduled, as in 0.1.0; [ADR-0031](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0031-themed-releases) moved them from 0.2 to 0.3, and ADRs 0035, 0036 and 0038 left four of them unscheduled because no cited calendar needs them. The wording of a hint is not part of the API. A reserved field or value inside a history entry or a transition is rejected in the same way, at the prefixed path, for example `exceptions.history[0].subdivision.stub`.
+These parts of the format are designed in the [research proposal](https://github.com/Karthik-beta/fiscalclock/wiki/Definition-Format) but not implemented in 0.3.0. Each is rejected with `UNSUPPORTED_FEATURE` and a hint saying that no release is scheduled for it: [ADR-0031](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0031-themed-releases) moved them from 0.2 to 0.3, and ADRs 0024, 0035, 0036 and 0038 left them unscheduled because no cited calendar needs them. The wording of a hint is not part of the API. A reserved field or value inside a history entry or a transition is rejected in the same way, at the prefixed path, for example `exceptions.history[0].subdivision.stub`.
 
 | Field or value | Planned |
 | --- | --- |

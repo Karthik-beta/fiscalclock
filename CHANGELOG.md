@@ -31,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The `OUT_OF_RANGE` hint now says that a calendar with a table covers only the fiscal years its table lists, and the `LEVEL_NOT_NESTED` message for weeks names a `table` subdivision when that is the cause. Messages and hints are not part of the API; every successful output for a definition that 0.2.0 accepts is unchanged, as the unchanged conformance vectors show.
 
 - The `UNSUPPORTED_FEATURE` hint for `extra_week.standalone`, `extra_week.by_year`, `week.numbering: "first_full"` and `exceptions.overrides` now says that no release is scheduled, instead of naming 0.3. ADRs 0035, 0036 and 0038 defer them because no cited calendar needs them ([#83](https://github.com/Karthik-beta/fiscalclock/issues/83)). Hints are not part of the API.
+- `UNSUPPORTED_FEATURE` messages for reserved fields no longer name fiscalclock 0.2, and the `YEAR_NUMBER_COLLISION` hint no longer says table numbering is planned, since ADR-0022 numbers table years like any other ([#91](https://github.com/Karthik-beta/fiscalclock/issues/91)). Messages and hints are not part of the API.
 
 ## [0.2.0] - 2026-11-15
 
