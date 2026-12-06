@@ -1,2 +1,2 @@
-fiscalclock==0.2.0
+fiscalclock==0.3.0
 pandas==3.1.0
