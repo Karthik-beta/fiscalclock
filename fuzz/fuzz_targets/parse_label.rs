@@ -19,10 +19,27 @@ fuzz_target!(init: { fiscalclock_fuzz::definitions(); }, |data: &[u8]| {
         }
     }
     let pivot: Option<u16> = u.arbitrary().unwrap_or(None);
-    def["naming"] = json!({
-        "default": "s",
-        "schemes": {"s": {"year_number": "start", "century_pivot": pivot, "templates": templates}}
-    });
+    let mut scheme = json!({"year_number": "start", "century_pivot": pivot, "templates": templates});
+    // Half the inputs get an era table (ADR-0037), and then often a year
+    // template that uses it, so that the era paths of parse and format run.
+    if u.arbitrary().unwrap_or(false) {
+        let count = u.int_in_range(1..=3).unwrap_or(1);
+        let list: Vec<Value> = (0..count)
+            .map(|_| {
+                let name: String = u.arbitrary().unwrap_or_default();
+                let one: i64 = u.int_in_range(-2..=10_001).unwrap_or(2019);
+                let first: i64 = u.int_in_range(-2..=10_001).unwrap_or(2019);
+                json!({"name": name, "year_one": one, "first_year": first})
+            })
+            .collect();
+        let year_one: String = u.arbitrary().unwrap_or_default();
+        scheme["eras"] = json!({"year_one": year_one, "list": list});
+        if u.arbitrary().unwrap_or(false) {
+            let (a, b): (String, String) = u.arbitrary().unwrap_or_default();
+            scheme["templates"]["year"] = Value::from(format!("{a}{{era}}{{era_year}}{b}"));
+        }
+    }
+    def["naming"] = json!({"default": "s", "schemes": {"s": scheme}});
     let text = def.to_string();
     let out = fiscalclock::json::validate(&text);
     fiscalclock_fuzz::check(&out);
