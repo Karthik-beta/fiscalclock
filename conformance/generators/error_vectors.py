@@ -332,7 +332,6 @@ HISTORY_BLOCK = [
     ("transition-month-start-day-29", edit(jul_to_apr(), hset("transition.subdivision.month_start_day", 29)), {"code": "INVALID_VALUE", "path": TS0 + ".month_start_day"}, "transitions", "A transition's month_start_day is 1-28; outside is INVALID_VALUE"),
     ("transition-start-equals-from-and-month-start-day-29", edit(jul_to_apr(), both(hset("transition.start", "2025-04-01"), hset("transition.subdivision.month_start_day", 29))), [{"code": "INVALID_VALUE", "path": T0 + ".start"}, {"code": "INVALID_VALUE", "path": TS0 + ".month_start_day"}], "transitions", "transition.start on or after from and a month_start_day outside 1-28 are both block-level, and block-level errors are reported together, sorted by path"),
     ("transition-subdivision-stub", edit(jul_to_apr(), hset("transition.subdivision.stub", {})), {"code": "UNSUPPORTED_FEATURE", "path": TS0 + ".stub"}, "transitions", "The field stub is reserved in a transition subdivision, as at the top level"),
-    ("transition-subdivision-special-periods", edit(jul_to_apr(), hset("transition.subdivision.special_periods", [])), {"code": "UNSUPPORTED_FEATURE", "path": TS0 + ".special_periods"}, "transitions", "The field special_periods is reserved in a transition subdivision, as at the top level"),
     ("transition-type-table", edit(jul_to_apr(), hset("transition.subdivision.type", "table")), {"code": "INVALID_VALUE", "path": TS0 + ".type"}, "transitions", "Any other unknown transition subdivision type, including table, is INVALID_VALUE"),
     ("invalid-template-yy-end-alone", edit(fixed, setp("naming.schemes.fy.templates.year", "FY{yy_end}")), {"code": "INVALID_TEMPLATE", "path": "naming.schemes.fy.templates.year"}, "templates", "Every template must contain {yyyy} or {yy}; {yy_end} alone is not enough"),
     ("invalid-template-yy-next-and-yy-end", edit(fixed, setp("naming.schemes.fy.templates.year", "FY{yy_next}-{yy_end}")), {"code": "INVALID_TEMPLATE", "path": "naming.schemes.fy.templates.year"}, "templates", "{yy_next} and {yy_end} together are not enough without {yyyy} or {yy}"),
@@ -616,6 +615,41 @@ ANCHORED_BLOCK = [
 ]
 
 
+SPECIAL_SPEC = "spec/definition-v1.md, subdivision special_periods (fiscalclock 0.3.0, ADR-0034), and spec/api-v1.md error catalogue"
+SPECIAL_CHECKED = (
+    "Manual reading of the 0.3.0 text of " + SPEC_BASE + "definition-v1.md (Special periods, Transitions) and "
+    + SPEC_BASE + "api-v1.md#error-catalogue, 2026-12-06"
+)
+CHANGED_89 = "This vector replaces a 0.2.0 vector whose expected error changed in 0.3.0, as issue #89 and ADR-0034 explain"
+
+# (name, definition, expected error(s), section anchor in definition-v1.md, paraphrase of the spec rule)
+SPECIAL_BLOCK = [
+    ("transition-unsupported-combination-special-periods", edit(jul_to_apr(), hset("transition.subdivision.special_periods", 1)), {"code": "UNSUPPORTED_COMBINATION", "path": TS0 + ".special_periods"}, "transitions",
+     "special_periods is not allowed in a transition: UNSUPPORTED_COMBINATION. " + CHANGED_89 + ", definition-transition-subdivision-special-periods, which expected UNSUPPORTED_FEATURE"),
+    ("special-periods-in-table", edit(tv.erp_definition(), setp("subdivision.special_periods", 1)), None, "special-periods",
+     "special_periods is not allowed in a table subdivision: UNSUPPORTED_COMBINATION"),
+    ("special-periods-zero", edit(fixed, setp("subdivision.special_periods", 0)), {"code": "INVALID_VALUE", "path": "subdivision.special_periods"}, "special-periods",
+     "special_periods is an integer from 1 to 4; 0 is INVALID_VALUE (omit the field for none)"),
+    ("special-periods-five", edit(nrf, setp("subdivision.special_periods", 5)), {"code": "INVALID_VALUE", "path": "subdivision.special_periods"}, "special-periods",
+     "special_periods is an integer from 1 to 4; 5 is INVALID_VALUE"),
+    ("special-periods-not-integer", edit(fixed, setp("subdivision.special_periods", [])), {"code": "INVALID_TYPE", "path": "subdivision.special_periods"}, "special-periods",
+     "special_periods is an integer; an array is INVALID_TYPE"),
+]
+
+
+def special_error_vectors() -> list[dict]:
+    out = []
+    for name, defn, expected, anchor, rule in SPECIAL_BLOCK:
+        if expected is None:
+            expected = {"code": "UNSUPPORTED_COMBINATION", "path": "subdivision.special_periods"}
+        desc = (
+            f"Invalid definition (fiscalclock 0.3.0). Spec rule, paraphrased: {rule}. The definition has no other error, so the complete "
+            "error list is asserted (code and path of each error, sorted by path, then code)."
+        )
+        out.append(vector(f"definition-{name}", desc, source("errors", SPECIAL_SPEC, SPECIAL_CHECKED, f"{DEFINITION_URL}#{anchor}"), defn, [{"op": "validate", "args": {}, "expect_error": as_list(expected)}]))
+    return out
+
+
 def anchored_error_vectors() -> list[dict]:
     out = []
     for name, defn, expected, anchor, rule in ANCHORED_BLOCK:
@@ -677,4 +711,4 @@ def table_error_vectors() -> list[dict]:
 
 
 def build() -> list[dict]:
-    return invalid_definition_vectors() + naming_error_vectors() + runtime_vectors() + history_error_vectors() + table_error_vectors() + stub_error_vectors() + anchored_error_vectors()
+    return invalid_definition_vectors() + naming_error_vectors() + runtime_vectors() + history_error_vectors() + table_error_vectors() + stub_error_vectors() + anchored_error_vectors() + special_error_vectors()

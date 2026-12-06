@@ -189,13 +189,10 @@ fn unsupported_feature_for_every_reserved_part() {
     d["subdivision"]["stub"] = json!({});
     only(&d, ErrorCode::UnsupportedFeature, "subdivision.stub");
 
+    // special_periods is implemented in 0.3 (ADR-0034).
     let mut d = nrf();
     d["subdivision"]["special_periods"] = json!([]);
-    only(
-        &d,
-        ErrorCode::UnsupportedFeature,
-        "subdivision.special_periods",
-    );
+    only(&d, ErrorCode::InvalidType, "subdivision.special_periods");
 
     let mut d = nrf();
     d["subdivision"]["extra_week"]["standalone"] = json!(true);
@@ -818,7 +815,7 @@ fn exceptions_block_level_errors() {
         ),
         (
             pg_with(|e| e["transition"]["subdivision"]["special_periods"] = json!([])),
-            ErrorCode::UnsupportedFeature,
+            ErrorCode::UnsupportedCombination,
             format!("{h}[0].transition.subdivision.special_periods"),
         ),
         (
@@ -1286,11 +1283,51 @@ fn anchored_subdivision_block_checks() {
     only(&d, ErrorCode::InvalidValue, "subdivision.anchor.rule");
 
     let mut d = broadcast();
-    d["subdivision"]["special_periods"] = json!([]);
+    d["subdivision"]["special_periods"] = json!(2);
+    assert!(Definition::from_json(&d.to_string()).is_ok());
+}
+
+#[test]
+fn special_periods_checks() {
+    for n in [1, 4] {
+        let mut d = nrf();
+        d["subdivision"]["special_periods"] = json!(n);
+        assert!(Definition::from_json(&d.to_string()).is_ok());
+    }
+    // null means absent and keeps the canonical form and calendar_id.
+    let mut d = nrf();
+    d["subdivision"]["special_periods"] = json!(null);
+    let with_null = Definition::from_json(&d.to_string()).unwrap();
+    let without = Definition::from_json(&nrf().to_string()).unwrap();
+    assert_eq!(with_null.calendar_id(), without.calendar_id());
+    let mut d = nrf();
+    d["subdivision"]["special_periods"] = json!(2);
+    let with = Definition::from_json(&d.to_string()).unwrap();
+    assert!(with.canonical_json().contains("\"special_periods\":2"));
+    assert_ne!(with.calendar_id(), without.calendar_id());
+
+    for (v, code) in [
+        (json!(0), ErrorCode::InvalidValue),
+        (json!(5), ErrorCode::InvalidValue),
+        (json!(1.5), ErrorCode::InvalidType),
+        (json!("2"), ErrorCode::InvalidType),
+    ] {
+        let mut d = nrf();
+        d["subdivision"]["special_periods"] = v;
+        only(&d, code, "subdivision.special_periods");
+    }
+    let mut d = fixed_date(1, 1, None, "monday", &[3, 3, 3, 3], "start");
+    d["subdivision"]["special_periods"] = json!(3);
+    assert!(Definition::from_json(&d.to_string()).is_ok());
+    d["exceptions"] = json!({"history": [{
+        "from": "2026-01-01",
+        "year": d["year"],
+        "subdivision": {"type": "calendar_months", "month_start_day": 1, "quarters": [3, 3, 3, 3], "special_periods": 9}
+    }]});
     only(
         &d,
-        ErrorCode::UnsupportedFeature,
-        "subdivision.special_periods",
+        ErrorCode::InvalidValue,
+        "exceptions.history[0].subdivision.special_periods",
     );
 }
 

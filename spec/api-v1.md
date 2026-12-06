@@ -105,7 +105,7 @@ A failed operation returns `{"errors":[Error, …]}`. Validation reports every e
 | `validate` | `definition` | `{"ok":true,"calendar_id":"…","canonical":"…"}` or errors. `FiscalCalendar::call_json("validate", args)` runs on a definition that is already valid, so it returns the `ok` result and ignores `args` once they parse as a JSON object. |
 | `locate` | `date` | Location |
 | `period` | `level`, `year`, `index` (omit or `null` for a year) | Period, or `PERIOD_NOT_FOUND` |
-| `shift` | `period`, `n` (integer) | The period `n` steps away at the same level, crossing years as needed |
+| `shift` | `period`, `n` (integer) | The period `n` steps away at the same level, crossing years as needed. Special periods are skipped, and shifting a special period is `INVALID_ARGUMENT` at `period` ([Special periods](#special-periods)). |
 | `parent` | `period` | The enclosing period one level up: week → period when the subdivision of the week's fiscal year is `week_pattern` (a `week_based` year or a `week_pattern` transition), week → year otherwise (a `calendar_months` or `table` subdivision, or a `calendar_months` transition), period → quarter, quarter → year. A year has no parent (`INVALID_ARGUMENT`). |
 | `children` | `period`, `level` | Periods at `level` inside `period`, in order. `week` children of a quarter or period are `LEVEL_NOT_NESTED` unless the subdivision of its fiscal year is `week_pattern`, because weeks cross period boundaries in a `calendar_months` or `table` subdivision and in a `calendar_months` transition. |
 | `years` | `from`, `to` (fiscal year numbers, inclusive, `from` ≤ `to`, at most 10,000 years: `to` − `from` + 1 ≤ 10,000) | Array of the year Periods whose numbers lie in [`from`, `to`], in order. It is empty only when every number in the range is skipped at a change of rule. |
@@ -127,6 +127,19 @@ A `period` argument is a Period value or its coordinates `{"level","year","index
 2. `year` is a number skipped at a change of rule: `PERIOD_NOT_FOUND` at `year`.
 3. An `index` is given for a year, or none is given for a quarter, period or week: `INVALID_ARGUMENT` at `index`.
 4. The fiscal year has no quarter, period or week with that `index`: `PERIOD_NOT_FOUND` at `index`.
+
+### Special periods
+
+A definition with `subdivision.special_periods` *s* ([`definition-v1.md`](definition-v1.md#special-periods), [ADR-0034](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0034-special-periods)) gives each fiscal year of that rule *s* special periods after its *n* regular periods. Special period *j* is the period with index *n* + *j*:
+
+- Its `start` and `end_exclusive` are both the fiscal year's `end_exclusive`, so `days` is 0, `last_day` is the day before `start`, `weeks` is 0 where `weeks` is set and `null` otherwise, and `has_extra_week` is false.
+- `period("period", year, n + j)` returns it, and `PERIOD_NOT_FOUND` starts after index *n* + *s*.
+- `children` of the year, and of the last quarter, at the `period` level lists it after period *n*; its own `children` at the `week` level are empty. Its `parent` is the last quarter.
+- `locate` and `explain` never return it, because it holds no date, and `dimension` has no row for it.
+- `format` labels it with the scheme's `period` template, and `parse` finds it the same way.
+- `shift` counts regular periods only: shifting period *n* by 1 gives period 1 of the next fiscal year. Shifting a special period, by any `n`, is `INVALID_ARGUMENT` at `period`.
+
+`parse` treats two matches as the same candidate when they have the same level, `start` and `index`, so two special periods of one year stay distinct.
 
 ### Calendars whose rule changes
 
@@ -208,7 +221,7 @@ In JSON each row is an object with those keys in that order. CSV output follows 
 | `CHANGE_NOT_ON_BOUNDARY` | validate | A history entry's change point is not the first day of a fiscal year under the previous regime's rule, or its `from` is not the first day of a fiscal year under its own rule. |
 | `INVALID_DATE` | any date argument | Not a valid `YYYY-MM-DD` civil date. |
 | `TIMESTAMP_REJECTED` | bindings | A timestamp type (`datetime.datetime`, pandas `Timestamp`, JS `Date`, `Temporal.PlainDateTime`, `Temporal.ZonedDateTime` or `Temporal.Instant`) was passed. The hint says to convert it to a date in the intended time zone first. |
-| `INVALID_ARGUMENT` | any | An argument is missing, of the wrong type or out of its allowed range. |
+| `INVALID_ARGUMENT` | any | An argument is missing, of the wrong type or out of its allowed range, or names a period the operation cannot act on, such as a special period passed to `shift`. |
 | `OUT_OF_RANGE` | any | The fiscal year involved is outside the supported range. |
 | `PERIOD_NOT_FOUND` | period, shift, parent, children, format | No period has those coordinates. |
 | `LEVEL_NOT_NESTED` | children | The requested level does not nest inside the period. |
