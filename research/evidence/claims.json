@@ -1,5 +1,5 @@
 {
-  "last_reviewed": "2026-12-04",
+  "last_reviewed": "2026-12-06",
   "cspell_ignore": [
     "Sakura",
     "Akaunting",
@@ -1307,6 +1307,19 @@
       "method": "script check",
       "status": "verified",
       "verified_on": "2026-12-04"
+    },
+    {
+      "id": "E093",
+      "topic": "checks",
+      "claim": "Under the inclusive reading, Care.com's year and quarter rules give different fourth-quarter ends in 4275 fiscal years from 0001-01-02 to 9999-12-30",
+      "source_label": "verify_claims.py",
+      "source_url": "https://github.com/Karthik-beta/fiscalclock/blob/main/research/verification/README.md",
+      "quote": null,
+      "evidence": "4275 years, first starting 29 Dec 0002, last starting 27 Dec 9998, whose quarter end falls after 9999-12-31; within 2019-2028 the years ending in 2020, 2021 and 2025-2027, as in C16",
+      "check": "C23",
+      "method": "script check",
+      "status": "verified",
+      "verified_on": "2026-12-06"
     },
     {
       "id": "E089",

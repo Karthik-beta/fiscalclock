@@ -27,8 +27,8 @@ Every operation is defined once, in the Rust core, as JSON in and JSON out. The 
 | `index` | 1-based position within the fiscal year; `null` for a year. |
 | `start`, `end_exclusive`, `last_day` | Bounds. |
 | `days` | Number of days. |
-| `weeks` | Number of weeks, the period's `days` divided by 7, when the subdivision of the period's fiscal year is `week_pattern` in a `week_based` year or a `week_pattern` transition; `null` otherwise, including for a `table` subdivision and for every period of a stub year, whose first and last periods are not whole weeks. |
-| `has_extra_week` | For a year, quarter or period: true when it contains the extra week. For a week: true when it is the extra week. Only a 371-day year of a `week_based` regime whose subdivision is `week_pattern` has an extra week (a `table` subdivision has none), so this is always false in `fixed_date` years and in every period of a transition. |
+| `weeks` | Number of weeks, the period's `days` divided by 7, when the subdivision of the period's fiscal year is `week_pattern` or `anchored` in a `week_based` year, or a `week_pattern` transition; `null` otherwise, including for a `table` subdivision and for every period of a stub year, whose first and last periods are not whole weeks. |
+| `has_extra_week` | For a year, quarter or period: true when it contains the extra week. For a week: true when it is the extra week. Only a 371-day year of a `week_based` regime whose subdivision is `week_pattern` has an extra week (a `table` or `anchored` subdivision has none), so this is always false in `fixed_date` years and in every period of a transition. |
 
 ### Location
 
@@ -48,7 +48,7 @@ Returned by `locate`.
 
 - `code` is stable and listed in the [error catalogue](#error-catalogue). Code and path must match across languages; `message` and `hint` are produced by the core and are therefore also identical, but tests must not depend on their wording.
 - `path` is the JSON path of the offending field in dotted form with `[i]` for array indexes, such as `naming.schemes.fy.templates.year` or `subdivision.periods[3]`. An empty string means the whole input. For operation arguments, `path` names the argument, such as `date`.
-- `details` is `null` or an object. `AMBIGUOUS_LABEL` puts its candidates here as `{"candidates":[…]}` (see [`parse`](#parse)). `YEAR_NUMBER_COLLISION` and `MAJORITY_TIE` put the affected years here as `{"years":[…]}`, as described in [Year numbers must be unique](definition-v1.md#year-numbers-must-be-unique). Every other code has `details: null`.
+- `details` is `null` or an object. `AMBIGUOUS_LABEL` puts its candidates here as `{"candidates":[…]}` (see [`parse`](#parse)). `YEAR_NUMBER_COLLISION` and `MAJORITY_TIE` put the affected years here as `{"years":[…]}`, as described in [Year numbers must be unique](definition-v1.md#year-numbers-must-be-unique). `RULE_CONFLICT` puts every conflicting fiscal year here as `{"years":[{"start":"…","end_exclusive":"…","subdivision_end_exclusive":"…"},…]}`, as described in [Cross-block checks](definition-v1.md#cross-block-checks). Every other code has `details: null`.
 
 Paths for common errors:
 
@@ -69,6 +69,7 @@ Paths for common errors:
 | `QUARTERS_SUM_MISMATCH` for a transition | `exceptions.history[i].transition.subdivision.quarters` |
 | `WEEKS_SUM_MISMATCH` for a transition | `exceptions.history[i].transition.subdivision.periods` |
 | `STUB_WITHOUT_FIXED_YEAR`, `STUB_OUT_OF_BOUNDS` | `subdivision.stub` |
+| `RULE_CONFLICT` | `subdivision.anchor` |
 | `UNSUPPORTED_COMBINATION` for `extra_week` in a stub year | `subdivision.extra_week` |
 | An invalid scheme name | `naming.schemes.<name>` |
 | `PERIOD_NOT_FOUND` from `period` for an index the fiscal year does not have | `index` (`OUT_OF_RANGE` from `period` is at `year`) |
@@ -197,6 +198,7 @@ In JSON each row is an object with those keys in that order. CSV output follows 
 | `TABLE_NOT_INCREASING` | validate | An entry of a `table` year's or `table` subdivision's `boundaries` is on or before the entry before it. |
 | `STUB_WITHOUT_FIXED_YEAR` | validate | `subdivision.stub` is given in a `week_based` year, which has no partial weeks. |
 | `STUB_OUT_OF_BOUNDS` | validate | In some fiscal year of the supported range, the first or last period of a stub year is empty, or differs from its length in `periods` by seven days or more. |
+| `RULE_CONFLICT` | validate | In some fiscal year of the supported range, an `anchored` subdivision's last period does not end with the year, or one of its periods is empty; every such year in `details`. |
 | `DEFAULT_SCHEME_MISSING` | validate | `naming.default` is not a scheme name. |
 | `INVALID_TEMPLATE` | validate | A template has no year placeholder, an unknown or misplaced placeholder, or unbalanced braces. |
 | `CENTURY_PIVOT_MISSING` | validate | A two-digit year template has no `century_pivot`. |

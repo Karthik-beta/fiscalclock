@@ -18,6 +18,10 @@ a rule with a `table` subdivision produces only the fiscal years between its fir
 Stub years (a `week_pattern` subdivision with `stub` inside a `fixed_date` year, fiscalclock 0.3.0,
 ADR-0024) follow the 0.3.0 text of the spec: period 1 ends on the anchor date, the middle periods
 are whole weeks, and the last period ends with the fiscal year.
+
+Anchored subdivisions (an `anchored` subdivision inside a `week_based` year, fiscalclock 0.3.0, ADR-0033)
+follow the 0.3.0 text of the spec: period k ends on the week end its anchor rule picks from the k-th
+target date, and RULE_CONFLICT lists every fiscal year whose last period does not end with the year.
 """
 
 from __future__ import annotations
@@ -135,6 +139,12 @@ class Rule:
                 self.period_weeks = list(sub["periods"])
                 self.extra_period = sub["extra_week"]["period"]
                 assert sum(self.period_weeks) == 52 and sum(self.quarters) == len(self.period_weeks)
+            elif self.sub_kind == "anchored":
+                self.months = list(sub["months"])
+                self.anchor = sub["anchor"]
+                # Every period ends on the day before the week start, as for edge "end" (ADR-0033).
+                self.qual_end = (week_start - 1) % 7
+                assert len(self.months) in (4, 12) and sum(self.quarters) == len(self.months)
             else:
                 assert self.sub_kind == "table"
         else:
@@ -198,6 +208,56 @@ class Rule:
             out.append(cur)
             cur += 7 * w
         return out + [cur, e]
+
+    def anchored_starts(self, s: int) -> list[int | None]:
+        """Each period's first day in the anchored year starting on ordinal s, then the day after the last period.
+
+        An entry is None, and the list stops, when a target or period end falls after 9999-12-31.
+
+        Walks forward one day at a time to each target date (the next day in the target month with the anchor's
+        day number), then picks the week end from the days around it.
+        """
+        a, out, o = self.anchor, [s], s
+        for i, m in enumerate(self.months):
+            if i > 0:
+                o += 1  # strictly after the previous target
+            while True:
+                if o > date.max.toordinal():
+                    return out + [None]
+                d = date.fromordinal(o)
+                want = days_in_month(d.year, m) if a["day"] == "last" else a["day"]
+                if d.month == m and d.day == want:
+                    break
+                o += 1
+            near = [o + n for n in range(-6, 7) if weekday_of(o + n) == self.qual_end]
+            before = max(c for c in near if c <= o)
+            after = min(c for c in near if c >= o)
+            if a["rule"] == "last":
+                end = before
+            elif a["rule"] == "first":
+                end = after
+            else:
+                end = before if o - before < after - o or before == after else after
+            if end + 1 > date.max.toordinal():
+                return out + [None]
+            out.append(end + 1)
+        return out
+
+    def anchored_errors(self, base: str) -> list[FiscalError]:
+        """RULE_CONFLICT of ADR-0033 over every fiscal year in the supported range, with every conflicting year in details."""
+        years = []
+        for k in range(-1, 10002):
+            s, e = self.bounds(k)
+            if s < MIN_ORD or e - 1 > MAX_ORD:
+                continue
+            st = self.anchored_starts(s)
+            if st[-1] is None:
+                years.append({"start": iso(s), "end_exclusive": iso(e), "subdivision_end_exclusive": None})
+            elif st[-1] != e or any(b <= a for a, b in zip(st, st[1:])):
+                years.append({"start": iso(s), "end_exclusive": iso(e), "subdivision_end_exclusive": iso(st[-1])})
+        if years:
+            return [FiscalError("RULE_CONFLICT", base + "subdivision.anchor", {"years": years})]
+        return []
 
     def stub_errors(self, base: str) -> list[FiscalError]:
         """The seven-day bound of ADR-0024 over every fiscal year in the supported range."""
@@ -341,6 +401,8 @@ class Calendar:
                 errors += rule.table_errors("" if r == 0 else f"exceptions.history[{r - 1}].")
             if getattr(rule, "stub", None) is not None:
                 errors += rule.stub_errors("" if r == 0 else f"exceptions.history[{r - 1}].")
+            if rule.sub_kind == "anchored":
+                errors += rule.anchored_errors("" if r == 0 else f"exceptions.history[{r - 1}].")
         for i, ch in enumerate(self.history):
             base = f"exceptions.history[{i}]"
             prev, own = self.rules[i], self.rules[i + 1]
@@ -428,7 +490,7 @@ class Calendar:
         fy = self.seq[k]
         if fy.regime is None:
             return fy.transition["type"] == "week_pattern"
-        return self.rules[fy.regime].sub_kind == "week_pattern"
+        return self.rules[fy.regime].sub_kind in ("week_pattern", "anchored")
 
     def whole_weeks(self, k: int) -> bool:
         """Whether every period of fiscal year k is whole weeks, so that `weeks` is set: week_pattern without a stub."""
@@ -523,7 +585,8 @@ class Calendar:
         s, e = fy.start, fy.end
         pattern = self.whole_weeks(k)
         if level == "year":
-            long_year = pattern and fy.regime is not None and (e - s) // 7 == 53
+            # Only a week_pattern regime has an extra week; an anchored year of 53 weeks has none (ADR-0033).
+            long_year = pattern and fy.regime is not None and self.rules[fy.regime].sub_kind == "week_pattern" and (e - s) // 7 == 53
             return [Span("year", None, s, e, (e - s) // 7 if pattern else None, long_year)]
         if level == "week":
             return self._week_spans(k)
@@ -568,6 +631,10 @@ class Calendar:
             i0, i1 = bisect.bisect_left(t, s), bisect.bisect_left(t, e)
             assert t[i0] == s and t[i1] == e
             return [Span("period", j + 1, t[i0 + j], t[i0 + j + 1], None, False) for j in range(i1 - i0)]
+        if rule.sub_kind == "anchored":
+            st = rule.anchored_starts(s)
+            assert st[-1] == e
+            return [Span("period", i + 1, st[i], st[i + 1], (st[i + 1] - st[i]) // 7, False) for i in range(len(st) - 1)]
         if getattr(rule, "stub", None) is not None:
             st = rule.stub_starts(fy.key)
             assert st[0] == s and st[-1] == e and all(a < b for a, b in zip(st, st[1:]))

@@ -6,6 +6,7 @@ Exit status is 0 when every check passes and 1 otherwise.
 
 from __future__ import annotations
 
+import hashlib
 import sys
 from datetime import date, timedelta
 
@@ -235,6 +236,42 @@ def check_care_com() -> None:
     )
 
 
+def care_com_conflicts() -> list[tuple[date, date, date | None]]:
+    """Care.com's two rules (inclusive reading) over every fiscal year from 0001-01-02 to 9999-12-30.
+
+    Fiscal year y runs from the day after the last Saturday on or before 31 December y - 1 to the last Saturday on or
+    before 31 December y. Its fourth quarter ends on the Saturday nearest 31 December y. Returns (first day, day after
+    the year rule's end, day after the quarter rule's end) for each year where the two ends differ; the last item is
+    None when the quarter rule's end falls after 9999-12-31.
+    """
+    out = []
+    for y in range(2, 10000):
+        start = weekday_on_or_before(date(y - 1, 12, 31), 5) + timedelta(days=1)
+        year_end = weekday_on_or_before(date(y, 12, 31), 5)
+        try:
+            q4_end = weekday_nearest(date(y, 12, 31), 5)
+            q4_after = q4_end + timedelta(days=1)
+        except OverflowError:
+            q4_end, q4_after = None, None
+        if q4_end != year_end:
+            out.append((start, year_end + timedelta(days=1), q4_after))
+    return out
+
+
+def check_care_com_range() -> None:
+    conflicts = care_com_conflicts()
+    listed = "\n".join(f"{a} {b} {c}" for a, b, c in conflicts)
+    digest = hashlib.sha256(listed.encode()).hexdigest()[:16]
+    ends = [(b - timedelta(days=1)).year for _, b, _ in conflicts]
+    in_window = [y for y in ends if 2019 <= y <= 2028]
+    check(
+        "C23 Care.com rules (inclusive reading) conflict in 4275 fiscal years from 0001-01-02 to 9999-12-30",
+        len(conflicts) == 4275 and in_window == [2020, 2021, 2025, 2026, 2027] and conflicts[-1][2] is None,
+        f"{len(conflicts)} years, first {conflicts[0][0]}, last {conflicts[-1][0]} (quarter end after 9999-12-31); "
+        f"SHA-256 of the list, one 'start end_exclusive quarter_end_exclusive' line per year: {digest}",
+    )
+
+
 def check_vishay() -> None:
     # Quarter ends that Vishay's own 10-Qs list (research/filers/vishay.md); Saturday is weekday 5.
     reported = {
@@ -300,6 +337,7 @@ def main() -> int:
     check_broadcast()
     check_iso()
     check_care_com()
+    check_care_com_range()
     check_vishay()
     check_stub_bound()
     check_python_overflow()
