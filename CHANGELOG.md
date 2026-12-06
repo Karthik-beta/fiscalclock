@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
 ### Added
 
 - Table years and the `table` subdivision: `year.type: "table"` lists each fiscal year's first day, and `subdivision.type: "table"` lists each period's first day, in any year type, for calendars whose years or periods follow no rule, such as ERP period tables. A rule with a table produces only the fiscal years its table covers; any other date is `OUT_OF_RANGE`. Both work at the top level and in `exceptions.history` entries ([spec](spec/definition-v1.md#type-table), [ADR-0022](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0022-table-years-with-period-boundaries), [#85](https://github.com/Karthik-beta/fiscalclock/issues/85)).
@@ -32,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The `UNSUPPORTED_FEATURE` hint for `extra_week.standalone`, `extra_week.by_year`, `week.numbering: "first_full"` and `exceptions.overrides` now says that no release is scheduled, instead of naming 0.3. ADRs 0035, 0036 and 0038 defer them because no cited calendar needs them ([#83](https://github.com/Karthik-beta/fiscalclock/issues/83)). Hints are not part of the API.
 - `UNSUPPORTED_FEATURE` messages for reserved fields no longer name fiscalclock 0.2, and the `YEAR_NUMBER_COLLISION` hint no longer says table numbering is planned, since ADR-0022 numbers table years like any other ([#91](https://github.com/Karthik-beta/fiscalclock/issues/91)). Messages and hints are not part of the API.
+- Every conformance case of 0.2.0 that expects a successful result gives the same result in 0.3.0: run against the 0.3.0 core, the `v0.2.0` tag's vectors pass 11,296 of 11,303 cases. The 7 that differ expect `UNSUPPORTED_FEATURE` or `UNSUPPORTED_COMBINATION` for features that 0.3.0 implements (table years, stubs, anchored subdivisions, special periods and eras); their replacements are listed above. Some messages and hints changed.
 
 ## [0.2.0] - 2026-11-15
 
@@ -82,6 +85,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Python package `fiscalclock` (CPython 3.10 and later, and free-threaded CPython 3.14) and npm package `fiscalclock` (Node.js 22 and later, and browsers), both returning the Rust core's JSON byte for byte.
 - Conformance vectors from independent generators and cited sources, shared by all three packages.
 
-[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.1.0
