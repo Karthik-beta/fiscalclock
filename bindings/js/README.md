@@ -4,6 +4,7 @@
 [![Node.js](https://img.shields.io/node/v/fiscalclock)](https://www.npmjs.com/package/fiscalclock)
 [![Types](https://img.shields.io/npm/types/fiscalclock)](https://www.npmjs.com/package/fiscalclock)
 [![CI](https://github.com/Karthik-beta/fiscalclock/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Karthik-beta/fiscalclock/actions/workflows/ci.yml)
+[![Documentation](https://img.shields.io/badge/docs-fiscalclock.karthik.nz-blue)](https://fiscalclock.karthik.nz/)
 [![Licence: MIT OR Apache-2.0](https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-blue)](#licence)
 
 npm package for [fiscalclock](https://github.com/Karthik-beta/fiscalclock), a fiscal calendar engine. You describe a fiscal calendar as a JSON definition, and the package answers questions about it: which fiscal year, quarter, period and week a date falls in, the bounds of any period, labels such as `Q4 FY2023`, and a day-by-day date dimension.
