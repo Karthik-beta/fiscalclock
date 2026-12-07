@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://fiscalclock.karthik.nz/sitemap-index.xml
