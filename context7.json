@@ -1,0 +1,30 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "fiscalclock",
+  "description": "Fiscal calendar engine in Rust with Python and JavaScript bindings: fiscal years, quarters, periods and weeks (4-4-5, 52/53-week, fixed-date) from a JSON calendar definition, with identical results in every language.",
+  "folders": [
+    "website/src/content/docs",
+    "docs",
+    "spec",
+    "crates/core",
+    "bindings/python",
+    "bindings/js"
+  ],
+  "excludeFolders": [
+    "design",
+    "research",
+    "conformance",
+    "fuzz"
+  ],
+  "rules": [
+    "fiscalclock has no built-in or named calendars: describe the organisation's calendar as a JSON definition (spec version 1) and pass it to the library.",
+    "Pass civil dates only: a Rust Date, a Python datetime.date or a JS Temporal.PlainDate, or an ISO 'YYYY-MM-DD' string. Datetimes and timestamps are rejected with TIMESTAMP_REJECTED.",
+    "Periods are half-open: use start and end_exclusive; last_day is derived for display.",
+    "Organisation-specific choices have no defaults: set naming year_number and, for week-based years, extra_week explicitly, or validation fails.",
+    "An ambiguous label returns AMBIGUOUS_LABEL with every candidate in details; let the user choose instead of picking one.",
+    "Every error has a stable code, a JSON path, a message and often a hint; branch on code, not on message text.",
+    "Holidays, business days, pay periods and sprints are out of scope; build them on top of the plain date intervals fiscalclock returns."
+  ],
+  "url": "https://context7.com/karthik-beta/fiscalclock",
+  "public_key": "pk_eg3NGsvJ9KqKBFbAJ8hZA"
+}
