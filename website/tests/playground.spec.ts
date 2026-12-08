@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { THEMES, citedExamples, storeTheme } from "./site";
@@ -85,6 +86,21 @@ test("text that is not JSON shows INVALID_JSON for the whole definition, with no
   await expect(results(page).getByRole("table")).toHaveCount(0);
 });
 
+test("the download button saves the drawn fiscal year as a date dimension CSV, one row per day", async ({ page }) => {
+  await openPlayground(page);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download this year's date dimension (CSV)" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("fiscal-year-2023-dimension.csv");
+  const lines = readFileSync(await download.path(), "utf8").trimEnd().split("\n");
+  // FY2023 of the NRF example runs from 2023-01-29 to 2024-02-03: 371 days, plus the header row.
+  expect(lines).toHaveLength(372);
+  expect(lines[0]).toMatch(/^date,calendar_id,fiscal_year,quarter,period,week,/);
+  expect(lines[1]).toMatch(/^2023-01-29,/);
+  expect(lines.at(-1)).toMatch(/^2024-02-03,/);
+});
+
 test("a fiscal year that does not exist shows the library's error for the year input only", async ({ page }) => {
   await openPlayground(page);
   await page.getByLabel("Fiscal year to draw").fill("0");
@@ -96,6 +112,7 @@ test("a fiscal year that does not exist shows the library's error for the year i
   // The date is still located, so the table stays; only the strip has nothing to draw.
   await expect(results(page).getByRole("table")).toBeVisible();
   await expect(page.locator("#pg-strip svg")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /date dimension/ })).toBeHidden();
 
   await page.getByLabel("Fiscal year to draw").fill("2023");
   await expect(errors(page).getByRole("listitem")).toHaveCount(0);

@@ -65,6 +65,10 @@ const EXAMPLE_YEAR = 2023;
     <section class="pg-strip" aria-labelledby="pg-strip-heading">
       <h2 id="pg-strip-heading">The fiscal year, to scale</h2>
       <div id="pg-strip"></div>
+      <div id="pg-download" class="pg-download" hidden>
+        <button id="pg-download-button" type="button">Download this year's date dimension (CSV)</button>
+        <p class="pg-hint">One row per day of the year drawn above, with its fiscal year, quarter, period, week, bounds and labels: the columns of <a href="/guides/date-dimension/">the date dimension</a>.</p>
+      </div>
     </section>
   </div>
 
@@ -166,6 +170,9 @@ const EXAMPLE_YEAR = 2023;
     flex-wrap: wrap;
     align-items: end;
     gap: var(--fc-space-4);
+  }
+  .pg-download {
+    margin-top: var(--fc-space-4);
   }
   .pg-copy {
     display: flex;
