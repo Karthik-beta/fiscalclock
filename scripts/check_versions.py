@@ -42,12 +42,12 @@ PINS = {
         ("website/src/content/docs/index.mdx", RUST_AND_LATER),
     ],
     "maturin": [
-        (".github/workflows/ci.yml", MATURIN_ENV),
+        (".github/requirements/maturin.txt", r"^maturin==(\S+) "),
         (".github/workflows/release.yml", MATURIN_ENV),
         ("AGENTS.md", r"needs maturin (\d+\.\d+\.\d+)"),
     ],
     "mypy": [
-        (".github/workflows/ci.yml", r'MYPY_VERSION: "([^"]+)"'),
+        (".github/requirements/mypy.txt", r"^mypy==(\S+) "),
         ("AGENTS.md", r"mypy==(\d+\.\d+\.\d+)"),
     ],
     "wasm-bindgen": [
