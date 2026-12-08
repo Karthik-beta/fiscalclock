@@ -2,6 +2,8 @@
 
 fiscalclock computes dates from data. A security problem here could be a crash or a hang on crafted input, unbounded memory use, a supply-chain compromise of a published package, or a wrong result that an attacker can trigger deliberately.
 
+[ASSURANCE.md](ASSURANCE.md) gives the threat model, the trust boundaries and the evidence for each security claim.
+
 ## Supported versions
 
 Security fixes go into the latest minor release only. As of 6 Dec 2026 the latest release is 0.3.0, released on 6 Dec 2026, so 0.2.0 and 0.1.0 receive no further fixes (see the [changelog](CHANGELOG.md)).
