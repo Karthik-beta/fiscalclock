@@ -8,6 +8,13 @@ Thank you for helping. fiscalclock computes dates that people use in financial r
 - Read the [design requirements](https://github.com/Karthik-beta/fiscalclock/wiki/PDR) and the [decision records](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-Index). They are the source of truth for behaviour.
 - Coding agents follow [AGENTS.md](AGENTS.md). Its rules apply to human contributors too.
 
+## Your first contribution
+
+- Pick an issue labelled [`good first issue`](https://github.com/Karthik-beta/fiscalclock/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22): each one can be done from the issue and its links alone. Issues labelled [`help wanted`](https://github.com/Karthik-beta/fiscalclock/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) are larger.
+- Comment on the issue to say you are taking it, so two people do not do the same work. Ask questions in the issue; there are no wrong ones.
+- You do not need every tool installed. Run only the check groups that cover the files you changed (`python -I scripts/check.py docs`, for example); the table in [AGENTS.md](AGENTS.md#build-test-and-lint) says which. CI runs the rest.
+- A cited real-world calendar needs no Rust at all: see [Contributing a real-world calendar](#contributing-a-real-world-calendar-as-a-conformance-vector) below.
+
 ## How to propose a change
 
 1. Search the open and closed [issues](https://github.com/Karthik-beta/fiscalclock/issues) for duplicates.
