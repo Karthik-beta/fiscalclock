@@ -39,6 +39,9 @@ const statusBox = $("pg-status");
 const locationBox = $("pg-location");
 const stripBox = $("pg-strip");
 const stripHeading = $("pg-strip-heading");
+const download = $("pg-download");
+/** The calendar and fiscal year the strip shows, which the download button exports. */
+let shownYear: { cal: FiscalCalendar; year: Period } | undefined;
 
 // A failed load replaces "Loading fiscalclock…" with a message, then stops the script, so nothing runs without the library.
 const fc = await import("fiscalclock").catch((error: unknown) => {
@@ -319,6 +322,8 @@ function showLocation(cal: FiscalCalendar | undefined, here: Location | undefine
 
 function showStrip(cal: FiscalCalendar | undefined, here: Location | undefined, state: PlaygroundState, errors: ShownError[]): void {
   stripHeading.textContent = "The fiscal year, to scale";
+  shownYear = undefined;
+  download.hidden = true;
   if (!cal) {
     stripBox.replaceChildren();
     return;
@@ -328,6 +333,8 @@ function showStrip(cal: FiscalCalendar | undefined, here: Location | undefined, 
     stripBox.replaceChildren();
     return;
   }
+  shownYear = { cal, year };
+  download.hidden = false;
   const periods = cal.children(year, "period");
   const quarters = cal.children(year, "quarter");
   const label = attempt("year", [], () => cal.format(year)) ?? `Fiscal year ${year.year}`;
@@ -372,6 +379,15 @@ exampleSelect.addEventListener("change", () => {
 });
 
 dateInput.addEventListener("input", () => schedule({ followDate: true }));
+$("pg-download-button").addEventListener("click", () => {
+  if (!shownYear) return;
+  const { cal, year } = shownYear;
+  const csv = cal.dimensionCsv(year.start, year.end_exclusive);
+  const link = el("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: `fiscal-year-${year.year}-dimension.csv` });
+  link.click();
+  // Revoking in the same task can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(link.href));
+});
 yearInput.addEventListener("input", () => schedule({ followDate: false }));
 
 $("pg-copy").addEventListener("click", async () => {

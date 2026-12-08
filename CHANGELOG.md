@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Consumer-side type checks in CI: `bindings/python/typecheck/usage.py` with `mypy --strict`, and `bindings/js/typecheck/usage.ts` under `nodenext`, `bundler` and `node10` resolution (`npm run typecheck`), each with lines that must fail. `scripts/check_binding_types.py` checks that the bindings' error codes, levels and dimension columns equal the Rust core's.
+- Website: the playground downloads the fiscal year it draws as a date dimension CSV, one row per day, from the `dimension_csv` operation running in the browser.
 
 ## [0.3.0] - 2026-12-06
 
