@@ -4,6 +4,7 @@ ossf
 Parameshwara
 RUSTDOCFLAGS
 sarif
+sigstore
 Swatinem
 Vishay
 Vishay's
