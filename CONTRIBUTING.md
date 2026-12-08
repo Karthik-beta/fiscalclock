@@ -79,9 +79,16 @@ These apply to code, documentation, tests and issue text.
 
 - Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `chore:`, `refactor:`, `perf:`. Mark breaking changes with `!` and a `BREAKING CHANGE:` footer.
 - Keep each commit and pull request to one logical change.
-- Do not add AI or model attribution lines, such as "Co-Authored-By" for a tool or "Generated with …", to commits, pull requests, issues or files.
+- Do not add AI or model attribution lines, such as "Co-Authored-By" for a tool or "Generated with …", to commits or files. Disclose AI use in the pull request or issue instead, as the next section describes.
 - Pull requests are squash-merged. The pull request title becomes the commit message, so write it as a Conventional Commit.
 - Update `CHANGELOG.md` under "Unreleased" for any user-visible change.
+
+## Using AI tools
+
+You may use AI tools to help with any contribution. Two rules apply.
+
+1. **Disclose it.** Fill in the "AI assistance" section of the pull request template: say which parts an AI tool wrote or changed, or write "None". An issue or discussion written with AI help ends with one sentence saying so.
+2. **A person stays responsible.** You have read every line you submit, run the checks yourself, and can explain the change and its evidence in review. Expected values in vectors and quotations from sources are checked by you against the source, never taken from an AI tool's output. A pull request whose author cannot answer questions about it will be closed.
 
 ## Out of scope
 

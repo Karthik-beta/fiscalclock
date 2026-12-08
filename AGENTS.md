@@ -172,7 +172,8 @@ A pull request that changes how the packages are built also runs the release wor
 
 - Conventional Commits: `feat:`, `fix:`, `docs:`, `test:`, `ci:`, `chore:`, `refactor:`, `perf:`; `!` and a `BREAKING CHANGE:` footer for breaking changes.
 - One logical change per commit and per pull request; pull requests are squash-merged, so the title must be a valid Conventional Commit.
-- Never add AI or model attribution to commits, pull requests, issues or files: no `Co-Authored-By` lines for tools, no "Generated with …" lines, no model names.
+- Never add AI or model attribution to commits or files: no `Co-Authored-By` lines for tools, no "Generated with …" lines, no model names.
+- Disclose AI assistance where [CONTRIBUTING.md](CONTRIBUTING.md#using-ai-tools) says: the "AI assistance" section of a pull request, and one closing sentence in an issue or discussion. A person who has reviewed the work submits it; an agent never opens a pull request, issue or discussion without that person's approval.
 - Never force-push to `main`, delete branches you did not create, or rewrite published history.
 - Fill in every item of the pull request template.
 
