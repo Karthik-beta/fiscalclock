@@ -18,6 +18,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Website: a "Common calendars" section with pages for an April to March financial year, a 4-4-5 calendar and the 4-5-4 retail calendar, each with a definition and tested examples in Python, JavaScript and Rust.
 - Website: the playground downloads the fiscal year it draws as a date dimension CSV, one row per day, from the `dimension_csv` operation running in the browser.
 
+### Security
+
+- The Rust core requires `serde_json` 1.0.157 or later, which fixes [RUSTSEC-2026-0650](https://osv.dev/RUSTSEC-2026-0650) (a crafted input could get past the parser's nesting limit and overflow the stack), [RUSTSEC-2026-0649](https://osv.dev/RUSTSEC-2026-0649) and [RUSTSEC-2026-0659](https://osv.dev/RUSTSEC-2026-0659). fiscalclock parses user-supplied JSON with `serde_json`; whether these could be reached through its own parser was not checked. The workspace, fuzz and website-example lockfiles use 1.0.157.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
