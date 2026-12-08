@@ -35,7 +35,7 @@ If the last check fails because CI is still running, wait for it to finish, then
 - The crate is packaged and verified, and the Python wheels (seven platforms, each with a stable-ABI and a free-threaded wheel), the sdist and the npm tarball are built.
 - npm checks the tarball with `npm publish --dry-run`, using the same path that the publish step uses.
 - The smoke tests install the built files and run `scripts/smoke.py` and `scripts/smoke.mjs` on Linux x86_64 and arm64, macOS arm64 and x86_64, and Windows. The tests cover the abi3 wheels on CPython 3.10, the free-threaded wheels on CPython 3.14t, the abi3 musllinux wheels on Alpine Linux, the sdist built from source on Linux x86_64, and the npm tarball on Node.js 22.
-- Every file gets a build provenance attestation.
+- Every file gets a build provenance attestation, and its Sigstore-signed bundle is attached to the GitHub release as `fiscalclock-<version>.sigstore.json`.
 
 ## 4. Approve the three publish jobs
 
