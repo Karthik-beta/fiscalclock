@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-MIT", "LICENSE-APACHE"]
 authors = [{ name = "Karthik Parameshwara" }]
-keywords = ["fiscal", "calendar", "4-5-4", "retail", "accounting"]
+keywords = ["fiscal", "fiscal-year", "calendar", "4-4-5", "4-5-4", "52-53-week", "retail-calendar", "accounting", "date-dimension"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",

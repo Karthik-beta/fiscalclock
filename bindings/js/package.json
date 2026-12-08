@@ -11,7 +11,7 @@
   },
   "homepage": "https://fiscalclock.karthik.nz",
   "bugs": "https://github.com/Karthik-beta/fiscalclock/issues",
-  "keywords": ["fiscal", "calendar", "4-5-4", "retail", "accounting", "webassembly"],
+  "keywords": ["fiscal", "fiscal-year", "calendar", "4-4-5", "4-5-4", "52-53-week", "retail-calendar", "accounting", "date-dimension", "webassembly"],
   "type": "module",
   "types": "./dist/index.d.ts",
   "exports": {
