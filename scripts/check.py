@@ -64,8 +64,6 @@ def pinned(path, pattern):
     return match.group(1)
 
 
-MATURIN = pinned(".github/workflows/ci.yml", r'MATURIN_VERSION: "([^"]+)"')
-MYPY = pinned(".github/workflows/ci.yml", r'MYPY_VERSION: "([^"]+)"')
 WASM_BINDGEN = pinned("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"')
 MSRV = pinned("crates/core/Cargo.toml", r'^rust-version = "([^"]+)"')
 FUZZ_NIGHTLY = "+" + pinned(".github/workflows/ci.yml", r"FUZZ_NIGHTLY: (\S+)")
@@ -146,7 +144,7 @@ GROUPS = {
     ],
     "python": [
         Step("py_venv", [sys.executable, "-m", "venv", VENV]),
-        Step("py_maturin", [VENV_PYTHON, "-m", "pip", "install", f"maturin=={MATURIN}"]),
+        Step("py_maturin", [VENV_PYTHON, "-m", "pip", "install", "--require-hashes", "-r", ".github/requirements/maturin.txt"]),
         Step(
             "py_wheel",
             [VENV_PYTHON, "-m", "maturin", "build", "--release", "--locked", "--out", WHEELS,
@@ -160,7 +158,7 @@ GROUPS = {
         ),
         Step("py_tests", [VENV_PYTHON, "-m", "unittest", "discover", "-s", "bindings/python/tests"]),
         Step("py_binding_types", [sys.executable, "-I", "scripts/check_binding_types.py"]),
-        Step("py_mypy", [VENV_PYTHON, "-m", "pip", "install", f"mypy=={MYPY}"]),
+        Step("py_mypy", [VENV_PYTHON, "-m", "pip", "install", "--require-hashes", "-r", ".github/requirements/mypy.txt"]),
         Step("py_typecheck", [VENV_PYTHON, "-m", "mypy", "--strict", "bindings/python/typecheck/usage.py"]),
         Step("py_typecheck_310", [VENV_PYTHON, "-m", "mypy", "--strict", "--python-version", "3.10",
                                   "bindings/python/typecheck/usage.py"]),

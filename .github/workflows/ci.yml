@@ -15,9 +15,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  MATURIN_VERSION: "1.15.0"
-  # The strict type checker for the Python consumer-side check (ADR-0030).
-  MYPY_VERSION: "2.3.1"
   MSRV: "1.85"
   # The fuzz crate needs nightly Rust (fuzz/README.md). A dated nightly keeps runs reproducible.
   FUZZ_NIGHTLY: nightly-2026-11-01
@@ -135,11 +132,11 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Build and install the wheel
         run: |
-          python -m pip install "maturin==$MATURIN_VERSION"
+          python -m pip install --require-hashes -r .github/requirements/maturin.txt
           features=""
           if [[ "${{ matrix.python }}" == *t ]]; then features="--no-default-features"; fi
           maturin build --release --locked $features --out wheels --manifest-path bindings/python/Cargo.toml --interpreter python
-          python -m pip install --no-index --find-links wheels fiscalclock
+          python -m pip install --no-index wheels/*.whl
       - name: Tests
         run: python -m unittest discover -s bindings/python/tests -v
       - name: Binding types match the core
@@ -148,7 +145,7 @@ jobs:
       - name: Consumer-side type check of the installed package
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
         run: |
-          python -m pip install "mypy==$MYPY_VERSION"
+          python -m pip install --require-hashes -r .github/requirements/mypy.txt
           python -m mypy --strict bindings/python/typecheck/usage.py
           python -m mypy --strict --python-version 3.10 bindings/python/typecheck/usage.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
