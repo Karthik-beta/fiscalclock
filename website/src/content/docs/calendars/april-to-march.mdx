@@ -1,0 +1,50 @@
+---
+title: April to March financial year
+description: Model an April to March financial year, as used by companies in India, with labels such as FY 2025-26 and calendar-month quarters, in Python, JavaScript or Rust.
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import aprilMarchJson from "../../../../../docs/examples/april-march.json?raw";
+import aprilMarchPy from "../../../../examples/python/april_march.py?raw";
+import aprilMarchPyOut from "../../../../examples/python/april_march.out?raw";
+import aprilMarchJs from "../../../../examples/js/april_march.mjs?raw";
+import aprilMarchJsOut from "../../../../examples/js/april_march.out?raw";
+import aprilMarchRs from "../../../../examples/rust/src/bin/april_march.rs?raw";
+import aprilMarchRsOut from "../../../../examples/rust/src/bin/april_march.out?raw";
+
+Many organisations run their financial year from 1 April to 31 March and name it after both calendar years it spans, such as FY 2025-26. Companies in India report this way: Reliance Industries' [Integrated Annual Report 2024-25](https://www.ril.com/ar2024-25/pdf/RIL-IAR-2025.pdf) (p. 58) gives its financial year as "Financial Year April 1 to March 31". The conformance vector [`reliance-annual-report-2024-25.json`](https://github.com/Karthik-beta/fiscalclock/blob/main/conformance/vectors/cited/reliance-annual-report-2024-25.json) checks this page's year bounds, labels and quarter ends against that report on every test run.
+
+## The definition
+
+The year is a `fixed_date` year that starts on 1 April, split into calendar months with three months to a quarter. `year_number: "start"` names each year after the calendar year it starts in, and the `{yy_next}` placeholder adds the last two digits of the next year ([labels](/guides/labels/)).
+
+<Code code={aprilMarchJson} lang="json" title="april-march.json" />
+
+The `week` block is required in every definition, but this calendar's quarters do not depend on it. The Monday week start and the label templates are illustrative choices, not taken from the report.
+
+## Find the year and quarter of a date
+
+This example finds the financial year and quarter of 30 June 2025, then lists the year's four quarters with their first and last days. The last days are the quarter ends that Reliance's report lists in its financial calendar for FY 2025-26 (p. 58).
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    <Code code={aprilMarchPy} lang="python" title="april_march.py" />
+    <Code code={aprilMarchPyOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="JavaScript">
+    <Code code={aprilMarchJs} lang="js" title="april_march.mjs" />
+    <Code code={aprilMarchJsOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="Rust">
+    <Code code={aprilMarchRs} lang="rust" title="april_march.rs" />
+    <Code code={aprilMarchRsOut} lang="txt" title="Output" />
+  </TabItem>
+</Tabs>
+
+## Variations
+
+- **Another start month.** Change `year.start`, for example to 1 July for a July to June year.
+- **Labels by the ending year.** `year_number: "end"` with the template `FY{yyyy}` writes FY2026 for the year that ends on 31 March 2026.
+- **A change of year end.** A company that moves its year end has a shorter or longer transition year. `exceptions.history` describes the old and new rules and the transition ([spec](/reference/spec/definition-v1/#transitions)); the cited vectors for [Linde India](https://github.com/Karthik-beta/fiscalclock/blob/main/conformance/vectors/cited/linde-india-annual-report-2022-23-transition.json) and [Siemens India](https://github.com/Karthik-beta/fiscalclock/blob/main/conformance/vectors/cited/siemens-india-annual-report-2024-26-transition.json) check two such changes.
+
+To get one row per day of the year with its financial year, quarter and month, see [Date dimension](/guides/date-dimension/), or open the definition in the [playground](/playground/) and download the year as CSV.

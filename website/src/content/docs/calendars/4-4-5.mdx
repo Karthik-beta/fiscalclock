@@ -1,0 +1,50 @@
+---
+title: 4-4-5 calendar
+description: Model a 4-4-5 fiscal calendar, with 13-week quarters split into periods of 4, 4 and 5 weeks, and its 4-5-4, 5-4-4 and 13-period variants, in Python, JavaScript or Rust.
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import fourFourFiveJson from "../../../../../docs/examples/4-4-5.json?raw";
+import fourFourFivePy from "../../../../examples/python/four_four_five.py?raw";
+import fourFourFivePyOut from "../../../../examples/python/four_four_five.out?raw";
+import fourFourFiveJs from "../../../../examples/js/four_four_five.mjs?raw";
+import fourFourFiveJsOut from "../../../../examples/js/four_four_five.out?raw";
+import fourFourFiveRs from "../../../../examples/rust/src/bin/four_four_five.rs?raw";
+import fourFourFiveRsOut from "../../../../examples/rust/src/bin/four_four_five.out?raw";
+
+A 4-4-5 calendar splits a year of whole weeks into four quarters of 13 weeks, and each quarter into three periods of 4, 4 and 5 weeks. Every period ends on the same weekday, so each period and quarter has a fixed number of weeks and compares cleanly from year to year. The 4-5-4 and 5-4-4 calendars put the 5-week period in a different place in the quarter. fiscalclock describes all three with a `week_pattern` subdivision that lists each period's weeks ([spec](/reference/spec/definition-v1/#type-week_pattern)).
+
+## The definition
+
+This definition is illustrative: it is not any particular organisation's calendar. Each year ends on the last Saturday of December, weeks start on Sunday, and the years are named after the calendar year in which they end.
+
+<Code code={fourFourFiveJson} lang="json" title="4-4-5.json" />
+
+- `periods` lists the weeks in each of the twelve periods, and `quarters` how many periods each quarter holds.
+- A year of whole weeks has 52 or 53 weeks, so the definition must say which period takes the 53rd week. Here it is period 12. fiscalclock has no default for this choice ([why](/guides/write-a-definition/#no-defaults-for-your-organisations-choices)).
+- For a 4-5-4 calendar the pattern starts `[4, 5, 4, …]`, and for 5-4-4 it starts `[5, 4, 4, …]`. [4-5-4 retail calendar](/calendars/retail-4-5-4/) shows a complete one.
+
+## Years and their periods
+
+This example lists three fiscal years with their first and last days and the weeks in each period. Fiscal 2022 has 53 weeks, so its period 12 has 6 weeks instead of 5.
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    <Code code={fourFourFivePy} lang="python" title="four_four_five.py" />
+    <Code code={fourFourFivePyOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="JavaScript">
+    <Code code={fourFourFiveJs} lang="js" title="four_four_five.mjs" />
+    <Code code={fourFourFiveJsOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="Rust">
+    <Code code={fourFourFiveRs} lang="rust" title="four_four_five.rs" />
+    <Code code={fourFourFiveRsOut} lang="txt" title="Output" />
+  </TabItem>
+</Tabs>
+
+## Thirteen four-week periods
+
+Some organisations use thirteen periods of four weeks instead of twelve. Kroger's [2018 Annual Report](https://s202.q4cdn.com/463742399/files/doc_financials/2018/ar/2018-Annual-Report.pdf) (p. A-4) describes a "fiscal calendar composed of thirteen 28-day periods", with a first quarter of 16 weeks and three quarters of 12. In a definition that is `periods` with thirteen 4s and `"quarters": [4, 3, 3, 3]`. The conformance vector [`kroger-annual-report-2018.json`](https://github.com/Karthik-beta/fiscalclock/blob/main/conformance/vectors/cited/kroger-annual-report-2018.json) checks it against the report's period dates.
+
+[Week-based years](/guides/week-based-years/) explains the year-end rules (`last` and `nearest`) and which years have 53 weeks.

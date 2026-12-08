@@ -1,0 +1,69 @@
+---
+title: 4-5-4 retail calendar
+description: Model the NRF 4-5-4 retail calendar, a 52/53-week year ending on the Saturday nearest 31 January, and find its 53-week years and extra week, in Python, JavaScript or Rust.
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import retail454Json from "../../../../../docs/examples/retail-4-5-4.json?raw";
+import longYearsPy from "../../../../examples/python/long_years.py?raw";
+import longYearsPyOut from "../../../../examples/python/long_years.out?raw";
+import longYearsJs from "../../../../examples/js/long_years.mjs?raw";
+import longYearsJsOut from "../../../../examples/js/long_years.out?raw";
+import longYearsRs from "../../../../examples/rust/src/bin/long_years.rs?raw";
+import longYearsRsOut from "../../../../examples/rust/src/bin/long_years.out?raw";
+import childrenPy from "../../../../examples/python/children.py?raw";
+import childrenPyOut from "../../../../examples/python/children.out?raw";
+import childrenJs from "../../../../examples/js/children.mjs?raw";
+import childrenJsOut from "../../../../examples/js/children.out?raw";
+import childrenRs from "../../../../examples/rust/src/bin/children.rs?raw";
+import childrenRsOut from "../../../../examples/rust/src/bin/children.out?raw";
+
+The [4-5-4 calendar](https://nrf.com/resources/4-5-4-calendar) that the US National Retail Federation (NRF) publishes divides a year of whole weeks into four quarters, each made of periods of 4, 5 and 4 weeks. Because a year of whole weeks drifts against the calendar, most years have 52 weeks and some have 53. fiscalclock has no built-in retail calendar: you describe the calendar as a definition, and fiscalclock computes its years, periods and labels.
+
+## The definition
+
+Each year ends on the Saturday nearest 31 January, weeks start on Sunday, and the twelve periods follow the 4-5-4 pattern in each quarter. The NRF page does not state the year-end rule in these words; the rule gives exactly the 53-week years the page lists, which the conformance vector [`nrf-53-week-years.json`](https://github.com/Karthik-beta/fiscalclock/blob/main/conformance/vectors/cited/nrf-53-week-years.json) checks ([spec](/reference/spec/definition-v1/#type-week_based)).
+
+<Code code={retail454Json} lang="json" title="retail-4-5-4.json" />
+
+Putting the extra week in period 12, the scheme name and the label templates are illustrative choices, not NRF's. Change `extra_week.period` to match your organisation's calendar: fiscalclock has no default for it ([why](/guides/write-a-definition/#no-defaults-for-your-organisations-choices)).
+
+## 53-week years
+
+The NRF page lists 2006, 2012, 2017 and 2023 as 53-week years. This example lists the 53-week years from 2006 to 2023, the dates of week 53 in fiscal 2023, and the length of period 12 in a 52-week and a 53-week year.
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    <Code code={longYearsPy} lang="python" title="long_years.py" />
+    <Code code={longYearsPyOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="JavaScript">
+    <Code code={longYearsJs} lang="js" title="long_years.mjs" />
+    <Code code={longYearsJsOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="Rust">
+    <Code code={longYearsRs} lang="rust" title="long_years.rs" />
+    <Code code={longYearsRsOut} lang="txt" title="Output" />
+  </TabItem>
+</Tabs>
+
+## The periods of a quarter
+
+This example lists the periods of the fourth quarter of fiscal 2023, with their weeks and whether they hold the extra week.
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    <Code code={childrenPy} lang="python" title="children.py" />
+    <Code code={childrenPyOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="JavaScript">
+    <Code code={childrenJs} lang="js" title="children.mjs" />
+    <Code code={childrenJsOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="Rust">
+    <Code code={childrenRs} lang="rust" title="children.rs" />
+    <Code code={childrenRsOut} lang="txt" title="Output" />
+  </TabItem>
+</Tabs>
+
+[Week-based years](/guides/week-based-years/) explains the year-end rule and the extra week in more detail, and [4-4-5 calendar](/calendars/4-4-5/) covers the other week patterns. The [playground](/playground/) opens with this definition and draws any of its years to scale.
