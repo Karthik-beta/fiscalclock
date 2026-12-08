@@ -67,6 +67,10 @@ export default defineConfig({
           ],
         },
         {
+          label: "Common calendars",
+          items: ["calendars/april-to-march", "calendars/4-4-5", "calendars/retail-4-5-4"],
+        },
+        {
           label: "Reference",
           items: [
             { label: "API reference", slug: "reference/api" },

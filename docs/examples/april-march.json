@@ -1,0 +1,15 @@
+{
+  "spec_version": 1,
+  "year": { "type": "fixed_date", "start": { "month": 4, "day": 1 } },
+  "week": { "starts_on": "monday", "numbering": "contains_start" },
+  "subdivision": { "type": "calendar_months", "month_start_day": 1, "quarters": [3, 3, 3, 3] },
+  "naming": {
+    "default": "fy",
+    "schemes": {
+      "fy": {
+        "year_number": "start",
+        "templates": { "year": "FY {yyyy}-{yy_next}", "quarter": "Q{q} FY {yyyy}-{yy_next}" }
+      }
+    }
+  }
+}
