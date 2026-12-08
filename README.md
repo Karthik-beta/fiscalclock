@@ -10,6 +10,8 @@
 [![Documentation](https://img.shields.io/badge/docs-fiscalclock.karthik.nz-blue)](https://fiscalclock.karthik.nz/)
 [![docs](https://github.com/Karthik-beta/fiscalclock/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/Karthik-beta/fiscalclock/actions/workflows/docs.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Karthik-beta/fiscalclock/badge)](https://scorecard.dev/viewer/?uri=github.com/Karthik-beta/fiscalclock)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17766/badge)](https://www.bestpractices.dev/projects/17766)
+[![skills.sh](https://skills.sh/b/Karthik-beta/fiscalclock)](https://skills.sh/Karthik-beta/fiscalclock)
 [![crates.io](https://img.shields.io/crates/v/fiscalclock?label=crates.io)](https://crates.io/crates/fiscalclock)
 [![docs.rs](https://img.shields.io/docsrs/fiscalclock?label=docs.rs)](https://docs.rs/fiscalclock)
 [![PyPI](https://img.shields.io/pypi/v/fiscalclock?label=PyPI)](https://pypi.org/project/fiscalclock/)
@@ -61,6 +63,12 @@ This definition has the year and week structure of the NRF 4-5-4 retail calendar
 ```
 
 The format is specified in [`spec/definition-v1.md`](spec/definition-v1.md).
+
+## For coding agents
+
+- **Skill:** `npx skills add Karthik-beta/fiscalclock` installs [`skills/fiscalclock/SKILL.md`](skills/fiscalclock/SKILL.md), which gives an agent the library's rules and working examples.
+- **Context7:** the documentation is indexed as [`/karthik-beta/fiscalclock`](https://context7.com/karthik-beta/fiscalclock) for agents that use Context7.
+- **llms.txt:** the documentation site publishes [`llms.txt`](https://fiscalclock.karthik.nz/llms.txt) and [`llms-full.txt`](https://fiscalclock.karthik.nz/llms-full.txt).
 
 ## Why you can check the results
 
