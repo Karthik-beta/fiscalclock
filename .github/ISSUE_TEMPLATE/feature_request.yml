@@ -51,7 +51,9 @@ body:
         - "Phase 4: v0.4"
         - "Phase 5: v0.5"
         - "Phase 6: v0.6"
-        - "Phase 7: v1.0"
+        - "Phase 7: v0.7"
+        - "Phase 8: v0.8"
+        - "Phase 9: v1.0"
     validations:
       required: true
   - type: textarea
