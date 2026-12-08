@@ -1,7 +1,9 @@
 Canva
 Karthik
+ossf
 Parameshwara
 RUSTDOCFLAGS
+sarif
 Swatinem
 Vishay
 Vishay's
