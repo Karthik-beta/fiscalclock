@@ -96,7 +96,7 @@ Holidays, business days, pay periods and sprints are out of scope. fiscalclock e
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md). Real-world calendars with a cited source are especially welcome as conformance vectors. Questions go to [Discussions](https://github.com/Karthik-beta/fiscalclock/discussions).
+Read [CONTRIBUTING.md](CONTRIBUTING.md), then pick a [good first issue](https://github.com/Karthik-beta/fiscalclock/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22). Real-world calendars with a cited source are especially welcome as conformance vectors. Questions go to [Discussions](https://github.com/Karthik-beta/fiscalclock/discussions).
 
 ## Licence
 
