@@ -1,0 +1,43 @@
+---
+title: Compared with other tools
+description: When to use fiscalclock and when pandas FY5253 offsets, dbt-date, the fiscalyear package or Power BI fit better, with the source for each point.
+---
+
+Other tools handle parts of fiscal calendar work, and for some jobs one of them is the simpler choice. This page compares fiscalclock with the ones people ask about most. Facts about other tools were checked on 8 Dec 2026 against the linked pages unless the row says otherwise; the [Analysis](https://github.com/Karthik-beta/fiscalclock/wiki/Analysis) page on the wiki surveys more of them.
+
+## What fiscalclock does differently
+
+- **A calendar is data.** You write a JSON definition of your calendar: how the year is bounded, how it is split and how it is named. The same definition gives the same results in Rust, Python and JavaScript, byte for byte ([why you can check the results](https://github.com/Karthik-beta/fiscalclock#why-you-can-check-the-results)).
+- **Fiscal periods, not only date arithmetic.** fiscalclock returns the year, quarter, period and week a date falls in, each with its bounds and its label, and reads labels such as `FY 2025-26` back into periods.
+- **No built-in calendars and no silent defaults.** Choices that differ between organisations, such as where the 53rd week goes, must be written in the definition ([why](/guides/write-a-definition/#no-defaults-for-your-organisations-choices)).
+
+It does not cover holidays, business days or pay periods.
+
+## pandas FY5253 offsets
+
+pandas has date offsets for 52/53-week years. [`FY5253Quarter`](https://pandas.pydata.org/docs/reference/api/pandas.tseries.offsets.FY5253Quarter.html) takes an end `weekday`, a `startingMonth` that its documentation describes as "The month in which fiscal years end", a `variation` of `"nearest"` or `"last"`, and `qtr_with_extra_week`, the quarter that gets the 14th week. Its methods include `year_has_extra_week` and `get_weeks`.
+
+- **Use pandas** when you already work in pandas and need to move dates to the next or previous quarter end of a 52/53-week calendar.
+- **Use fiscalclock** when you need fiscal period and week numbers, labels, fixed-date years and week-based years in the same API, or the same answers outside Python. Its [date dimension](/guides/date-dimension/) loads into pandas as a `DataFrame`.
+
+## dbt-date
+
+[dbt-date](https://github.com/calogica/dbt-date) is a package of dbt macros. Its `get_fiscal_periods(dates, year_end_month, week_start_day, shift_year=1)` macro "Returns a query to build a fiscal period calendar based on the 4-5-4 week retail period concept". As of 8 Dec 2026, its README begins: "Note: This package is no longer actively supported."
+
+- **Use dbt-date** when your warehouse models already depend on it and a 4-5-4 retail calendar is what you need.
+- **Use fiscalclock** to build the date table for any of your calendars, then load it into the warehouse: `dimension_csv` writes CSV that most databases import ([Date dimension](/guides/date-dimension/)).
+
+## The fiscalyear package
+
+[fiscalyear](https://github.com/adamjstewart/fiscalyear) extends Python's `datetime` with fiscal years, quarters, months and days for years that start on a fixed date. Its settings are module-level variables (`START_YEAR`, `START_MONTH` and `START_DAY`) that `setup_fiscal_calendar` changes, so one process works with one calendar at a time. Its source has no week-based years. As of 8 Dec 2026 its latest release on [PyPI](https://pypi.org/project/fiscalyear/) is 0.4.0, uploaded on 17 Feb 2022.
+
+- **Use fiscalyear** for a small script with one fixed-date calendar.
+- **Use fiscalclock** for 52/53-week years, several calendars in one program, or labels in your organisation's own format.
+
+## Power BI
+
+As of 31 Oct 2026 the [Analysis](https://github.com/Karthik-beta/fiscalclock/wiki/Analysis#the-existing-landscape) page records that Power BI's calendar-based time intelligence, a preview feature announced in September 2025, works with retail calendars such as 4-4-5, but needs a date table built elsewhere. fiscalclock can build that table: download it from the [playground](/playground/) or write it with `dimension_csv`.
+
+## Something missing?
+
+If you use another tool for fiscal calendars and it belongs here, say so in [Discussions](https://github.com/Karthik-beta/fiscalclock/discussions).

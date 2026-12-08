@@ -54,7 +54,7 @@ export default defineConfig({
       sidebar: [
         {
           label: "Start here",
-          items: ["start-here/install", "start-here/quick-start", { label: "Playground", link: "/playground/" }],
+          items: ["start-here/install", "start-here/quick-start", { label: "Playground", link: "/playground/" }, "start-here/compared"],
         },
         {
           label: "Guides",
