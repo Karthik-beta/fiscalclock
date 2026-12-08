@@ -3,6 +3,7 @@ Karthik
 ossf
 Parameshwara
 RUSTDOCFLAGS
+RUSTSEC
 sarif
 sigstore
 Swatinem
