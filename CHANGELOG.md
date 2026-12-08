@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Consumer-side type checks in CI: `bindings/python/typecheck/usage.py` with `mypy --strict`, and `bindings/js/typecheck/usage.ts` under `nodenext`, `bundler` and `node10` resolution (`npm run typecheck`), each with lines that must fail. `scripts/check_binding_types.py` checks that the bindings' error codes, levels and dimension columns equal the Rust core's.
+- Each GitHub release includes `fiscalclock-<version>.sigstore.json`, the Sigstore-signed bundle of the release files' build provenance attestation, so `gh attestation verify --bundle` can check a file against it.
 
 ## [0.3.0] - 2026-12-06
 
