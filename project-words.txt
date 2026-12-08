@@ -1,4 +1,5 @@
 Canva
+intoto
 Karthik
 ossf
 Parameshwara
@@ -6,6 +7,7 @@ RUSTDOCFLAGS
 RUSTSEC
 sarif
 sigstore
+SLSA
 Swatinem
 Vishay
 Vishay's
