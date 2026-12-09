@@ -448,4 +448,12 @@ fn an_era_label_must_name_a_year_its_era_labels() {
         c.parse("平成31年度").unwrap_err().code,
         ErrorCode::LabelNotRecognised
     );
+    // With {yyyy} beside them, the two must name the same year number.
+    def["naming"]["schemes"]["fy"]["templates"] = json!({"year": "{era}{era_year}年度 ({yyyy})"});
+    let c = cal(&def);
+    assert_eq!(c.parse("令和元年度 (2019)").unwrap().start, d("2019-04-01"));
+    assert_eq!(
+        c.parse("令和元年度 (2020)").unwrap_err().code,
+        ErrorCode::LabelNotRecognised
+    );
 }
