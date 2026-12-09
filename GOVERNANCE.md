@@ -6,6 +6,17 @@ This document explains who maintains fiscalclock, how decisions are made, and ho
 
 fiscalclock currently has one maintainer, [@Karthik-beta](https://github.com/Karthik-beta), who has final say on all decisions and on releases. The project would benefit from more maintainers. A regular contributor whose reviews have been consistently careful can be invited to become a maintainer; the invitation and the acceptance are recorded in a Discussions thread, and this file is updated in the same pull request that adds them to `.github/CODEOWNERS`.
 
+## Continuity
+
+The maintainer's GitHub account has a designated [successor](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-access-to-your-personal-repositories/maintaining-ownership-continuity-of-your-personal-accounts-repositories), who can take over this repository if the maintainer is unable to continue. Releases to crates.io, PyPI and npm are published from the repository's release workflow through trusted publishing, with no personal registry tokens ([RELEASING.md](RELEASING.md)).
+
+The arrangement has two known limits:
+
+- GitHub hands a repository to a successor only after it sees a death certificate and waits 7 days, or an obituary and waits 21 days ([GitHub: access to repositories](https://docs.github.com/en/repositories/creating-and-managing-repositories/access-to-repositories)). It has no procedure for a maintainer who is alive but unable to continue.
+- The trusted publishers on crates.io, PyPI and npm name the repository `Karthik-beta/fiscalclock`. A successor who transfers the repository to another account can triage issues and merge changes at once, but cannot publish under the existing package names until a registry owner updates those settings, and the maintainer is the only owner today.
+
+Adding a second maintainer with admin access and registry ownership would remove both limits.
+
 ## How decisions are made
 
 Design decisions are recorded as Architecture Decision Records (ADRs) on the [wiki](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-Index).
