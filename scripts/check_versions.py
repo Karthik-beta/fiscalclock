@@ -70,6 +70,10 @@ PINS = {
         ("AGENTS.md", r"check-jsonschema==(\d+\.\d+\.\d+)"),
         ("scripts/check.py", r"check-jsonschema==(\d+\.\d+\.\d+)"),
     ],
+    "reuse": [
+        (".github/workflows/docs.yml", r"reuse\[charset-normalizer\]==(\d+\.\d+\.\d+)"),
+        ("scripts/check.py", r"reuse\[charset-normalizer\]==(\d+\.\d+\.\d+)"),
+    ],
     "zizmor": [
         (".github/workflows/docs.yml", r"zizmor==(\d+\.\d+\.\d+)"),
         ("AGENTS.md", r"zizmor==(\d+\.\d+\.\d+)"),

@@ -14,8 +14,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# REUSE-IgnoreStart
 COPYRIGHT = "SPDX-FileCopyrightText: The fiscalclock contributors"
 LICENSE = "SPDX-License-Identifier: MIT OR Apache-2.0"
+# REUSE-IgnoreEnd
 SLASH = (".rs", ".ts", ".mjs", ".js")
 HASH = (".py", ".pyi", ".sh")
 SUFFIXES = SLASH + HASH + (".css", ".astro")
