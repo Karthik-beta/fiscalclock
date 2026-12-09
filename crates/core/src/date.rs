@@ -292,6 +292,14 @@ mod tests {
     }
 
     #[test]
+    fn both_separators_must_be_hyphens() {
+        assert_eq!(Date::parse_iso("2024-01-15").map(|d| d.day()), Some(15));
+        for s in ["2024-01x15", "2024x01-15", "2024x01x15"] {
+            assert_eq!(Date::parse_iso(s), None, "{s}");
+        }
+    }
+
+    #[test]
     fn parse_error_names_the_format() {
         assert!(ParseDateError.to_string().contains("YYYY-MM-DD"));
     }

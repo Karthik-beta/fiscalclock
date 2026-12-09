@@ -384,6 +384,24 @@ fn table_regimes_in_history() {
             ),
         ]
     );
+    // An entry whose table starts on its from is valid; one whose table
+    // starts after its from is not.
+    let mut d = fixed_date(7, 16, None, "monday", &[3, 3, 3, 3], "start");
+    d["exceptions"] = json!({"history": [{
+        "from": "2024-07-16",
+        "year": table_years()["year"].clone(),
+        "subdivision": table_years()["subdivision"].clone()
+    }]});
+    cal(&d);
+    d["exceptions"]["history"][0]["from"] = json!("2023-07-16");
+    let errors = errors_of(&d);
+    assert!(
+        errors.contains(&(
+            ErrorCode::ChangeNotOnBoundary,
+            "exceptions.history[0].from".into()
+        )),
+        "{errors:?}"
+    );
 }
 
 #[test]
