@@ -126,6 +126,8 @@ def current():
     scores["best_practices:level"] = LEVELS.index(badge["badge_level"])
     for i, level in enumerate(["passing", "silver", "gold"]):
         scores[f"best_practices:{level}_percent"] = badge[f"badge_percentage_{i}"]
+    for i in (1, 2, 3):
+        scores[f"best_practices:baseline_{i}_percent"] = badge[f"badge_percentage_baseline_{i}"]
     return scores
 
 
