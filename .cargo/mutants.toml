@@ -26,7 +26,7 @@ exclude_re = [
     # out of bounds too (the calendar repeats every 146,097 days, 20,871
     # weeks), which is found first.
     'definition\.rs:.*: replace > with (==|>=) in stub_errors',
-    # Not equivalent, but unrunnable: key * 1 never advances the loop in
+    # Not equivalent, but it cannot finish: key * 1 never advances the loop in
     # years(), which then fills memory until the CI runner is shut down. No
     # test can pass it.
     'calendar\.rs:.*: replace \+ with \* in FiscalCalendar::years',
