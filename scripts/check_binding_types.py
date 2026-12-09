@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Checks the bindings' closed and named types against the Rust core (ADR-0030, rule 4).
 
 The error codes, levels and fixed dimension columns written in the TypeScript

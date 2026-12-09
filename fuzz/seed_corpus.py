@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Write each conformance vector's definition to corpus/<target>/ as a seed.
 
 Usage, from the repository root: python -I fuzz/seed_corpus.py

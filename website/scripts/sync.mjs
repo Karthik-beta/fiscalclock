@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Copies the design tokens, brand assets and font files the site needs into
 // website/. Files are copied byte for byte and never edited: the sources in
 // design/tokens/generated/ and assets/brand/ are themselves generated, and the

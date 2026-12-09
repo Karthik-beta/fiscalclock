@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Check that brand assets and design documents use only token values.
 
 - Every colour in an SVG under assets/brand/ must be a palette primitive in

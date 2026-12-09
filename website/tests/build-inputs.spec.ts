@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { expect, test } from "@playwright/test";

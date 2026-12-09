@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Compares the crate with the day-walking reference for rules with a `table`
 //! subdivision, inside `table`, `fixed_date` and `week_based` years, under
 //! every year-numbering rule: both must accept or refuse a rule alike, and

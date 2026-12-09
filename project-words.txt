@@ -8,6 +8,7 @@ RUSTSEC
 sarif
 sigstore
 SLSA
+SPDX
 Swatinem
 Vishay
 Vishay's

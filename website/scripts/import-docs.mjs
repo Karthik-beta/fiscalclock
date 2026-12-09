@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Copies the spec and the changelog from the repository into the docs
 // collection as Starlight pages. The repository files stay the source of truth
 // and are never modified; the copies are ignored by Git.

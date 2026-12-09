@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Compares the crate with the day-walking reference across the generated
 //! definitions under every year-numbering rule: both must accept or refuse the
 //! rule alike, and where both accept, `locate` must agree for every date from

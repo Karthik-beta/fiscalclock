@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { getEntry } from "astro:content";
 import { hasMarkdownCopy, markdownPath } from "./paths.ts";
 

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Compares the crate with the day-walking reference for stub years: a
 //! `fixed_date` year with a `week_pattern` subdivision and `stub` (ADR-0024).
 //! For every generated definition the crate accepts, `locate` must agree with

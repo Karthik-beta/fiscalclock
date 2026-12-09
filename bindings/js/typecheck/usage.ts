@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Consumer-side type check of the built package (ADR-0030, rule 6). Not run:
 // scripts/typecheck.mjs type-checks it in strict mode as a consumer would,
 // under nodenext, bundler and node10 module resolution. Each line after

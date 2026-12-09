@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Compares the crate with the day-walking reference for `anchored`
 //! subdivisions (ADR-0033). For every generated definition the crate accepts,
 //! `locate` must agree with the reference on every day from 1900 to 2200, and

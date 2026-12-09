@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Check that every quote in claims.json appears in its source page.
 
 Standard library only. Run from the repository root:

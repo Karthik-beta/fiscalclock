@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! The day-walking reference for rules with a `table` subdivision.
 //!
 //! The listed year starts and period starts are taken as given. Every walked

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! `parse` and `format` with arbitrary templates and labels, on the year and
 //! subdivision of a conformance vector's definition.
 #![no_main]

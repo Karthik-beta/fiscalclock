@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Error vectors: invalid definitions (expected codes read from the spec) and runtime errors."""
 
 from __future__ import annotations

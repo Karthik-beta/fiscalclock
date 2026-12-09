@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Compute the WCAG 2.x contrast ratio between two sRGB hex colours.
 
 Standard library only. The formulas follow the WCAG 2.2 definitions:

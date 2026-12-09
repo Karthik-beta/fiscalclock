@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Smoke test for an installed fiscalclock wheel. Run with ``python -I scripts/smoke.py``."""
 
 import datetime as dt

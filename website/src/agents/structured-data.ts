@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // schema.org JSON-LD for search and answer engines. The author is the Person entity on
 // karthik.nz, referenced by @id so the sites form one graph.
 import { SITE, pagePath } from "./paths.ts";

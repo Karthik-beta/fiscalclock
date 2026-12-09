@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 # Vercel's Ignored Build Step for the website. Exit 1 means build, exit 0 means
 # skip: https://vercel.com/docs/project-configuration/vercel-json#ignorecommand
 #

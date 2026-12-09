@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // A static server for tests only: serves dist/ with the redirects and headers
 // in vercel.json, compiled to routes by @vercel/routing-utils, the package
 // Vercel publishes for that translation. It is not Vercel: it handles only the

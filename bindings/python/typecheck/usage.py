@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Consumer-side type check of the installed package (ADR-0030, rule 6).
 
 Not run: CI type-checks it with ``mypy --strict``. Each line ending in

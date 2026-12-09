@@ -59,3 +59,20 @@ Out of scope: an attacker who controls the process that calls fiscalclock, and w
 - One person maintains the project and holds every publishing right ([GOVERNANCE.md](GOVERNANCE.md#maintainers)), so a compromised maintainer account is a single point of failure. The release environments' approval step and the tag rules limit what an automated attacker can publish, but not what the account itself can do.
 - Fuzzing covers the definition and label parsers, not every operation's arguments.
 - `explain.rs` and the error paths have the lowest test coverage in the core ([Testing strategy](https://github.com/Karthik-beta/fiscalclock/wiki/Testing-Strategy#coverage)).
+
+## Security review, 9 Dec 2026
+
+The maintainer reviewed the project against the security requirements and trust boundaries above, with an AI coding assistant. What was checked, and what was found:
+
+| Check | Result |
+| --- | --- |
+| Open code scanning alerts | One code alert: CodeQL `js/bad-tag-filter` in `website/scripts/csp-hashes.mjs`, whose `<script>` match was case-sensitive, so an upper-case tag would have been left out of the Content-Security-Policy hashes. Fixed in [#140](https://github.com/Karthik-beta/fiscalclock/pull/140). The other open alerts are OpenSSF Scorecard's own results, not code. |
+| Dependabot and secret scanning alerts | None open. |
+| `cargo audit` | No vulnerabilities; serde, serde_core and serde_derive 1.0.229 were yanked. Updated to 1.0.230 in [#139](https://github.com/Karthik-beta/fiscalclock/pull/139). |
+| `npm audit --omit=dev` in `bindings/js` and `website` | No vulnerabilities. |
+| `unsafe` code in the core | None: `#![forbid(unsafe_code)]`. |
+| `unwrap`, `expect`, `panic!`, `unreachable!` in `crates/core/src` | Only in the crate's doc example and its test module, not in library code. |
+| Test coverage of `crates/core` | 95.20% of lines and 87.85% of branches (`cargo +nightly-2026-11-01 llvm-cov -p fiscalclock --locked --branch --summary-only`, cargo-llvm-cov 0.9.1, at commit `072b1a1`). |
+| Website response headers | `Content-Security-Policy` with `frame-ancestors 'none'` and no `unsafe-inline` scripts, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` and `Permissions-Policy` on <https://fiscalclock.karthik.nz/>. |
+
+The next review is due before 1.0.0, or within a year, whichever comes first.

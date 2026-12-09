@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Tiling, nesting and round-trip properties for rules with a `table`
 //! subdivision. The 364/371-day and 400-year properties do not apply to them
 //! (AGENTS.md, correctness rule 3).

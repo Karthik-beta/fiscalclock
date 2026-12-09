@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Fiscal calendar engine: compute any fiscal calendar from a JSON definition.
 
 Every computation happens in the Rust core. This module only converts Python

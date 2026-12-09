@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! The day-walking reference for `anchored` subdivisions (ADR-0033).
 //!
 //! The fiscal years come from the week-based reference

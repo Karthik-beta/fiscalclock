@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Formats JSON for people: a value stays on one line when it fits in `width`
  * columns, otherwise its members go on separate lines. Arrays of numbers such

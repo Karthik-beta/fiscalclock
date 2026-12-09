@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! The day-walking reference for stub years: a `fixed_date` year with a
 //! `week_pattern` subdivision and `stub` (ADR-0024).
 //!

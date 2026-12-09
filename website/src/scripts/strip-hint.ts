@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * A year strip is drawn to scale, so on a narrow screen it is wider than its
  * box and scrolls sideways. The hint under it is shown only while that is so.

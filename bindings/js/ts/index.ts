@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Every computation happens in the Rust core, compiled to WebAssembly. This
 // module only converts JavaScript values to the core's JSON API and back, so
 // results are identical to the Rust crate and the Python package. The

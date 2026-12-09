@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 mod common;
 
 use common::{WEEKDAYS, fixed_date, week_based};

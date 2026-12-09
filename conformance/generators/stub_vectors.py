@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Oracle vectors for stub years: a `week_pattern` subdivision with `stub` inside a `fixed_date` year (fiscalclock 0.3.0, ADR-0024).
 
 Expected results come from fiscal_oracle.py. The anchors in these definitions are illustrative, and each vector's

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Prints the CHANGELOG.md section for one version, for the GitHub release notes.
 
 Usage: python -I scripts/release_notes.py 0.1.0. Exits with an error if the

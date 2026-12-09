@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * What the playground keeps in the URL fragment, so a link reproduces a
  * session. The date is always typed by the reader or taken from the example,

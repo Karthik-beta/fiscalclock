@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Runs every example on the website in every language against the published
 // packages, and fails unless each prints exactly its committed `.out` file.
 // The pages show those same files, so a snippet or output that is wrong on

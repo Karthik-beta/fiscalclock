@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The landing page's date lookup: where one date falls under one example
  * definition. The same functions run at build time, to draw the first answer

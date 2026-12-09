@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """CI check: regenerate into a temporary directory, compare with the committed vectors, validate the schema.
 
 Usage: python -I conformance/generators/check.py

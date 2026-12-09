@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! `validate` on definitions made by changing a few fields of a conformance
 //! vector's definition, so inputs get past the JSON parser; a valid result also
 //! runs a few operations.

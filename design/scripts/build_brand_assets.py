@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Build fiscalclock's logo, icons, cards and README banner into assets/brand/.
 
 Every shape is drawn from the geometry below; every word is IBM Plex Sans,

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Independent implementation of spec/definition-v1.md and spec/api-v1.md.
 
 Standard library only. Written from the spec text, and for `exceptions.history`

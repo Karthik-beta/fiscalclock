@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { defineEcConfig, ExpressiveCodeTheme } from "@astrojs/starlight/expressive-code";
 import dark from "./src/styles/generated/tokens.dark.json" with { type: "json" };
 import light from "./src/styles/generated/tokens.light.json" with { type: "json" };

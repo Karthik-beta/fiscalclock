@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Smoke test for an installed fiscalclock npm package. Run from a directory
 // where the package is installed: node path/to/smoke.mjs
 import assert from "node:assert/strict";

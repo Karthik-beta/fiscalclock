@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Shared helpers for the fuzz targets in `fuzz_targets/`.
 
 use std::path::Path;

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Type-checks typecheck/usage.ts against the built package as a consumer
 // would (ADR-0030, rule 6): the package's manifest and dist/ are copied into
 // node_modules/fiscalclock of a temporary project, which is checked in strict

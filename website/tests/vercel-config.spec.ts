@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { expect, test } from "@playwright/test";
 import { inlineScriptHashes } from "../scripts/csp-hashes.mjs";
 import { applyRoutes, compileRoutes, loadConfig } from "../scripts/serve-with-headers.mjs";

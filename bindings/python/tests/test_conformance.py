@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Runs every shared conformance vector through the Python package.
 
 It also writes the raw output of every case to ``target/transcripts/python.txt``.

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Runs every shared conformance vector under `conformance/vectors/` through
 //! the JSON API that the bindings wrap, and writes the raw output of every
 //! case to `target/transcripts/rust.txt`. The Python and JavaScript runners

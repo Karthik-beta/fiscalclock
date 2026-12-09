@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Properties of calendars that change (`exceptions.history`, 0.2.0): tiling,
 //! nesting, `shift` round trips, `parse(format(p))` with `{yy_end}` templates,
 //! and `locate` agreeing with `children`, across changes of rule.

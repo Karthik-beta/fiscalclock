@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Oracle vectors for special periods: `subdivision.special_periods` (fiscalclock 0.3.0, ADR-0034).
 
 Expected results come from fiscal_oracle.py. The definitions are illustrative, and each vector's description says so.

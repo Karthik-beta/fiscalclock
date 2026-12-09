@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 use alloc::borrow::ToOwned;
 use alloc::collections::BTreeMap;
 use alloc::format;

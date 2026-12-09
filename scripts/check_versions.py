@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Checks that every package and manifest states the same version, and that
 each pinned tool version agrees everywhere it is written.
 

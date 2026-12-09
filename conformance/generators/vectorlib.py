@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Shared helpers: definition builders, case builders and the vector writer."""
 
 from __future__ import annotations
