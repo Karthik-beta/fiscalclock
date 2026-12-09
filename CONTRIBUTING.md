@@ -73,6 +73,14 @@ A reviewer checks that:
 
 A pull request is acceptable when CI passes, every review thread is resolved, the reviewer can explain the change, and the template's checklist is complete.
 
+## Dependencies
+
+How the project selects, obtains and tracks what it depends on:
+
+- **Selecting.** The core crate depends only on `serde`, `serde_json` and `sha2`. Adding a dependency to `crates/core` needs the maintainer's agreement in the issue or pull request first ([AGENTS.md](AGENTS.md#design-rules)). The bindings depend on what their toolchains need (PyO3, wasm-bindgen, TypeScript); prefer the standard library, and explain any new dependency in the pull request.
+- **Obtaining.** Every ecosystem has a committed lock file, and builds use it: `cargo ... --locked`, `npm ci`, and `pip install --require-hashes` from `.github/requirements/`. GitHub Actions are pinned to full commit SHAs. `scripts/check_scores.py` fails a pull request that adds an unpinned install or action.
+- **Tracking.** [Dependabot](.github/dependabot.yml) opens version updates for GitHub Actions, Cargo and npm, and security updates when an advisory affects a dependency. OpenSSF Scorecard's Vulnerabilities check looks for known vulnerabilities each week. The hash-locked tool requirements in `.github/requirements/` are updated by hand with the command in each file's header.
+
 ## Evidence rules
 
 These apply to code, documentation, tests and issue text.
