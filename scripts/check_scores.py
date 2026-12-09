@@ -43,7 +43,8 @@ REQUIRED = {
 # Headings that the Best Practices answers link to (bestpractices.dev project 17766).
 CITED = {
     "GOVERNANCE.md": ["## Continuity", "## Maintainers"],
-    "CONTRIBUTING.md": ["## Code review"],
+    "CONTRIBUTING.md": ["## Code review", "## Dependencies"],
+    "SECURITY.md": ["## Reporting a vulnerability"],
     "ASSURANCE.md": ["## Security review, 9 Dec 2026"],
     "RELEASING.md": ["## Reproducing a release"],
 }

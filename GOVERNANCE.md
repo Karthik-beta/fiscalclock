@@ -8,6 +8,8 @@ fiscalclock currently has one maintainer, [@Karthik-beta](https://github.com/Kar
 
 Write access to this repository is given only to GitHub accounts with two-factor authentication turned on, and the maintainer's account uses it.
 
+Access to sensitive resources, as of 9 Dec 2026: [@Karthik-beta](https://github.com/Karthik-beta) is the only person with administrator access to this repository (and so to private vulnerability reports and repository settings), the only reviewer of the `crates-io`, `pypi` and `npm` release environments, and the only owner of the `fiscalclock` packages on crates.io, PyPI and npm. This list changes in the same pull request as any change to that access.
+
 ## Continuity
 
 The maintainer's GitHub account has a designated [successor](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-access-to-your-personal-repositories/maintaining-ownership-continuity-of-your-personal-accounts-repositories), who can take over this repository if the maintainer is unable to continue. Releases to crates.io, PyPI and npm are published from the repository's release workflow through trusted publishing, with no personal registry tokens ([RELEASING.md](RELEASING.md)).

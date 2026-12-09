@@ -25,6 +25,8 @@ Include:
 
 You should receive an acknowledgement within seven days. Once a fix is ready, it is released and a security advisory is published that credits you, unless you ask not to be named.
 
+Published advisories are listed at <https://github.com/Karthik-beta/fiscalclock/security/advisories>, and the fixing release's changelog entry links to its advisory.
+
 ## Scope
 
 Wrong fiscal dates that are not caused deliberately are bugs, not vulnerabilities. Report them with the [bug report](https://github.com/Karthik-beta/fiscalclock/issues/new?template=bug_report.yml) or [wrong result](https://github.com/Karthik-beta/fiscalclock/issues/new?template=wrong_result.yml) forms.
