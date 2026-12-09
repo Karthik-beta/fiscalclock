@@ -24,9 +24,9 @@ export function inlineScriptHashes(dist = DIST) {
   const pages = readdirSync(dist, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".html"));
   for (const page of pages) {
     const html = readFileSync(join(dist, page), "utf8");
-    for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
-      if (/\bsrc\s*=/.test(attrs)) continue;
-      const type = /\btype\s*=\s*"([^"]*)"/.exec(attrs)?.[1] ?? "";
+    for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)) {
+      if (/\bsrc\s*=/i.test(attrs)) continue;
+      const type = /\btype\s*=\s*"([^"]*)"/i.exec(attrs)?.[1] ?? "";
       if (!EXECUTABLE_TYPES.has(type.toLowerCase())) continue;
       hashes.add(`'sha256-${createHash("sha256").update(body, "utf8").digest("base64")}'`);
     }
