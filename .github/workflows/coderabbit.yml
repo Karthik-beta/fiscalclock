@@ -1,0 +1,37 @@
+# cspell:ignore coderabbit coderabbitai
+# Asks CodeRabbit to review each pull request. CodeRabbit's hosted
+# open-source plan does not review repositories with fewer than 10 stars
+# automatically; a `@coderabbitai review` comment starts a review instead
+# (https://docs.coderabbit.ai/management/plans, as of 9 Dec 2026).
+# CodeRabbit's approval is the one that main's branch rules require, and a
+# push dismisses it, so a review is asked for after every push too.
+name: coderabbit
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: coderabbit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  request-review:
+    # Pull requests from forks get a read-only token, and drafts and
+    # Dependabot's are not reviewed (.coderabbit.yaml).
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && !github.event.pull_request.draft
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Ask CodeRabbit for a review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr comment "$PR_URL" --body "@coderabbitai review"
