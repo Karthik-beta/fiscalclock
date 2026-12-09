@@ -256,6 +256,42 @@ jobs:
           path: fuzz/artifacts/
           if-no-files-found: ignore
 
+  # Test coverage of the core, which the OpenSSF Best Practices Gold answers
+  # cite. Branch coverage needs nightly Rust, so this uses the fuzz job's dated
+  # nightly. The floors are the coverage on 9 Dec 2026 (95.20% of lines, 87.85%
+  # of branches) rounded down; raise them when coverage rises.
+  coverage:
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      MIN_LINES: "95"
+      MIN_BRANCHES: "87"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install nightly Rust with the LLVM tools
+        run: rustup toolchain install "$FUZZ_NIGHTLY" --profile minimal --no-self-update --component llvm-tools-preview
+      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-llvm-cov@0.9.4
+      - name: Line and branch coverage of crates/core
+        run: cargo +"$FUZZ_NIGHTLY" llvm-cov -p fiscalclock --locked --branch --json --summary-only --output-path coverage.json
+      - name: Coverage is at or above the floors
+        run: |
+          python3 -I - <<'EOF'
+          import json, os
+          totals = json.load(open("coverage.json"))["data"][0]["totals"]
+          lines, branches = totals["lines"]["percent"], totals["branches"]["percent"]
+          summary = f"crates/core coverage: {lines:.2f}% of lines, {branches:.2f}% of branches"
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              print(summary, file=f)
+          assert lines >= float(os.environ["MIN_LINES"]), f"line coverage below {os.environ['MIN_LINES']}%"
+          assert branches >= float(os.environ["MIN_BRANCHES"]), f"branch coverage below {os.environ['MIN_BRANCHES']}%"
+          EOF
+
   consistency:
     runs-on: ubuntu-24.04
     steps:
@@ -279,7 +315,7 @@ jobs:
   # changes job decided to skip the package jobs.
   ci-passed:
     if: always()
-    needs: [changes, rust, msrv, python, js, identical-output, fuzz, consistency]
+    needs: [changes, rust, msrv, python, js, identical-output, fuzz, coverage, consistency]
     runs-on: ubuntu-24.04
     steps:
       - name: Every ci job passed
