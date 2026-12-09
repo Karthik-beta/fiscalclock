@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Mutation testing of the core with cargo-mutants (https://mutants.rs/): it
+# changes the code (for example a + to a -) and checks that a test fails.
+# A mutant that no test catches marks code whose behaviour the tests do not
+# pin down. A pull request that changes crates/core/src mutates only the
+# changed lines; a manual run mutates the whole core in 16 shards. This check
+# is not required for merging: a missed mutant needs a person to judge it.
+name: mutants
+
+on:
+  pull_request:
+    paths: ["crates/core/src/**", ".github/workflows/mutants.yml"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mutants-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutants:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[0]' || '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-mutants@27.1.0
+      - name: Mutants in crates/core
+        run: |
+          args=(-p fiscalclock --cargo-arg=--locked --profile release --no-shuffle)
+          if [ "$EVENT" = pull_request ]; then
+            git diff "origin/$BASE_REF...HEAD" -- crates/core/src > pr.diff
+            args+=(--in-diff pr.diff)
+          else
+            args+=(--shard "$SHARD/16")
+          fi
+          cargo mutants "${args[@]}"
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          SHARD: ${{ matrix.shard }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: mutants.out/
+          if-no-files-found: ignore
