@@ -1,0 +1,8 @@
+version: 1
+mode: observe
+rules:
+  - purpose: "Claude approves a change once its review passes. Branch rules on GitHub also require CodeRabbit's approval."
+    paths: ["**"]
+    verdict: {claude: comments, seats: 1}
+    override:
+      - {if: "claude/code_review = pass", verdict: {claude: approves, seats: 1}}
