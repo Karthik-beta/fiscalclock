@@ -44,7 +44,8 @@ REQUIRED = {
 CITED = {
     "GOVERNANCE.md": ["## Continuity", "## Maintainers"],
     "CONTRIBUTING.md": ["## Code review", "## Dependencies"],
-    "SECURITY.md": ["## Reporting a vulnerability"],
+    "SECURITY.md": ["## Reporting a vulnerability", "## Supported versions", "## Handling security findings",
+                    "## Secrets and credentials"],
     "ASSURANCE.md": ["## Security review, 9 Dec 2026"],
     "RELEASING.md": ["## Reproducing a release"],
 }
