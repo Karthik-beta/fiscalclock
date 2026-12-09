@@ -21,9 +21,7 @@ early_access: false
 
 reviews:
   profile: chill
-  # CodeRabbit gives one of the two approvals that main's branch rules
-  # require. Claude is to give the other once .claude/approvals.yml enforces
-  # its rules; while that file says `mode: observe`, Claude approves nothing.
+  # CodeRabbit gives the approval that main's branch rules require.
   # As the schema describes auto_approvals.enabled, CodeRabbit requests
   # changes for blocking findings and approves once they are resolved and the
   # latest commit is reviewed. Authors may not approve their own pull request
