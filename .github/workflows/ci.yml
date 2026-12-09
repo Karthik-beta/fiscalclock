@@ -284,11 +284,10 @@ jobs:
           import json, os
           totals = json.load(open("coverage.json"))["data"][0]["totals"]
           lines, branches = totals["lines"]["percent"], totals["branches"]["percent"]
-          summary = f"crates/core coverage: {lines:.2f}% of lines, {branches:.2f}% of branches
-"
-          print(summary, end="")
+          summary = f"crates/core coverage: {lines:.2f}% of lines, {branches:.2f}% of branches"
+          print(summary)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-              f.write(summary)
+              print(summary, file=f)
           assert lines >= float(os.environ["MIN_LINES"]), f"line coverage below {os.environ['MIN_LINES']}%"
           assert branches >= float(os.environ["MIN_BRANCHES"]), f"branch coverage below {os.environ['MIN_BRANCHES']}%"
           EOF
