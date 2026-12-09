@@ -36,6 +36,10 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   MATURIN_VERSION: "1.15.0"
+  # Reproducible Windows wheels: /Brepro puts a content hash where the linker
+  # writes a timestamp, and /DEBUG:NONE drops the PDB reference, whose
+  # identifier changes with the linker's temporary files (RELEASING.md).
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C link-arg=/Brepro -C link-arg=/DEBUG:NONE"
   PUBLISH: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
 
 jobs:
@@ -129,12 +133,19 @@ jobs:
         id: free-threaded
         with:
           python-version: "3.14t"
+      # The commit time stamps the SBOM that maturin puts in each wheel.
+      # maturin-action passes only some variables into its build container,
+      # so docker-options passes this one.
+      - name: Date the build from the commit
+        shell: bash
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
       - name: Stable-ABI wheel for CPython 3.10 and later
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
         with:
           maturin-version: ${{ env.MATURIN_VERSION }}
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux || 'off' }}
+          docker-options: -e SOURCE_DATE_EPOCH
           args: --release --locked --out dist --manifest-path bindings/python/Cargo.toml
       - name: Wheel for free-threaded CPython 3.14
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
@@ -142,10 +153,42 @@ jobs:
           maturin-version: ${{ env.MATURIN_VERSION }}
           target: ${{ matrix.target }}
           manylinux: ${{ matrix.manylinux || 'off' }}
+          docker-options: -e SOURCE_DATE_EPOCH
           args: >-
             --release --locked --out dist --manifest-path bindings/python/Cargo.toml
             --no-default-features
             --interpreter ${{ matrix.free_threaded || steps.free-threaded.outputs.python-path }}
+      # Reproducible build check: both wheels again from an empty target
+      # folder must give the same bytes. The Linux builds run in a container
+      # as root, so removing their output needs sudo.
+      - name: Remove the build output
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo rm -rf target; else rm -rf target; fi
+      - name: Rebuild the stable-ABI wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: ${{ env.MATURIN_VERSION }}
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux || 'off' }}
+          docker-options: -e SOURCE_DATE_EPOCH
+          args: --release --locked --out rebuild --manifest-path bindings/python/Cargo.toml
+      - name: Rebuild the free-threaded wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: ${{ env.MATURIN_VERSION }}
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux || 'off' }}
+          docker-options: -e SOURCE_DATE_EPOCH
+          args: >-
+            --release --locked --out rebuild --manifest-path bindings/python/Cargo.toml
+            --no-default-features
+            --interpreter ${{ matrix.free_threaded || steps.free-threaded.outputs.python-path }}
+      - name: The rebuilt wheels are identical, byte for byte
+        shell: bash
+        run: |
+          test "$(ls dist)" = "$(ls rebuild)"
+          for f in dist/*.whl; do cmp "$f" "rebuild/${f#dist/}"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wheels-${{ matrix.name }}
@@ -166,6 +209,13 @@ jobs:
           maturin-version: ${{ env.MATURIN_VERSION }}
           command: sdist
           args: --out dist --manifest-path bindings/python/Cargo.toml
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: ${{ env.MATURIN_VERSION }}
+          command: sdist
+          args: --out rebuild --manifest-path bindings/python/Cargo.toml
+      - name: The rebuilt sdist is identical, byte for byte
+        run: cmp dist/*.tar.gz rebuild/*.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sdist
@@ -202,6 +252,14 @@ jobs:
           npm test
           mkdir -p ../../npm-dist
           npm pack --pack-destination ../../npm-dist
+      - name: A rebuild from an empty target folder packs identical bytes
+        working-directory: bindings/js
+        run: |
+          rm -rf ../../target
+          npm run build
+          mkdir -p ../../npm-rebuild
+          npm pack --pack-destination ../../npm-rebuild
+          cmp ../../npm-dist/fiscalclock-*.tgz ../../npm-rebuild/fiscalclock-*.tgz
       - name: npm accepts the tarball
         # npm refuses even a dry run of a version it already has (npm 11.7.0,
         # checked on 3 Nov 2026), so only tag runs, whose version is new, can
