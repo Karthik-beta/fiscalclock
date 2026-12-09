@@ -292,6 +292,18 @@ jobs:
           assert branches >= float(os.environ["MIN_BRANCHES"]), f"branch coverage below {os.environ['MIN_BRANCHES']}%"
           EOF
 
+  # SECURITY.md#handling-security-findings: a pull request may not add or
+  # update a dependency with a known vulnerability of moderate severity or
+  # higher. On a push there is no pull request to compare, so the step skips
+  # and the job passes.
+  dependency-review:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fail-on-severity: moderate
+
   consistency:
     runs-on: ubuntu-24.04
     steps:
@@ -315,7 +327,7 @@ jobs:
   # changes job decided to skip the package jobs.
   ci-passed:
     if: always()
-    needs: [changes, rust, msrv, python, js, identical-output, fuzz, coverage, consistency]
+    needs: [changes, rust, msrv, python, js, identical-output, fuzz, coverage, dependency-review, consistency]
     runs-on: ubuntu-24.04
     steps:
       - name: Every ci job passed

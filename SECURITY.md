@@ -27,6 +27,22 @@ You should receive an acknowledgement within seven days. Once a fix is ready, it
 
 Published advisories are listed at <https://github.com/Karthik-beta/fiscalclock/security/advisories>, and the fixing release's changelog entry links to its advisory.
 
+## Handling security findings
+
+The project's thresholds for findings from dependency scanning (Dependabot, the dependency review on pull requests, `cargo audit`) and from static analysis (CodeQL):
+
+- **Blocked before merging.** A pull request may not add or update a dependency with a known vulnerability of moderate severity or higher (the `dependency-review` job in `ci.yml`), and may not introduce a CodeQL alert of high severity or higher, or a CodeQL error (the code scanning rule in the `main` ruleset).
+- **Fixed or dismissed with a reason.** An open alert of high or critical severity is fixed within 30 days and a medium one within 90 days, or dismissed in GitHub with the reason it does not affect fiscalclock (for example, the vulnerable function is never called).
+- **Before every release.** No release is tagged while an alert of high or critical severity is open without a recorded dismissal.
+- **Licences.** A new dependency must be under a licence that allows distributing fiscalclock under MIT OR Apache-2.0; the maintainer checks this when agreeing to the dependency ([CONTRIBUTING.md](CONTRIBUTING.md#dependencies)).
+
+## Secrets and credentials
+
+- **No long-lived publishing credentials.** Releases publish to crates.io, PyPI and npm with trusted publishing: each publish job gets a short-lived OIDC credential, and the repository stores no registry tokens ([RELEASING.md](RELEASING.md)).
+- **As of 9 Dec 2026 the repository and its environments store no secrets.** Workflows use only the automatic `GITHUB_TOKEN`, with read-only default permissions.
+- **If a secret is ever needed,** it is stored as a GitHub environment secret, scoped to the one job that needs it, named in this section, and rotated at least once a year and whenever someone with access to it leaves.
+- **Never in git.** Secret scanning and push protection are on; a credential committed by mistake is revoked first, then removed.
+
 ## Scope
 
 Wrong fiscal dates that are not caused deliberately are bugs, not vulnerabilities. Report them with the [bug report](https://github.com/Karthik-beta/fiscalclock/issues/new?template=bug_report.yml) or [wrong result](https://github.com/Karthik-beta/fiscalclock/issues/new?template=wrong_result.yml) forms.
