@@ -64,6 +64,28 @@ This definition has the year and week structure of the NRF 4-5-4 retail calendar
 
 The format is specified in [`spec/definition-v1.md`](spec/definition-v1.md).
 
+## Using it from Python
+
+With that definition saved as `nrf.json`:
+
+```python
+import datetime as dt
+from pathlib import Path
+
+from fiscalclock import FiscalCalendar
+
+cal = FiscalCalendar(Path("nrf.json").read_text())
+
+here = cal.locate(dt.date(2024, 2, 3))
+assert cal.format(here.quarter) == "Q4 FY2023"
+assert cal.period("year", 2023).weeks == 53
+
+rows = cal.dimension("2024-02-04", "2025-02-02")  # one row per day, ready for a data frame
+assert len(rows) == 364
+```
+
+The [Python](bindings/python/README.md) and [npm](bindings/js/README.md) guides list every operation.
+
 ## For coding agents
 
 - **Skill:** `npx skills add Karthik-beta/fiscalclock` installs [`skills/fiscalclock/SKILL.md`](skills/fiscalclock/SKILL.md), which gives an agent the library's rules and working examples.
