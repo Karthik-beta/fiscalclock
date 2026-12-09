@@ -33,6 +33,7 @@ If the last check fails because CI is still running, wait for it to finish, then
 ## 3. What runs before publishing
 
 - The crate is packaged and verified, and the Python wheels (seven platforms, each with a stable-ABI and a free-threaded wheel), the sdist and the npm tarball are built.
+- Every wheel, the sdist and the npm tarball are built twice, the second time from an empty target folder, and the two builds must be identical byte for byte. See [Reproducing a release](#reproducing-a-release).
 - npm checks the tarball with `npm publish --dry-run`, using the same path that the publish step uses.
 - The smoke tests install the built files and run `scripts/smoke.py` and `scripts/smoke.mjs` on Linux x86_64 and arm64, macOS arm64 and x86_64, and Windows. The tests cover the abi3 wheels on CPython 3.10, the free-threaded wheels on CPython 3.14t, the abi3 musllinux wheels on Alpine Linux, the sdist built from source on Linux x86_64, and the npm tarball on Node.js 22.
 - Every file gets a build provenance attestation, and its Sigstore-signed bundle is attached to the GitHub release as `fiscalclock-<version>.sigstore.json`.
@@ -55,6 +56,14 @@ To recover:
 
 - Find the cause in the failed job's log, then re-run only the failed jobs from the run page or with `gh run rerun <run-id> --failed` ([GitHub: re-running workflows and jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)). GitHub re-runs "all of the failed jobs and their dependent jobs" ([REST API: re-run failed jobs](https://docs.github.com/en/rest/actions/workflow-runs#re-run-failed-jobs-from-a-workflow-run)), so a publish job that already succeeded is not in that set and does not publish again.
 - If the cause needs a code change, the version cannot be completed from this tag. Fix the cause on `main` and release the next patch version. Say in its changelog section which registries missed the earlier version.
+
+## Reproducing a release
+
+The release builds are reproducible: building the same commit again with the same tools gives the same bytes. The release workflow checks this for every published file, and anyone can repeat it.
+
+- **What makes them reproducible.** The wheels take their date from the commit (`SOURCE_DATE_EPOCH`), which fixes the timestamp in the SBOM that maturin writes into each wheel; maturin already gives every file in a wheel the same fixed date. On Windows, the linker options `/Brepro` and `/DEBUG:NONE`, set in `release.yml`, replace the linker's timestamp with a content hash and leave out the reference to the debug-symbols file, whose identifier changes from build to build. `npm pack` gives every file a fixed date, and the crate and sdist need nothing extra.
+- **To check a published file yourself**, check out the release tag and build it the way the matching job in [`.github/workflows/release.yml`](.github/workflows/release.yml) does: the Rust version that job installed (its log shows it), the same maturin (`.github/requirements/maturin.txt`) or wasm-bindgen (`Cargo.lock`) and Node.js versions, the same build container for Linux wheels, and, for wheels, `SOURCE_DATE_EPOCH` set to `git log -1 --format=%ct`. Then compare your file with the published one, for example with `cmp`.
+- **What the check covers.** Both builds run on the same runner, in the same folder and with the same tools, so the check shows that the build has no timestamps, random values or leftovers from an earlier build. It does not show that a build in a different folder, or with a different Rust version, gives the same bytes.
 
 ## After the release
 
