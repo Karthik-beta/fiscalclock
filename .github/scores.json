@@ -7,7 +7,7 @@
   "best_practices:passing_percent": 100,
   "best_practices:silver_percent": 100,
   "scorecard:Binary-Artifacts": 10,
-  "scorecard:Branch-Protection": 9,
+  "scorecard:Branch-Protection": 8,
   "scorecard:CI-Tests": 10,
   "scorecard:CII-Best-Practices": 7,
   "scorecard:Code-Review": 0,
