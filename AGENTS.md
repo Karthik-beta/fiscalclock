@@ -63,6 +63,24 @@ These apply to code comments, documentation, tests, commit messages and issue te
 4. The reference implementation in `crates/core/tests/` stays slow and obvious (day-by-day iteration). Do not optimise it or share code with the core's boundary arithmetic.
 5. Run the full check list below (`python -I scripts/check.py`) before declaring work done, and report the commands and their results.
 
+## Security scores
+
+The project's [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/Karthik-beta/fiscalclock) score and [OpenSSF Best Practices](https://www.bestpractices.dev/projects/17766) badge only go up. Two checks enforce this:
+
+- `python -I scripts/check_scores.py` runs on every pull request (the `workflows` group). It checks the files Scorecard reads, and the headings that the Best Practices answers link to.
+- `python -I scripts/check_scores.py --online` runs weekly. It fails if any published result is below `.github/scores.json`, the highest results so far. Settings and activity can lower a score with no change to the files, so this run is the only check that catches them.
+
+Rules for every change:
+
+1. **Workflows.** Each workflow has a top-level `permissions: {}` or `contents: read`; a job that needs more asks for it in its own `permissions` block. Every `uses:` names a full 40-character commit SHA with the version in a comment, as the existing workflows do; Dependabot updates them. No `pull_request_target`, and no `${{ github.event.* }}` value inside a `run:` script (zizmor checks both).
+2. **Installs.** pip installs only with `--require-hashes -r .github/requirements/<tool>.txt` (each file's header gives the command that regenerates it) or from local `.whl` files. npm uses `npm ci`, never `npm install`. `cargo install` names `--version` and `--locked`. No `curl | sh`, and no container image without an `@sha256:` digest.
+3. **Files.** No compiled or binary files in git. Do not remove or rename the files listed in `REQUIRED` in `scripts/check_scores.py`, or the headings in its `CITED`. If a heading must change, update the Best Practices answer that links to it in the same pull request, through the maintainer.
+4. **Every change goes through a pull request.** CodeQL scans pull requests, and Scorecard's static-analysis check (SAST) counts how many recent commits were scanned, so never push straight to `main`.
+5. **Releases.** Keep the attestation (`.intoto.jsonl`), trusted publishing, the reproducible-build comparison and the release environments' approval step. Never add a long-lived registry token or other secret.
+6. **Settings and answers belong to the maintainer.** An agent does not change repository settings, branch rules, security features, or the Best Practices answers, and does not lower a value in `.github/scores.json`. Like an expected result in a vector, a value goes down only with a linked issue that explains why.
+7. **When a score rises,** run `python -I scripts/check_scores.py --online --raise` and commit the new `.github/scores.json` in a pull request, so the baseline keeps the higher score.
+8. **Yearly security review.** [ASSURANCE.md](ASSURANCE.md) records the last review and when the next is due; a new review adds a section, and the `CITED` heading moves to it with the Best Practices answer.
+
 ## When an ADR is required
 
 Write an ADR before changing the definition format, the result of any operation for a valid input, the public API or error codes, core dependencies, supported versions, scope or licence. Use the MADR layout of the existing ADRs on the wiki (context, decision drivers, considered options with honest pros and cons, decision, consequences, status, links), give it the next number and the status **Proposed**, and link a Design decisions discussion. Do not implement a Proposed decision as if it were accepted.
@@ -80,7 +98,7 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 | `conformance/` | `rust python js transcripts evidence website` |
 | `bindings/python/` | `python transcripts` |
 | `bindings/js/` | `js transcripts` |
-| `research/`, `scripts/` | `evidence docs` |
+| `research/`, `scripts/` | `evidence docs workflows` |
 | `spec/`, `CHANGELOG.md` | `docs website` |
 | `website/`, `docs/examples/`, `design/tokens/generated/`, `assets/brand/` | `website` |
 | Any other Markdown, MDX, YAML or TOML | `docs` |
