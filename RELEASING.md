@@ -33,6 +33,7 @@ If the last check fails because CI is still running, wait for it to finish, then
 ## 3. What runs before publishing
 
 - The crate is packaged and verified, and the Python wheels (seven platforms, each with a stable-ABI and a free-threaded wheel), the sdist and the npm tarball are built.
+- [cargo-semver-checks](https://github.com/obi1kenobi/cargo-semver-checks) compares the Rust crate's public API with the latest release on crates.io and fails if the change needs a larger version bump than `Cargo.toml` states. Under 0.x a breaking change needs a minor bump (for example 0.3.0 to 0.4.0). It checks only the Rust API; the Python and npm APIs and the JSON results are covered by the type checks and the conformance vectors.
 - Every wheel, the sdist and the npm tarball are built twice, the second time from an empty target folder, and the two builds must be identical byte for byte. See [Reproducing a release](#reproducing-a-release).
 - npm checks the tarball with `npm publish --dry-run`, using the same path that the publish step uses.
 - The smoke tests install the built files and run `scripts/smoke.py` and `scripts/smoke.mjs` on Linux x86_64 and arm64, macOS arm64 and x86_64, and Windows. The tests cover the abi3 wheels on CPython 3.10, the free-threaded wheels on CPython 3.14t, the abi3 musllinux wheels on Alpine Linux, the sdist built from source on Linux x86_64, and the npm tarball on Node.js 22.
