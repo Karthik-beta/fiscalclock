@@ -21,7 +21,14 @@ early_access: false
 
 reviews:
   profile: chill
-  request_changes_workflow: false
+  # CodeRabbit gives the approval that main's branch rules require.
+  # As the schema describes auto_approvals.enabled, CodeRabbit requests
+  # changes for blocking findings and approves once they are resolved and the
+  # latest commit is reviewed. Authors may not approve their own pull request
+  # through `@coderabbitai approve`.
+  auto_approvals:
+    enabled: true
+    allow_author_approval: false
   # AGENTS.md forbids AI attribution in pull requests, so the summary goes in
   # CodeRabbit's own walkthrough comment instead of the pull request body.
   high_level_summary: true
