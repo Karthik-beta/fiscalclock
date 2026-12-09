@@ -18,6 +18,9 @@ exclude = [
   # (21 Nov 2026), though its filings open in a browser.
   '^https://ir\.vishay\.com/',
   '^https://packages\.ecosyste\.ms/',
+  # StartupHub answers link checkers with 403 (weekly docs runs since 30 Nov
+  # 2026), though the cited article opens in a browser (checked 9 Dec 2026).
+  '^https://www\.startuphub\.ai/',
   # Canva answers GitHub Actions runners with 403 (the links job on pull
   # request 71, 4 Nov 2026), though the same page opens from a desktop.
   '^https://www\.canva\.com/',
