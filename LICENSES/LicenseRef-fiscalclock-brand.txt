@@ -1,0 +1,7 @@
+The fiscalclock logo, icons, social cards and banner in assets/brand/.
+
+Terms for using the fiscalclock logo outside the fiscalclock project are not
+decided. Until they are, ask the maintainer before using them elsewhere.
+
+The wordmark is drawn from IBM Plex Sans, which is under the SIL Open Font
+License 1.1.

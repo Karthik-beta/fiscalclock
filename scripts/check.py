@@ -46,6 +46,7 @@ ARGS_LIMIT = 6000
 CHECK_JSONSCHEMA = "check-jsonschema==0.39.0"
 YAMLLINT = "yamllint==1.38.0"
 ZIZMOR = "zizmor==1.32.0"
+REUSE = "reuse[charset-normalizer]==6.3.0"
 
 HINTS = {
     "cargo": "install the Rust toolchain with rustup",
@@ -217,6 +218,7 @@ GROUPS = {
                         Files(("*.md", "*.mdx", "*.yml", "*.yaml", "*.toml"))]),
         Step("yamllint", ["uvx", YAMLLINT, "--strict", Files(("*.yml", "*.yaml"))]),
         Step("local_links", ["lychee", "--config", "lychee.toml", "--no-progress", "--offline", Files(("*.md",))]),
+        Step("reuse", ["uvx", "--from", REUSE, "reuse", "lint"]),
     ],
     "links": [
         Step("scores_online", [sys.executable, "-I", "scripts/check_scores.py", "--online"]),
