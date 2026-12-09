@@ -566,6 +566,7 @@ fn compare_years(cal: &FiscalCalendar, years: &[RefYear], definition: &Value, ta
     assert_eq!(got, want, "years({first}, {last}) under {definition}");
     // Numbers skipped across a change name no fiscal year.
     let mut plain: Option<FiscalCalendar> = None;
+    let mut offset_by_one: Option<FiscalCalendar> = None;
     for n in first..=last {
         if window.iter().any(|y| y.number == n) {
             continue;
@@ -582,12 +583,31 @@ fn compare_years(cal: &FiscalCalendar, years: &[RefYear], definition: &Value, ta
         let before = numbers.clone().filter(|&m| m < n).max();
         let after = numbers.filter(|&m| m > n).min();
         if let (Some(before), Some(after)) = (before, after) {
-            let hint = e.hint.as_deref().unwrap_or_default();
-            let named: Vec<i32> = hint
-                .split(|c: char| !c.is_ascii_digit() && c != '-')
-                .filter_map(|s| s.parse().ok())
-                .collect();
-            assert_eq!(named, [before, after], "{hint}: {n} under {definition}");
+            let named = |e: fiscalclock::Error| -> Vec<i32> {
+                e.hint
+                    .unwrap_or_default()
+                    .split(|c: char| !c.is_ascii_digit() && c != '-')
+                    .filter_map(|s| s.parse().ok())
+                    .collect()
+            };
+            assert_eq!(named(e), [before, after], "{n} under {definition}");
+            // An offset moves every number, the gap's included.
+            let shifted = offset_by_one.get_or_insert_with(|| {
+                let mut d = definition.clone();
+                d["naming"]["schemes"]["fy"]["offset"] = json!(1);
+                FiscalCalendar::from_json(&d.to_string()).unwrap_or_else(|e| {
+                    panic!(
+                        "{e}
+{d}"
+                    )
+                })
+            });
+            let e = shifted.period(Level::Year, n + 1, None).unwrap_err();
+            assert_eq!(
+                named(e),
+                [before + 1, after + 1],
+                "{n} + 1 under {definition}"
+            );
         }
         assert_eq!(
             cal.years(n, n).unwrap(),

@@ -9,4 +9,21 @@ exclude_re = [
     # visit_unit returns Ok(Value::Null), and Value::default() is Value::Null,
     # so the "Ok(Default::default())" mutant returns the same value.
     'strict\.rs:.*StrictVisitor>::visit_unit -> .* with Ok\(Default::default\(\)\)',
+    # capacity is an upper bound that lets shift fail early. A step of exactly
+    # the bound, or a larger bound, ends in the same OUT_OF_RANGE from the walk
+    # that follows, and rule keys are never negative.
+    'calendar\.rs:.*: replace > with (==|>=) in FiscalCalendar::shift',
+    'timeline\.rs:.*: replace - with \+ in Timeline::capacity',
+    # The branch before takes days 1 to 28, so n > 28 and n >= 28 agree.
+    'definition\.rs:.*: replace > with >= in Validator::anchor_day',
+    # Inside `if sum != 52`, sum < 52 and sum <= 52 agree.
+    'definition\.rs:.*: replace < with <= in Validator::subdivision_fields',
+    # boundary_hint is called only for a date that does not start a fiscal
+    # year, so never with the table's first day.
+    'timeline\.rs:.*: replace < with <= in YearRule::boundary_hint',
+    # stub_errors names only the first year out of bounds. A year that ends
+    # after 9999-12-31 has a twin 400 years earlier, inside the range and
+    # out of bounds too (the calendar repeats every 146,097 days, 20,871
+    # weeks), which is found first.
+    'definition\.rs:.*: replace > with (==|>=) in stub_errors',
 ]

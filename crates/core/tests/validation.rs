@@ -1641,3 +1641,89 @@ fn a_table_subdivision_cannot_start_where_the_year_table_ends() {
         ]
     );
 }
+
+/// Errors at the first and last fiscal years of the supported range, which
+/// runs from 0001-01-02 to 9999-12-31 (spec/definition-v1.md). 0001-01-02 was
+/// a Tuesday and 9999-12-31 a Friday.
+#[test]
+fn year_checks_reach_the_ends_of_the_supported_range() {
+    // A stub period 1 that ends by 20 March is at least 11 days short of its
+    // 13 weeks in every year, so the first fiscal year of the range is named.
+    for (day, first) in [
+        (1, ["0002-01-01", "0002-12-31"]),
+        (2, ["0001-01-02", "0002-01-01"]),
+    ] {
+        let mut d = fixed_date(1, day, None, "sunday", &[3, 3, 3, 3], "start");
+        d["subdivision"] = json!({
+            "type": "week_pattern",
+            "periods": [13, 13, 13, 13],
+            "quarters": [1, 1, 1, 1],
+            "stub": {"anchor": {"month": 3, "day": 20, "rule": "last"}, "absorb": "first_and_last"}
+        });
+        let e = error_at(&d, ErrorCode::StubOutOfBounds, "subdivision.stub");
+        assert_eq!(dates_in(&e.message), first, "{}", e.message);
+    }
+    // Quarters that end in early December conflict with a year that ends in
+    // early January, in every year, so the first and last years are listed.
+    for (starts_on, month, day, first, last) in [
+        ("tuesday", 1, json!(1), "0001-01-02", None),
+        ("friday", 12, json!("last"), "", Some("9999-12-31")),
+    ] {
+        let d = json!({
+            "spec_version": 1,
+            "year": {"type": "week_based", "anchor": {"edge": "start", "month": month, "day": day, "rule": "first"}},
+            "week": {"starts_on": starts_on, "numbering": "contains_start"},
+            "subdivision": {"type": "anchored", "months": [3, 6, 9, 12], "anchor": {"day": 1, "rule": "first"}, "quarters": [1, 1, 1, 1]},
+            "naming": naming("start")
+        });
+        let e = error_at(&d, ErrorCode::RuleConflict, "subdivision.anchor");
+        let Some(Details::Conflicts(years)) = &e.details else {
+            panic!("no years: {e:?}");
+        };
+        if !first.is_empty() {
+            assert_eq!(years[0].start.to_string(), first);
+        }
+        if let Some(last) = last {
+            assert_eq!(years[years.len() - 1].end_exclusive.to_string(), last);
+        }
+    }
+}
+
+/// Period 1 ends at the first anchor on or after the year's first day
+/// (ADR-0033), even when that anchor is the day after it, and not at one
+/// the day before. Both definitions conflict in every year, and the detail
+/// that shows where the last period ends is checked. Weeks start on Monday;
+/// 2019-01-07, 2019-10-14, 2023-01-02 and 2024-10-07 were Mondays, and
+/// 2019-10-14 and 2024-10-07 the first Mondays on or after 8 October 2019 and
+/// 1 October 2024.
+#[test]
+fn the_first_anchor_is_the_first_on_or_after_the_year_start() {
+    for (year_day, sub_day, start, sub_end) in [
+        // The year from 2019-01-07: 8 January is the next day, so the
+        // anchors are 8 January to 8 October 2019.
+        (1, 8, "2019-01-07", "2019-10-14"),
+        // The year from 2023-01-02: 1 January 2023 is the day before, so the
+        // anchors are 1 January to 1 October 2024.
+        (2, 1, "2023-01-02", "2024-10-07"),
+    ] {
+        let d = json!({
+            "spec_version": 1,
+            "year": {"type": "week_based", "anchor": {"edge": "start", "month": 1, "day": year_day, "rule": "first"}},
+            "week": {"starts_on": "monday", "numbering": "contains_start"},
+            "subdivision": {"type": "anchored", "months": [1, 4, 7, 10], "anchor": {"day": sub_day, "rule": "first"}, "quarters": [1, 1, 1, 1]},
+            "naming": naming("start")
+        });
+        let e = error_at(&d, ErrorCode::RuleConflict, "subdivision.anchor");
+        let Some(Details::Conflicts(years)) = &e.details else {
+            panic!("no years: {e:?}");
+        };
+        let year = years.iter().find(|y| y.start.to_string() == start).unwrap();
+        assert_eq!(
+            year.subdivision_end_exclusive
+                .map(|d| d.to_string())
+                .as_deref(),
+            Some(sub_end),
+            "{year:?}"
+        );
+    }
+}

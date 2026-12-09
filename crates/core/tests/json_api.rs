@@ -1405,6 +1405,18 @@ fn a_change_on_the_last_allowed_date_can_leave_the_last_regime_without_a_year() 
 }
 
 #[test]
+fn a_negative_week_index_is_named_in_the_message() {
+    let out: Value = serde_json::from_str(&call(
+        &nrf(),
+        "period",
+        json!({"level": "week", "year": 2023, "index": -1}),
+    ))
+    .unwrap();
+    let message = out["errors"][0]["message"].as_str().unwrap();
+    assert!(message.contains("-1"), "{message}");
+}
+
+#[test]
 fn timestamp_rejected_names_its_code_and_path() {
     let out: Value = serde_json::from_str(&json::timestamp_rejected("date")).unwrap();
     let errors = out["errors"].as_array().unwrap();
