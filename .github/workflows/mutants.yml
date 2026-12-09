@@ -45,12 +45,15 @@ jobs:
           tool: cargo-mutants@27.1.0
       - name: Mutants in crates/core
         run: |
-          args=(-p fiscalclock --cargo-arg=--locked --profile release --no-shuffle)
+          args=(-p fiscalclock --cargo-arg=--locked --profile release)
           if [ "$EVENT" = pull_request ]; then
             git diff "origin/$BASE_REF...HEAD" -- crates/core/src > pr.diff
             args+=(--in-diff pr.diff)
           else
-            args+=(--shard "$SHARD/16")
+            # round-robin deals mutant i to shard i % 16, so the slow mutants
+            # of one file spread over every shard; the default, slice, gives
+            # each shard one consecutive block, and one shard all of them.
+            args+=(--shard "$SHARD/16" --sharding round-robin)
             if [ -n "$RE" ]; then
               args+=(--re "$RE")
             fi
