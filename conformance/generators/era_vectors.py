@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Vectors for era naming: `naming.schemes.*.eras` with `{era}` and `{era_year}` (fiscalclock 0.3.0, ADR-0037).
 
 The cited vector asserts Japanese fiscal-year labels that public sources print; the oracle vector covers the operations.

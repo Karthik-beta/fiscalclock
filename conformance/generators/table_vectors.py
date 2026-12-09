@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Oracle vectors for table years and the `table` subdivision (fiscalclock 0.3.0, ADR-0022).
 
 Expected results come from fiscal_oracle.py. Every date in these definitions is illustrative: none is taken from a

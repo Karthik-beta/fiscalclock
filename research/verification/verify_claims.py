@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Reproduce the date-arithmetic claims in the fiscalclock research documents.
 
 Standard library only. Run with: python verify_claims.py

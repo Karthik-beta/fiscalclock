@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Oracle vectors: expected results from fiscal_oracle.py and from Python's ISO calendar."""
 
 from __future__ import annotations

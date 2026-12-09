@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { defineConfig, devices } from "@playwright/test";
 
 // SITE_PORT lets two checkouts run their tests at the same time.

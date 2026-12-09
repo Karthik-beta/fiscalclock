@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Candidate palettes for the three Phase 3 directions, with WCAG 2.2 checks.
 
 Run from the repository root: python -I design/explorations/check_palettes.py

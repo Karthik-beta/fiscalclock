@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Draws one fiscal year as a to-scale strip: width is proportional to days,
  * every period is a half-open interval [start, end_exclusive), and the extra

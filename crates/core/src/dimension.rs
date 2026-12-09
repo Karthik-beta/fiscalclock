@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Write;

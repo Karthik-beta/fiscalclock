@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Write conformance/vectors/pandas/: 52/53-week year bounds whose expected values come from pandas' FY5253 offset.
 
 Usage:

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! The sequence of fiscal years a definition describes.
 //!
 //! A rule (a `year` block with its `subdivision`) produces one fiscal year for

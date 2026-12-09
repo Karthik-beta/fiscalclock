@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Spec vectors (worked examples transcribed from the spec) and cited vectors (verbatim quotes from published sources).
 
 Expected values here are typed in from the source text, not computed. The builder asserts that

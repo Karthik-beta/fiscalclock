@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { expect, test } from "@playwright/test";
 
 test("Python is the first language tab a new visitor sees, and a choice persists", async ({ context }) => {

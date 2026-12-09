@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Special periods (ADR-0034) in every subdivision type that allows them:
 //! the regular periods still tile each fiscal year, the special periods are
 //! empty and sit at its end, `locate` never returns them, shifting skips

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The example definitions in conformance/vectors/cited/, read at build time.
  * They are documentation examples with their cited sources, not library

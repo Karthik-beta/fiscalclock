@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { join } from "node:path";
 import { test } from "@playwright/test";
 import { THEMES, builtPages, storeTheme } from "./site";

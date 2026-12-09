@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! A deliberately slow, obviously correct fiscal calendar.
 //!
 //! It walks the calendar one day at a time with its own date counter and

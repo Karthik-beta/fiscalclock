@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! The day-walking reference for calendars that change on a date
 //! (`exceptions.history`, with an optional transition before each change).
 //!

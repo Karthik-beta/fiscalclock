@@ -1,4 +1,6 @@
 #![allow(dead_code)]
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 use fiscalclock::{Date, FiscalCalendar};
 use serde_json::{Value, json};

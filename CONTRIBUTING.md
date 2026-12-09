@@ -58,6 +58,21 @@ Add the vector as a function in `conformance/generators/spec_cited_vectors.py` (
 - `.coderabbit.yaml` turns off incremental reviews, so automatic reviews cover only the first push to a pull request, not later pushes. Comment `@coderabbitai review` again when you want a fresh review.
 - As of 4 Nov 2026, the same plans page lists the open-source plan at 1 to 10 pull request reviews per hour, depending on the repository's stars, and the [rate limits page](https://docs.coderabbit.ai/management/rate-limits) says each push counts as one review. Push finished work in one go, and comment `@coderabbitai rate limit` to see when the next review is available.
 
+## Code review
+
+Every change reaches `main` through a pull request. The `main` ruleset requires the `ci-passed` check, an up-to-date branch, resolved review threads and two approving reviews, one of them from a code owner in [`.github/CODEOWNERS`](.github/CODEOWNERS), with approval after the last push. Until the project has a second maintainer, the maintainer merges with the administrator bypass ([GOVERNANCE.md](GOVERNANCE.md#maintainers)).
+
+A reviewer checks that:
+
+1. the change follows the design rules in [AGENTS.md](AGENTS.md#design-rules), and a change that needs an ADR links an accepted one;
+2. behaviour changes come with conformance vectors from a cited source or an independent generator, and no existing expected result changed without a linked issue;
+3. every factual claim follows the evidence rules below;
+4. new code has tests, adds no dependency to `crates/core` without the maintainer's agreement, adds no `unsafe` code, and handles every error with a coded error rather than a panic;
+5. documentation and `CHANGELOG.md` match the change;
+6. every new source file starts with the copyright and SPDX licence lines that `scripts/check_headers.py` checks.
+
+A pull request is acceptable when CI passes, every review thread is resolved, the reviewer can explain the change, and the template's checklist is complete.
+
 ## Evidence rules
 
 These apply to code, documentation, tests and issue text.

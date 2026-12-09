@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Runs every shared conformance vector through the npm package and writes the
 // raw output of every case to target/transcripts/js.txt. The Rust and Python
 // runners write the same transcript, and CI requires the three files to be

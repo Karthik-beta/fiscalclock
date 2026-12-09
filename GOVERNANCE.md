@@ -6,6 +6,8 @@ This document explains who maintains fiscalclock, how decisions are made, and ho
 
 fiscalclock currently has one maintainer, [@Karthik-beta](https://github.com/Karthik-beta), who has final say on all decisions and on releases. The project would benefit from more maintainers. A regular contributor whose reviews have been consistently careful can be invited to become a maintainer; the invitation and the acceptance are recorded in a Discussions thread, and this file is updated in the same pull request that adds them to `.github/CODEOWNERS`.
 
+Write access to this repository is given only to GitHub accounts with two-factor authentication turned on, and the maintainer's account uses it.
+
 ## Continuity
 
 The maintainer's GitHub account has a designated [successor](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-access-to-your-personal-repositories/maintaining-ownership-continuity-of-your-personal-accounts-repositories), who can take over this repository if the maintainer is unable to continue. Releases to crates.io, PyPI and npm are published from the repository's release workflow through trusted publishing, with no personal registry tokens ([RELEASING.md](RELEASING.md)).

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Definitions with `exceptions.history` that are valid by construction.
 //!
 //! Each change date is picked from the year starts the reference computes for

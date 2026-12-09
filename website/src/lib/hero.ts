@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * The landing page's hero copy and install commands. Components/Hero.astro
  * draws them as HTML and agents/mdx-to-markdown.ts writes the same text into

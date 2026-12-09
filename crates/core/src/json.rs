@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! The JSON API that every binding wraps.
 //!
 //! [`validate`], [`call`] and [`FiscalCalendar::call_json`] take and return JSON

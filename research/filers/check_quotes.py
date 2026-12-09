@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Check the quotes in filer manifests against the annual-report PDFs they cite.
 
 Usage: python -I research/filers/check_quotes.py [--pdfs DIR] research/filers/quotes/*.json

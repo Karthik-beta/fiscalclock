@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import { defineRouteMiddleware } from "@astrojs/starlight/route-data";
 import { markdownCopyOf } from "./markdown-copy.ts";
 import { HIDDEN_PAGES } from "./paths.ts";

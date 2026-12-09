@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Render the wiki Evidence page from claims.json.
 
 Standard library only; the output depends on claims.json alone. Run from the

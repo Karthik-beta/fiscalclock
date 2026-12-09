@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Oracle vectors for calendars whose year rule changes (`exceptions.history`, fiscalclock 0.2.0).
 
 Expected results come from fiscal_oracle.py. The definitions are shaped like changes that Indian listed

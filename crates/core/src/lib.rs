@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Fiscal calendar engine: compute any fiscal calendar from a JSON definition.
 //!
 //! A definition (see `spec/definition-v1.md`) describes how a fiscal year is

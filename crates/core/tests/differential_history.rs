@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Compares the crate with the day-walking reference on calendars that change
 //! (`exceptions.history`, 0.2.0). For every generated definition and every
 //! year-numbering rule, both must accept or refuse alike. Where both accept,

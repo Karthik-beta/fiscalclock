@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Builds the WebAssembly module and the TypeScript layer into dist/.
 import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";

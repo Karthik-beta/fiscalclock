@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """A minimal JSON Schema validator for the keywords that vector.schema.json uses.
 
 Supported: type, enum, required, properties, additionalProperties (false), items, minItems,

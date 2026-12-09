@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 // Keeps the script-src hashes in vercel.json's Content-Security-Policy equal to
 // the set of inline <script> elements in the built site, so the policy allows
 // Starlight's inline scripts without 'unsafe-inline'.

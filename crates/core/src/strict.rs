@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! JSON parsing that rejects duplicate object keys.
 //!
 //! RFC 8259 leaves the meaning of a repeated key to the parser, and

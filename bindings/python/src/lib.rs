@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! The compiled half of the `fiscalclock` Python package.
 //!
 //! It passes JSON text between Python and the Rust core and nothing else;

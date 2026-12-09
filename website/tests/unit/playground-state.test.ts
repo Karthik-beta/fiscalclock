@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decodeState, encodeState, hasState, type PlaygroundState } from "../../src/lib/playground-state.ts";

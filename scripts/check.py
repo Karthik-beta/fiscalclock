@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Runs every check CI runs, from a fresh clone, and prints PASS or FAIL per command.
 
 The commands are those in AGENTS.md "Build, test and lint", split into the groups
@@ -184,6 +186,7 @@ GROUPS = {
         Step("quotes", [sys.executable, "-I", "research/evidence/check_quotes.py", "--offline"]),
         Step("render_evidence", [sys.executable, "-I", "research/evidence/render_evidence.py", "--check"]),
         Step("versions", [sys.executable, "-I", "scripts/check_versions.py"]),
+        Step("headers", [sys.executable, "-I", "scripts/check_headers.py"]),
     ],
     "website": [
         Step("node_version", node_version, "node --version is 24 or later", gate=True),

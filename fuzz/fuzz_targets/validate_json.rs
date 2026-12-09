@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! `validate` on arbitrary text: no panic, and the output meets the JSON API contract.
 #![no_main]
 

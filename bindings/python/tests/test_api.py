@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Tests for the Python layer: type conversion, errors and timestamp rejection."""
 
 import copy

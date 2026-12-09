@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 /**
  * Finds the text an error's JSON path points at, using the JSON syntax tree
  * CodeMirror already has. Paths are the core's dotted form with [i] for

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Vectors for the `anchored` subdivision and RULE_CONFLICT (fiscalclock 0.3.0, ADR-0033).
 
 The broadcast-calendar vectors come from fiscal_oracle.py, and the generator asserts that the oracle's month lengths for

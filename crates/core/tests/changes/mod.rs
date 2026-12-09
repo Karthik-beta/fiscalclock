@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! Definitions whose year rule changes (`exceptions.history`), shared by the
 //! tests of 0.2.0 behaviour.
 //!

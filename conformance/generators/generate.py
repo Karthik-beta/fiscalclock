@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Rewrite every generated vector file under conformance/vectors/.
 
 Usage: python -I conformance/generators/generate.py [--out DIR]

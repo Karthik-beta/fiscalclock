@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
 //! One test per rule that the spec states in prose and no conformance vector
 //! pins, so that a change to the rule fails here as well as in review.
 
