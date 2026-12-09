@@ -1727,3 +1727,35 @@ fn the_first_anchor_is_the_first_on_or_after_the_year_start() {
         );
     }
 }
+
+/// A change can fall on the first day of the table that the rule before it
+/// lists, and one before that table is outside it; the hint gives the range
+/// of boundaries, 2024-07-16 to 2027-07-17 for table_years.
+#[test]
+fn a_change_falls_inside_the_previous_rules_table() {
+    let mut d = table_years();
+    d["exceptions"] = json!({"history": [{
+        "from": "2024-07-16",
+        "year": {"type": "fixed_date", "start": {"month": 7, "day": 16}},
+        "subdivision": {"type": "calendar_months", "month_start_day": 16, "quarters": [3, 3, 3, 3]}
+    }]});
+    cal(&d);
+    d["exceptions"]["history"][0]["from"] = json!("2023-07-16");
+    let e = error_at(
+        &d,
+        ErrorCode::ChangeNotOnBoundary,
+        "exceptions.history[0].from",
+    );
+    let mut dates = dates_in(e.hint.as_deref().unwrap());
+    dates.dedup();
+    assert_eq!(
+        dates.first().map(String::as_str),
+        Some("2024-07-16"),
+        "{e:?}"
+    );
+    assert_eq!(
+        dates.last().map(String::as_str),
+        Some("2027-07-17"),
+        "{e:?}"
+    );
+}
