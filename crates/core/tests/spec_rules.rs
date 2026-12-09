@@ -400,3 +400,52 @@ fn a_stub_anchor_can_fall_in_the_next_calendar_year() {
     let p = cal(&def).period(Level::Period, 2024, Some(2)).unwrap();
     assert_eq!(p.start, d("2025-02-02"));
 }
+
+/// spec/api-v1.md, years: at most 10,000 years, `to` − `from` + 1 ≤ 10,000.
+/// A span of exactly 10,000 passes that check and fails only on the range.
+#[test]
+fn years_accepts_exactly_ten_thousand_years() {
+    let range = |from: i64, to: i64| {
+        call(
+            &nrf(),
+            "years",
+            &json!({"from": from, "to": to}).to_string(),
+        )
+    };
+    assert_ne!(range(0, 9999), one("INVALID_ARGUMENT", "to"));
+    assert_eq!(range(0, 10_000), one("INVALID_ARGUMENT", "to"));
+}
+
+/// spec/api-v1.md, dimension: an empty range returns [] without the range
+/// check, even where no fiscal year exists.
+#[test]
+fn an_empty_dimension_range_skips_the_range_check() {
+    for date in ["0001-01-01", "9999-12-31"] {
+        let out = json::call(
+            &nrf().to_string(),
+            "dimension",
+            &json!({"start": date, "end_exclusive": date}).to_string(),
+        );
+        assert_eq!(out, "[]", "{date}");
+    }
+}
+
+/// An era year names a year number only if that era labels it: with 令和
+/// from fiscal year 2019, 平成31年度 names no fiscal year, and 令和元年度 names
+/// the year from 2019-04-01 (conformance/vectors/cited/japan-era-fiscal-years.json).
+#[test]
+fn an_era_label_must_name_a_year_its_era_labels() {
+    let mut def = fixed_date(4, 1, None, "monday", &[3, 3, 3, 3], "start");
+    def["naming"]["schemes"]["fy"]["templates"] = json!({"year": "{era}{era_year}年度"});
+    def["naming"]["schemes"]["fy"]["eras"] = json!({"year_one": "元", "list": [
+        {"name": "平成", "year_one": 1989, "first_year": 1989},
+        {"name": "令和", "year_one": 2019, "first_year": 2019}
+    ]});
+    let c = cal(&def);
+    assert_eq!(c.parse("令和元年度").unwrap().start, d("2019-04-01"));
+    assert_eq!(c.parse("平成30年度").unwrap().start, d("2018-04-01"));
+    assert_eq!(
+        c.parse("平成31年度").unwrap_err().code,
+        ErrorCode::LabelNotRecognised
+    );
+}
