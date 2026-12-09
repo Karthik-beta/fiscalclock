@@ -1,5 +1,5 @@
 {
-  "last_reviewed": "2026-12-06",
+  "last_reviewed": "2026-12-09",
   "cspell_ignore": [
     "Sakura",
     "Akaunting",
@@ -800,15 +800,17 @@
     {
       "id": "E049",
       "topic": "tooling",
-      "claim": "Jiff has \"no timeline\" for 1.0",
-      "source_label": "Jiff README",
-      "source_url": "https://github.com/BurntSushi/jiff",
-      "quote": "I don't currently have a timeline for a Jiff 1.0 release.",
-      "evidence": "\"I don't currently have a timeline for a Jiff 1.0 release.\" \"no timeline\" is a paraphrase, not a quote. Latest jiff on crates.io is 0.2.38 as of 31 Oct 2026.",
+      "claim": "Jiff had no 1.0 timeline when ADR-0003 was decided on 31 Oct 2026; Jiff 1.0.0 was published on 15 Nov 2026",
+      "source_label": "crates.io: jiff versions",
+      "source_url": "https://crates.io/crates/jiff/versions",
+      "fetch_url": "https://crates.io/api/v1/crates/jiff/versions?per_page=100",
+      "quote": null,
+      "evidence": "crates.io lists jiff 1.0.0 as published on 2026-11-15, and 1.1.1 as the latest version as of 9 Dec 2026. Until then the README said there was no timeline for 1.0 (checked on 1 Nov 2026; the README no longer has that sentence).",
       "check": null,
       "method": "fetched page",
-      "status": "quote corrected",
-      "verified_on": "2026-11-01"
+      "status": "verified",
+      "status_note": "as of 9 Dec 2026",
+      "verified_on": "2026-12-09"
     },
     {
       "id": "E050",
