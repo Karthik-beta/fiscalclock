@@ -64,10 +64,6 @@ impl<'de> Visitor<'de> for StrictVisitor {
         Ok(Value::String(v.into()))
     }
 
-    fn visit_string<E>(self, v: String) -> Result<Value, E> {
-        Ok(Value::String(v))
-    }
-
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Value, A::Error> {
         let mut out = Vec::new();
         while let Some(Strict(v)) = seq.next_element()? {
@@ -86,5 +82,42 @@ impl<'de> Visitor<'de> for StrictVisitor {
             out.insert(key, v);
         }
         Ok(Value::Object(out))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec;
+
+    use super::*;
+
+    // RFC 8259 section 3: the literal names are false, null and true.
+    #[test]
+    fn literal_names_parse_to_their_values() {
+        assert_eq!(parse("null"), Ok(Value::Null));
+        assert_eq!(parse("true"), Ok(Value::Bool(true)));
+        assert_eq!(parse("false"), Ok(Value::Bool(false)));
+        assert_eq!(
+            parse("[null, true, false]"),
+            Ok(Value::Array(vec![
+                Value::Null,
+                Value::Bool(true),
+                Value::Bool(false)
+            ]))
+        );
+    }
+
+    // RFC 8259 section 7: the escape \n is a line feed and \u0041 is "A".
+    #[test]
+    fn strings_parse_with_and_without_escapes() {
+        assert_eq!(parse(r#""FY""#), Ok(Value::String("FY".into())));
+        assert_eq!(parse(r#""a\nb""#), Ok(Value::String("a\nb".into())));
+        assert_eq!(parse(r#""\u0041""#), Ok(Value::String("A".into())));
+    }
+
+    #[test]
+    fn a_repeated_key_is_an_error() {
+        let err = parse(r#"{"year": 1, "year": 2}"#).unwrap_err();
+        assert!(err.contains(r#"duplicate key "year""#), "{err}");
     }
 }
