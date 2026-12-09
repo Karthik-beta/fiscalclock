@@ -22,5 +22,6 @@ Closes #
 - [ ] Documentation (README, spec, wiki) is updated where behaviour changed.
 - [ ] `CHANGELOG.md` has an entry under "Unreleased" for any user-visible change.
 - [ ] The checks in AGENTS.md that cover the change were run (for example `python -I scripts/check.py rust python`), and the description lists the commands and their results.
+- [ ] Workflow, install and file changes follow "Security scores" in AGENTS.md, and `python -I scripts/check_scores.py` passes.
 - [ ] Commits follow Conventional Commits and carry no AI or model attribution lines.
 - [ ] I have read every line of this change and can explain it; any AI assistance is described above.

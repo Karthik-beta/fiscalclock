@@ -219,6 +219,7 @@ GROUPS = {
         Step("local_links", ["lychee", "--config", "lychee.toml", "--no-progress", "--offline", Files(("*.md",))]),
     ],
     "links": [
+        Step("scores_online", [sys.executable, "-I", "scripts/check_scores.py", "--online"]),
         Step("lychee_md", ["lychee", "--config", "lychee.toml", "--no-progress", Files(("*.md",))]),
         Step("lychee_mdx", ["lychee", "--config", "lychee.toml", "--no-progress",
                             "--base-url", "https://fiscalclock.karthik.nz/", Files(("*.mdx",))]),
@@ -235,6 +236,7 @@ GROUPS = {
         Step("schema_dependabot", ["uvx", CHECK_JSONSCHEMA, "--builtin-schema", "vendor.dependabot",
                                    ".github/dependabot.yml"]),
         Step("zizmor", ["uvx", ZIZMOR, "--offline", ".github/workflows"]),
+        Step("scores", [sys.executable, "-I", "scripts/check_scores.py"]),
     ],
 }
 
