@@ -576,6 +576,19 @@ fn compare_years(cal: &FiscalCalendar, years: &[RefYear], definition: &Value, ta
             (ErrorCode::PeriodNotFound, "year"),
             "{n} under {definition}"
         );
+        // The hint names the numbers on either side of the gap, whatever its
+        // wording.
+        let numbers = window.iter().map(|y| y.number);
+        let before = numbers.clone().filter(|&m| m < n).max();
+        let after = numbers.filter(|&m| m > n).min();
+        if let (Some(before), Some(after)) = (before, after) {
+            let hint = e.hint.as_deref().unwrap_or_default();
+            let named: Vec<i32> = hint
+                .split(|c: char| !c.is_ascii_digit() && c != '-')
+                .filter_map(|s| s.parse().ok())
+                .collect();
+            assert_eq!(named, [before, after], "{hint}: {n} under {definition}");
+        }
         assert_eq!(
             cal.years(n, n).unwrap(),
             Vec::new(),

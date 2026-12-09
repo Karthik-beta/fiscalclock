@@ -509,7 +509,7 @@ fn stub_errors(structure: &Structure, ws: Weekday, prefix: &str, errors: &mut Ve
     let last_nominal = 7 * s.periods[n - 1] as i32;
     let interior: u32 = s.periods[1..n - 1].iter().sum();
     let (lo, hi) = (Date::civil(1, 1, 2), Date::MAX);
-    for y in -1..=10_001 {
+    for y in 1..=10_001 {
         let (start, end) = crate::timeline::fixed_bounds(s.month, s.day, s.short_month, y);
         if start < lo || end > hi {
             continue;
@@ -547,7 +547,7 @@ fn conflict_errors(structure: &Structure, ws: Weekday, prefix: &str, errors: &mu
     };
     let (lo, hi) = (Date::civil(1, 1, 2), Date::MAX);
     let mut years = Vec::new();
-    for y in -1..=10_001 {
+    for y in 1..=10_001 {
         let (start, end) = structure.bounds(ws, y);
         if start < lo || end > hi {
             continue;

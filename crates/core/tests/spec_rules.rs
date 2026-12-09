@@ -7,7 +7,7 @@ mod changes;
 mod common;
 
 use common::*;
-use fiscalclock::json;
+use fiscalclock::{Date, ErrorCode, Level, json};
 use serde_json::{Value, json};
 
 fn errors(out: &str) -> Vec<(String, String)> {
@@ -333,4 +333,70 @@ fn explain_names_the_history_entry_it_applies() {
     assert!(rule("2025-06-15").contains("exceptions.history[0].transition"));
     let regime = rule("2026-04-01");
     assert!(regime.contains("exceptions.history[0]") && !regime.contains(".transition"));
+}
+
+/// Two listed years of 420 days, longer than any rule-based year, each in
+/// four table periods of 100, 100, 100 and 120 days.
+fn long_table_years() -> Value {
+    let first = Date::from_ymd(2020, 1, 1).unwrap();
+    let iso = |days: i64| first.checked_add_days(days).unwrap().to_string();
+    let years: Vec<String> = [0, 420, 840].into_iter().map(iso).collect();
+    let mut periods = Vec::new();
+    for y in [0, 420] {
+        periods.extend([0, 100, 200, 300].into_iter().map(|c| iso(y + c)));
+    }
+    periods.push(iso(840));
+    json!({
+        "spec_version": 1,
+        "year": {"type": "table", "boundaries": years},
+        "week": {"starts_on": "monday", "numbering": "contains_start"},
+        "subdivision": {"type": "table", "boundaries": periods, "quarters": [1, 1, 1, 1]},
+        "naming": naming("start"),
+    })
+}
+
+/// `shift` reaches every period of the supported range: from the first
+/// period at each level to the last and back, and one step further is
+/// `OUT_OF_RANGE` (spec/api-v1.md, shift).
+#[test]
+fn shift_spans_the_whole_supported_range() {
+    for def in [
+        nrf(),
+        fixed_date(4, 1, None, "monday", &[3, 3, 3, 3], "start"),
+        long_table_years(),
+    ] {
+        let c = cal(&def);
+        let years: Vec<_> = (1..=10_000)
+            .filter_map(|n| c.period(Level::Year, n, None).ok())
+            .collect();
+        for level in [Level::Quarter, Level::Period, Level::Week] {
+            let all: Vec<_> = years
+                .iter()
+                .flat_map(|y| c.children(y, level).unwrap())
+                .collect();
+            let (first, last) = (&all[0], &all[all.len() - 1]);
+            let steps = all.len() as i64 - 1;
+            assert_eq!(&c.shift(first, steps).unwrap(), last, "{level:?} {def}");
+            assert_eq!(&c.shift(last, -steps).unwrap(), first, "{level:?} {def}");
+            let past = c.shift(first, steps + 1).unwrap_err();
+            assert_eq!(past.code, ErrorCode::OutOfRange, "{level:?} {def}");
+        }
+    }
+}
+
+/// A stub year whose anchor falls in the next calendar year (ADR-0024):
+/// period 1 of the year from 2024-11-01 ends on the Saturday nearest
+/// the last day of January 2025, a Friday, so on 2025-02-01, and period 2
+/// starts the next day.
+#[test]
+fn a_stub_anchor_can_fall_in_the_next_calendar_year() {
+    let mut def = fixed_date(11, 1, None, "sunday", &[3, 3, 3, 3], "start");
+    def["subdivision"] = json!({
+        "type": "week_pattern",
+        "periods": [13, 13, 13, 13],
+        "quarters": [1, 1, 1, 1],
+        "stub": {"anchor": {"month": 1, "day": "last", "rule": "nearest"}, "absorb": "first_and_last"}
+    });
+    let p = cal(&def).period(Level::Period, 2024, Some(2)).unwrap();
+    assert_eq!(p.start, d("2025-02-02"));
 }

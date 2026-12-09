@@ -289,6 +289,17 @@ fn out_of_range() {
         "OUT_OF_RANGE",
         "year",
     );
+    // Integers of either sign, even beyond i64, are years out of range, not
+    // arguments of the wrong type.
+    for year in [json!(-1), json!(u64::MAX)] {
+        assert_err(
+            &n,
+            "period",
+            json!({"level": "year", "year": year}),
+            "OUT_OF_RANGE",
+            "year",
+        );
+    }
     assert_err(
         &n,
         "shift",
@@ -404,6 +415,22 @@ fn period_not_found() {
         "PERIOD_NOT_FOUND",
         "index",
     );
+    // A year takes no index, so even an impossible one is the wrong argument,
+    // and an index that is not an integer has the wrong type at every level.
+    for (level, index, code) in [
+        ("year", json!(-1), "INVALID_ARGUMENT"),
+        ("week", json!(1.5), "INVALID_ARGUMENT"),
+        ("week", json!("1"), "INVALID_ARGUMENT"),
+        ("week", json!(-1), "PERIOD_NOT_FOUND"),
+    ] {
+        assert_err(
+            &n,
+            "period",
+            json!({"level": level, "year": 2023, "index": index}),
+            code,
+            "index",
+        );
+    }
     let missing = json!({"level": "week", "year": 2024, "index": 53});
     for (op, args) in [
         ("shift", json!({"period": missing, "n": 1})),
@@ -1375,4 +1402,14 @@ fn a_change_on_the_last_allowed_date_can_leave_the_last_regime_without_a_year() 
         "OUT_OF_RANGE",
         "to",
     );
+}
+
+#[test]
+fn timestamp_rejected_names_its_code_and_path() {
+    let out: Value = serde_json::from_str(&json::timestamp_rejected("date")).unwrap();
+    let errors = out["errors"].as_array().unwrap();
+    assert_eq!(errors.len(), 1, "{out}");
+    assert_eq!(errors[0]["code"], "TIMESTAMP_REJECTED");
+    assert_eq!(errors[0]["path"], "date");
+    assert!(!errors[0]["message"].as_str().unwrap().is_empty(), "{out}");
 }

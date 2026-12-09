@@ -185,6 +185,7 @@ fn anchored_subdivisions_match_the_day_walking_reference() {
                     walked.len(),
                     conflicts.len()
                 );
+                assert_whole_range(years, &definition);
                 refused += 1;
             }
         }
@@ -194,6 +195,39 @@ fn anchored_subdivisions_match_the_day_walking_reference() {
         compared >= 20 && refused >= 10,
         "{compared} compared, {refused} refused"
     );
+}
+
+/// The listed years all lie in the supported range, from 0001-01-02 to
+/// 9999-12-31, and repeat every 400 years: the Gregorian calendar repeats
+/// its dates and weekdays every 146,097 days, which is 20,871 weeks, so a year
+/// that conflicts has a twin 400 years away whenever that twin is in range.
+fn assert_whole_range(years: &[fiscalclock::RuleConflict], definition: &Value) {
+    const CYCLE: i64 = 146_097;
+    let (lo, hi) = (
+        Date::from_ymd(1, 1, 2).unwrap(),
+        Date::from_ymd(9999, 12, 31).unwrap(),
+    );
+    let starts: std::collections::HashSet<Date> = years.iter().map(|y| y.start).collect();
+    for y in years {
+        assert!(
+            y.start >= lo && y.end_exclusive <= hi,
+            "{y:?} under {definition}"
+        );
+        for shift in [-CYCLE, CYCLE] {
+            let (Some(start), Some(end)) = (
+                y.start.checked_add_days(shift),
+                y.end_exclusive.checked_add_days(shift),
+            ) else {
+                continue;
+            };
+            if start >= lo && end <= hi {
+                assert!(
+                    starts.contains(&start),
+                    "{start} missing, twin of {y:?}, under {definition}"
+                );
+            }
+        }
+    }
 }
 
 /// Children tile their parent at every level, weeks nest in periods, and

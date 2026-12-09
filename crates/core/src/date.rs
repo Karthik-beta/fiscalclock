@@ -251,3 +251,65 @@ impl FromStr for Date {
         Date::parse_iso(s).ok_or(ParseDateError)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use alloc::string::ToString;
+
+    use super::*;
+
+    #[test]
+    fn english_names() {
+        let months = [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ];
+        for (m, name) in (1..=12).zip(months) {
+            assert_eq!(month_name(m), name);
+        }
+        let titles = [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday",
+        ];
+        for (w, title) in WEEKDAYS.iter().zip(titles) {
+            assert_eq!(w.title(), title);
+        }
+    }
+
+    #[test]
+    fn parse_error_names_the_format() {
+        assert!(ParseDateError.to_string().contains("YYYY-MM-DD"));
+    }
+
+    // The day-count conversion is defined for every proleptic Gregorian year,
+    // including the years before 1 that fiscal-year arithmetic near
+    // 0001-01-01 steps into.
+    #[test]
+    fn civil_dates_round_trip_before_year_one() {
+        for (y, m, d) in [
+            (0, 2, 29),
+            (0, 3, 1),
+            (-1, 12, 31),
+            (-400, 1, 1),
+            (-401, 6, 15),
+        ] {
+            let date = Date::civil(y, m, d);
+            assert_eq!((date.year(), date.month(), date.day()), (y, m, d));
+        }
+    }
+}

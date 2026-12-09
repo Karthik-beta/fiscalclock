@@ -210,9 +210,6 @@ impl FiscalCalendar {
                     if 2 * held > total {
                         return Some(i64::from(y));
                     }
-                    if 2 * held == total {
-                        return None;
-                    }
                     from = next;
                 }
                 None

@@ -171,6 +171,19 @@ fn stub_years_match_the_day_walking_reference() {
                 Err(errors) => {
                     let codes: Vec<_> = errors.as_slice().iter().map(|e| e.code).collect();
                     assert_eq!(codes, [ErrorCode::StubOutOfBounds], "{definition}");
+                    // The year the message names lies in the supported range,
+                    // whose last full year ends by 9999-12-30.
+                    let message = &errors.as_slice()[0].message;
+                    let dates: Vec<Date> = message
+                        .split(|c: char| !c.is_ascii_digit() && c != '-')
+                        .filter_map(Date::parse_iso)
+                        .collect();
+                    assert_eq!(dates.len(), 2, "{message}");
+                    let (lo, hi) = (
+                        Date::from_ymd(1, 1, 2).unwrap(),
+                        Date::from_ymd(9999, 12, 30).unwrap(),
+                    );
+                    assert!(dates[0] >= lo && dates[1] <= hi, "{message}");
                     refused += 1;
                 }
             }
