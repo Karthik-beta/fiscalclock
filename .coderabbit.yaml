@@ -2,14 +2,17 @@
 # https://docs.coderabbit.ai/reference/configuration
 # https://coderabbit.ai/integrations/schema.v2.json
 #
+# cspell:ignore coderabbit
 # fiscalclock is reviewed on CodeRabbit's open-source plan. As of 4 Nov 2026,
 # https://docs.coderabbit.ai/management/plans lists that plan at 1 to 10 pull
 # request reviews per hour (more for repositories with more stars), 100 to 300
 # files per review and 25 chat messages per hour, and says repositories with
 # fewer than 10 stars must trigger reviews by hand with `@coderabbitai review`.
 # Each push to an open pull request counts as one review
-# (https://docs.coderabbit.ai/management/rate-limits), so the settings below
-# review only the opening push and skip generated files.
+# (https://docs.coderabbit.ai/management/rate-limits). The coderabbit
+# workflow asks for a review when a pull request opens and after each push,
+# because CodeRabbit's approval is required and a push dismisses it; the
+# settings below skip generated files.
 
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 language: en-GB
@@ -123,8 +126,7 @@ reviews:
     # apply once automatic reviews start.
     enabled: true
     drafts: false
-    # Re-reviewing every push would spend the hourly allowance. Ask for a
-    # fresh review with `@coderabbitai review` when one is wanted.
+    # The coderabbit workflow asks for a review after each push instead.
     auto_incremental_review: false
     ignore_title_keywords:
       - "WIP"
