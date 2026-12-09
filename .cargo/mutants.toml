@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# cargo-mutants settings (https://mutants.rs/), used by .github/workflows/mutants.yml.
+# Each exclusion is a mutant that cannot change behaviour, with the reason.
+exclude_re = [
+    # serde calls Visitor::expecting only to word an "invalid type" error, and
+    # deserialize_any never produces one for JSON input, so no test can see it.
+    'strict\.rs:.*StrictVisitor>::expecting',
+    # visit_unit returns Ok(Value::Null), and Value::default() is Value::Null,
+    # so the "Ok(Default::default())" mutant returns the same value.
+    'strict\.rs:.*StrictVisitor>::visit_unit -> .* with Ok\(Default::default\(\)\)',
+]
