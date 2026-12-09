@@ -281,3 +281,28 @@ impl fmt::Display for Errors {
 }
 
 impl core::error::Error for Errors {}
+
+#[cfg(test)]
+mod tests {
+    use alloc::string::ToString;
+    use alloc::vec;
+
+    use super::*;
+
+    #[test]
+    fn display_shows_code_path_and_message() {
+        assert_eq!(ErrorCode::OutOfRange.to_string(), "OUT_OF_RANGE");
+        let at = Error::new(ErrorCode::InvalidArgument, "date", "a message");
+        let bare = Error::new(ErrorCode::InvalidArgument, "", "another");
+        assert_eq!(at.to_string(), "INVALID_ARGUMENT at date: a message");
+        assert_eq!(bare.to_string(), "INVALID_ARGUMENT: another");
+        assert_eq!(
+            Errors::from(at.clone()).to_string(),
+            "INVALID_ARGUMENT at date: a message"
+        );
+        assert_eq!(
+            Errors(vec![at, bare]).to_string(),
+            "INVALID_ARGUMENT at date: a message; INVALID_ARGUMENT: another"
+        );
+    }
+}

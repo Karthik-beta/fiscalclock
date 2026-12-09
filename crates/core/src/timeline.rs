@@ -217,10 +217,7 @@ impl YearRule {
     /// Whether `date` is the first day of a fiscal year under this rule; for
     /// a table year, of one of its listed years.
     pub(crate) fn is_year_start(&self, week_start: Weekday, date: Date) -> bool {
-        match self {
-            YearRule::Table(b) => b[..b.len() - 1].binary_search(&date).is_ok(),
-            _ => self.bounds(week_start, self.key_of(week_start, date)).0 == date,
-        }
+        self.bounds(week_start, self.key_of(week_start, date)).0 == date
     }
 
     /// A hint naming the fiscal year boundaries around `date`.

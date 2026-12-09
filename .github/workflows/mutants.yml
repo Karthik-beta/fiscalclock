@@ -4,7 +4,8 @@
 # changes the code (for example a + to a -) and checks that a test fails.
 # A mutant that no test catches marks code whose behaviour the tests do not
 # pin down. A pull request that changes crates/core/src mutates only the
-# changed lines; a manual run mutates the whole core in 16 shards. This check
+# changed lines; a manual run mutates the whole core in 16 shards, or only the
+# mutants whose names match the `re` input. This check
 # is not required for merging: a missed mutant needs a person to judge it.
 name: mutants
 
@@ -12,6 +13,11 @@ on:
   pull_request:
     paths: ["crates/core/src/**", ".github/workflows/mutants.yml"]
   workflow_dispatch:
+    inputs:
+      re:
+        description: "Only the mutants whose names match this regular expression (cargo mutants --re). Empty: the whole core."
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -45,12 +51,16 @@ jobs:
             args+=(--in-diff pr.diff)
           else
             args+=(--shard "$SHARD/16")
+            if [ -n "$RE" ]; then
+              args+=(--re "$RE")
+            fi
           fi
           cargo mutants "${args[@]}"
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           SHARD: ${{ matrix.shard }}
+          RE: ${{ inputs.re }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

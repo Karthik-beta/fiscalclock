@@ -384,6 +384,24 @@ fn table_regimes_in_history() {
             ),
         ]
     );
+    // An entry whose table starts on its from is valid; one whose table
+    // starts after its from is not.
+    let mut d = fixed_date(7, 16, None, "monday", &[3, 3, 3, 3], "start");
+    d["exceptions"] = json!({"history": [{
+        "from": "2024-07-16",
+        "year": table_years()["year"].clone(),
+        "subdivision": table_years()["subdivision"].clone()
+    }]});
+    cal(&d);
+    d["exceptions"]["history"][0]["from"] = json!("2023-07-16");
+    let errors = errors_of(&d);
+    assert!(
+        errors.contains(&(
+            ErrorCode::ChangeNotOnBoundary,
+            "exceptions.history[0].from".into()
+        )),
+        "{errors:?}"
+    );
 }
 
 #[test]
@@ -527,6 +545,12 @@ fn invalid_template_cases() {
         ("quarter", "Q{pp} {yyyy}"),
         ("quarter", "FY{yyyy}"),
         ("week", "W{q} {yyyy}"),
+        // An index placeholder is allowed only at its own level, even when the
+        // template also has the one it needs (spec/definition-v1.md, Templates).
+        ("year", "P{pp} {yyyy}"),
+        ("year", "W{ww} {yyyy}"),
+        ("quarter", "Q{q} P{pp} {yyyy}"),
+        ("period", "P{pp} W{ww} {yyyy}"),
     ] {
         let mut d = nrf();
         d["naming"]["schemes"]["fy"]["templates"] = json!({ level: template });
@@ -1426,5 +1450,312 @@ fn era_checks() {
         &e,
         ErrorCode::InvalidValue,
         "naming.schemes.fy.eras.list[1].name",
+    );
+}
+
+/// The one error at `path` with `code`, for checks of its message or hint.
+fn error_at(def: &Value, code: ErrorCode, path: &str) -> fiscalclock::Error {
+    Definition::from_json(&def.to_string())
+        .unwrap_err()
+        .into_vec()
+        .into_iter()
+        .find(|e| e.code == code && e.path == path)
+        .unwrap_or_else(|| panic!("no {code} at {path}: {def}"))
+}
+
+fn words(text: &str) -> Vec<&str> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect()
+}
+
+#[test]
+fn an_anchor_day_text_other_than_last_is_an_invalid_value() {
+    let mut d = nrf();
+    d["year"]["anchor"]["day"] = json!("first");
+    only(&d, ErrorCode::InvalidValue, "year.anchor.day");
+}
+
+#[test]
+fn weeks_sum_mismatch_hint_gives_the_direction_and_count() {
+    // nrf's periods sum to 52; period 2 has 5 weeks.
+    for (weeks, verb, count) in [
+        (4, "add", "one"),
+        (3, "add", "2"),
+        (6, "remove", "one"),
+        (7, "remove", "2"),
+    ] {
+        let mut d = nrf();
+        d["subdivision"]["periods"][1] = json!(weeks);
+        let e = error_at(&d, ErrorCode::WeeksSumMismatch, "subdivision.periods");
+        let hint = e.hint.unwrap();
+        let w = words(&hint);
+        assert!(w.contains(&verb) && w.contains(&count), "{weeks}: {hint}");
+    }
+}
+
+#[test]
+fn scheme_names_follow_the_pattern() {
+    // spec/definition-v1.md, Naming: ^[a-z][a-z0-9_]{0,31}$.
+    for (name, valid) in [
+        ("fy_2", true),
+        ("fy2", true),
+        ("2fy", false),
+        ("_fy", false),
+        ("fy-x", false),
+    ] {
+        let mut d = nrf();
+        let body = d["naming"]["schemes"]["fy"].clone();
+        d["naming"]["schemes"] = json!({ name: body });
+        d["naming"]["default"] = json!(name);
+        if valid {
+            assert!(Definition::from_json(&d.to_string()).is_ok(), "{name}");
+        } else {
+            only(
+                &d,
+                ErrorCode::InvalidValue,
+                &format!("naming.schemes.{name}"),
+            );
+        }
+    }
+}
+
+#[test]
+fn era_years_reach_every_year_number_and_fit_32_bits() {
+    // With offset at its limit of 1,000,000,000, fiscal year 9999 is numbered
+    // 1,000,009,999 (spec/definition-v1.md, Naming), so an era can start there.
+    // Like year numbers, era years must fit a 32-bit integer.
+    let path = "naming.schemes.fy.eras.list[0].year_one";
+    for (year, valid) in [
+        (1_000_009_999i64, true),
+        (-1_000_009_999, true),
+        (2_147_483_648, false),
+    ] {
+        let mut d = nrf();
+        d["naming"]["schemes"]["fy"]["eras"] = json!({"year_one": "1", "list": [
+            {"name": "A", "year_one": year, "first_year": year.max(1_000_009_999)}
+        ]});
+        if valid {
+            assert!(Definition::from_json(&d.to_string()).is_ok(), "{year}");
+        } else {
+            assert!(
+                errors_of(&d).contains(&(ErrorCode::InvalidValue, path.into())),
+                "{year}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_non_integer_number_is_named_as_such() {
+    // The wording is not API; the message tells 1.5 from 2.
+    for (value, non_integer) in [(json!(1.5), true), (json!(2), false)] {
+        let mut d = nrf();
+        d["week"]["starts_on"] = value.clone();
+        let e = error_at(&d, ErrorCode::InvalidType, "week.starts_on");
+        assert_eq!(
+            e.message.contains("non-integer"),
+            non_integer,
+            "{value}: {}",
+            e.message
+        );
+    }
+}
+
+#[test]
+fn reserved_stub_hint_points_to_week_pattern() {
+    let mut d = fixed_date(1, 1, None, "monday", &[3, 3, 3, 3], "start");
+    d["subdivision"]["stub"] = json!({});
+    let e = error_at(&d, ErrorCode::UnsupportedFeature, "subdivision.stub");
+    assert!(e.hint.unwrap().contains("week_pattern"));
+}
+
+#[test]
+fn month_start_day_mismatch_names_the_transition_and_the_day() {
+    // pg: a calendar_months transition from 2024-07-01, with from 2025-04-01.
+    let path = "exceptions.history[0].transition.subdivision.month_start_day";
+    let mut d = changes::pg();
+    d["exceptions"]["history"][0]["transition"]["subdivision"]["month_start_day"] = json!(2);
+    let e = error_at(&d, ErrorCode::SubdivisionYearMismatch, path);
+    assert!(
+        e.message.contains("2024-07-01") && e.message.contains("2025-03-31"),
+        "{}",
+        e.message
+    );
+    assert_eq!(
+        words(e.hint.as_deref().unwrap()).last(),
+        Some(&"1"),
+        "{e:?}"
+    );
+    // Dates on different days of the month: no single day fits.
+    d["exceptions"]["history"][0]["transition"]["start"] = json!("2024-07-02");
+    d["exceptions"]["history"][0]["transition"]["subdivision"]["month_start_day"] = json!(1);
+    let e = error_at(&d, ErrorCode::SubdivisionYearMismatch, path);
+    assert!(!e.hint.unwrap().chars().any(|c| c.is_ascii_digit()));
+}
+
+fn dates_in(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_ascii_digit() && c != '-')
+        .filter(|w| fiscalclock::Date::parse_iso(w).is_some())
+        .map(String::from)
+        .collect()
+}
+
+#[test]
+fn table_boundary_hints_name_the_years_around_it() {
+    // table_years lists fiscal years from 2024-07-16 to 2027-07-16.
+    for (k, entry, named) in [
+        (0, "2024-07-17", ["2024-07-16", "2025-07-17"]),
+        (0, "2024-07-15", ["2024-07-16", "2027-07-16"]),
+        (6, "2027-07-18", ["2024-07-16", "2027-07-16"]),
+    ] {
+        let mut d = table_years();
+        d["subdivision"]["boundaries"][k] = json!(entry);
+        let e = error_at(
+            &d,
+            ErrorCode::SubdivisionYearMismatch,
+            &format!("subdivision.boundaries[{k}]"),
+        );
+        let mut dates = dates_in(e.hint.as_deref().unwrap());
+        dates.retain(|d| d != entry);
+        assert_eq!(dates, named, "{entry}: {e:?}");
+    }
+}
+
+#[test]
+fn a_table_subdivision_cannot_start_where_the_year_table_ends() {
+    let mut d = table_years();
+    d["subdivision"]["boundaries"] = json!(["2027-07-17", "2027-12-01"]);
+    d["subdivision"]["quarters"] = json!([1]);
+    assert_eq!(
+        errors_of(&d),
+        [
+            (
+                ErrorCode::SubdivisionYearMismatch,
+                "subdivision.boundaries[0]".into()
+            ),
+            (
+                ErrorCode::SubdivisionYearMismatch,
+                "subdivision.boundaries[1]".into()
+            ),
+        ]
+    );
+}
+
+/// Errors at the first and last fiscal years of the supported range, which
+/// runs from 0001-01-02 to 9999-12-31 (spec/definition-v1.md). 0001-01-02 was
+/// a Tuesday and 9999-12-31 a Friday.
+#[test]
+fn year_checks_reach_the_ends_of_the_supported_range() {
+    // A stub period 1 that ends by 20 March is at least 11 days short of its
+    // 13 weeks in every year, so the first fiscal year of the range is named.
+    for (day, first) in [
+        (1, ["0002-01-01", "0002-12-31"]),
+        (2, ["0001-01-02", "0002-01-01"]),
+    ] {
+        let mut d = fixed_date(1, day, None, "sunday", &[3, 3, 3, 3], "start");
+        d["subdivision"] = json!({
+            "type": "week_pattern",
+            "periods": [13, 13, 13, 13],
+            "quarters": [1, 1, 1, 1],
+            "stub": {"anchor": {"month": 3, "day": 20, "rule": "last"}, "absorb": "first_and_last"}
+        });
+        let e = error_at(&d, ErrorCode::StubOutOfBounds, "subdivision.stub");
+        assert_eq!(dates_in(&e.message), first, "{}", e.message);
+    }
+    // Quarters that end in early December conflict with a year that ends in
+    // early January, in every year, so the first and last years are listed.
+    for (starts_on, month, day, first, last) in [
+        ("tuesday", 1, json!(1), "0001-01-02", None),
+        ("friday", 12, json!("last"), "", Some("9999-12-31")),
+    ] {
+        let d = json!({
+            "spec_version": 1,
+            "year": {"type": "week_based", "anchor": {"edge": "start", "month": month, "day": day, "rule": "first"}},
+            "week": {"starts_on": starts_on, "numbering": "contains_start"},
+            "subdivision": {"type": "anchored", "months": [3, 6, 9, 12], "anchor": {"day": 1, "rule": "first"}, "quarters": [1, 1, 1, 1]},
+            "naming": naming("start")
+        });
+        let e = error_at(&d, ErrorCode::RuleConflict, "subdivision.anchor");
+        let Some(Details::Conflicts(years)) = &e.details else {
+            panic!("no years: {e:?}");
+        };
+        if !first.is_empty() {
+            assert_eq!(years[0].start.to_string(), first);
+        }
+        if let Some(last) = last {
+            assert_eq!(years[years.len() - 1].end_exclusive.to_string(), last);
+        }
+    }
+}
+
+/// Period 1 ends at the first anchor on or after the year's first day
+/// (ADR-0033), even when that anchor is the day after it, and not at one
+/// the day before. Both definitions conflict in every year, and the detail
+/// that shows where the last period ends is checked. Weeks start on Monday;
+/// 2019-01-07, 2019-10-14, 2023-01-02 and 2024-10-07 were Mondays, and
+/// 2019-10-14 and 2024-10-07 the first Mondays on or after 8 October 2019 and
+/// 1 October 2024.
+#[test]
+fn the_first_anchor_is_the_first_on_or_after_the_year_start() {
+    for (year_day, sub_day, start, sub_end) in [
+        // The year from 2019-01-07: 8 January is the next day, so the
+        // anchors are 8 January to 8 October 2019.
+        (1, 8, "2019-01-07", "2019-10-14"),
+        // The year from 2023-01-02: 1 January 2023 is the day before, so the
+        // anchors are 1 January to 1 October 2024.
+        (2, 1, "2023-01-02", "2024-10-07"),
+    ] {
+        let d = json!({
+            "spec_version": 1,
+            "year": {"type": "week_based", "anchor": {"edge": "start", "month": 1, "day": year_day, "rule": "first"}},
+            "week": {"starts_on": "monday", "numbering": "contains_start"},
+            "subdivision": {"type": "anchored", "months": [1, 4, 7, 10], "anchor": {"day": sub_day, "rule": "first"}, "quarters": [1, 1, 1, 1]},
+            "naming": naming("start")
+        });
+        let e = error_at(&d, ErrorCode::RuleConflict, "subdivision.anchor");
+        let Some(Details::Conflicts(years)) = &e.details else {
+            panic!("no years: {e:?}");
+        };
+        let year = years.iter().find(|y| y.start.to_string() == start).unwrap();
+        assert_eq!(
+            year.subdivision_end_exclusive
+                .map(|d| d.to_string())
+                .as_deref(),
+            Some(sub_end),
+            "{year:?}"
+        );
+    }
+}
+
+/// A change can fall on the first day of the table that the rule before it
+/// lists, and one before that table is outside it; the hint gives the range
+/// of boundaries, 2024-07-16 to 2027-07-17 for table_years.
+#[test]
+fn a_change_falls_inside_the_previous_rules_table() {
+    let mut d = table_years();
+    d["exceptions"] = json!({"history": [{
+        "from": "2024-07-16",
+        "year": {"type": "fixed_date", "start": {"month": 7, "day": 16}},
+        "subdivision": {"type": "calendar_months", "month_start_day": 16, "quarters": [3, 3, 3, 3]}
+    }]});
+    cal(&d);
+    d["exceptions"]["history"][0]["from"] = json!("2023-07-16");
+    let e = error_at(
+        &d,
+        ErrorCode::ChangeNotOnBoundary,
+        "exceptions.history[0].from",
+    );
+    let mut dates = dates_in(e.hint.as_deref().unwrap());
+    dates.dedup();
+    assert_eq!(
+        dates.first().map(String::as_str),
+        Some("2024-07-16"),
+        "{e:?}"
+    );
+    assert_eq!(
+        dates.last().map(String::as_str),
+        Some("2027-07-17"),
+        "{e:?}"
     );
 }
