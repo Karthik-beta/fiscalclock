@@ -1,0 +1,30 @@
+---
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+import Default from "@astrojs/starlight/components/Footer.astro";
+---
+
+<Default />
+<p class="author">
+  fiscalclock is built and maintained by <a href="https://karthik.nz/">Karthik Parameshwara</a>
+</p>
+
+<style>
+  .author {
+    margin-top: var(--fc-space-4);
+    color: var(--fc-color-text-muted);
+    font-size: var(--fc-type-small-font-size);
+    line-height: var(--fc-type-small-line-height);
+  }
+
+  a {
+    color: var(--fc-color-accent-default);
+    text-decoration-line: underline;
+    text-decoration-thickness: var(--fc-border-width-thin);
+    text-underline-offset: 0.2em;
+  }
+
+  a:hover {
+    text-decoration-thickness: var(--fc-border-width-thick);
+  }
+</style>
