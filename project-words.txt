@@ -52,3 +52,4 @@ libfuzzer
 Fuzzer
 printf
 sharding
+cyclonedx

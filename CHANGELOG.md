@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Consumer-side type checks in CI: `bindings/python/typecheck/usage.py` with `mypy --strict`, and `bindings/js/typecheck/usage.ts` under `nodenext`, `bundler` and `node10` resolution (`npm run typecheck`), each with lines that must fail. `scripts/check_binding_types.py` checks that the bindings' error codes, levels and dimension columns equal the Rust core's.
 - Website: a "Compared with other tools" page on when pandas FY5253 offsets, dbt-date, the fiscalyear package or Power BI fit better than fiscalclock, with the source for each point.
+- The npm package includes `dist/fiscalclock.cdx.json`, a CycloneDX SBOM of the Rust crates compiled into its WebAssembly, as each Python wheel already includes the SBOM maturin writes.
 - Each GitHub release includes `fiscalclock-<version>.sigstore.json`, the Sigstore-signed bundle of the release files' build provenance attestation, so `gh attestation verify --bundle` can check a file against it.
 - Website: a "Common calendars" section with pages for an April to March financial year, a 4-4-5 calendar and the 4-5-4 retail calendar, each with a definition and tested examples in Python, JavaScript and Rust.
 - Website: the playground downloads the fiscal year it draws as a date dimension CSV, one row per day, from the `dimension_csv` operation running in the browser.

@@ -248,6 +248,13 @@ jobs:
           version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
           test -n "$version"
           cargo install wasm-bindgen-cli --version "$version" --locked
+      # The tarball carries an SBOM of the Rust crates compiled into its
+      # WebAssembly, as each wheel carries the one maturin writes. With
+      # SOURCE_DATE_EPOCH set, cargo-cyclonedx writes the same bytes each time.
+      - name: Install cargo-cyclonedx
+        run: cargo install cargo-cyclonedx --version 0.5.10 --locked
+      - name: Date the build from the commit
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
@@ -258,6 +265,8 @@ jobs:
           npm ci
           npm run build
           npm test
+          cargo cyclonedx -f json --target wasm32-unknown-unknown --spec-version 1.5 --no-build-deps --override-filename fiscalclock.cdx -q
+          mv fiscalclock.cdx.json dist/
           mkdir -p ../../npm-dist
           npm pack --pack-destination ../../npm-dist
       - name: A rebuild from an empty target folder packs identical bytes
@@ -265,9 +274,12 @@ jobs:
         run: |
           rm -rf ../../target
           npm run build
+          cargo cyclonedx -f json --target wasm32-unknown-unknown --spec-version 1.5 --no-build-deps --override-filename fiscalclock.cdx -q
+          mv fiscalclock.cdx.json dist/
           mkdir -p ../../npm-rebuild
           npm pack --pack-destination ../../npm-rebuild
           cmp ../../npm-dist/fiscalclock-*.tgz ../../npm-rebuild/fiscalclock-*.tgz
+          tar -tzf ../../npm-dist/fiscalclock-*.tgz | grep -qx package/dist/fiscalclock.cdx.json
       - name: npm accepts the tarball
         # npm refuses even a dry run of a version it already has (npm 11.7.0,
         # checked on 3 Nov 2026), so only tag runs, whose version is new, can
