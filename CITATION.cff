@@ -5,10 +5,14 @@ type: software
 authors:
   - family-names: Parameshwara
     given-names: Karthik
-version: "0.2.0"
-date-released: "2026-11-15"
+version: "0.3.0"
+date-released: "2026-12-06"
 repository-code: "https://github.com/Karthik-beta/fiscalclock"
 url: "https://fiscalclock.karthik.nz"
+identifiers:
+  - type: swh
+    value: "swh:1:snp:971ac5d0995eab23ac5eeadac1c3c8d137730832"
+    description: "Software Heritage archive snapshot of the repository, 8 December 2026"
 license:
   - MIT
   - Apache-2.0
