@@ -1,7 +1,7 @@
 {
   "best_practices:baseline_1_percent": 100,
   "best_practices:baseline_2_percent": 100,
-  "best_practices:baseline_3_percent": 90,
+  "best_practices:baseline_3_percent": 95,
   "best_practices:gold_percent": 74,
   "best_practices:level": 2,
   "best_practices:passing_percent": 100,
