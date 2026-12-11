@@ -1,0 +1,371 @@
+name: build
+
+# Builds, tests and, on a tag, attests every release file. release.yml calls
+# this reusable workflow, so the build provenance names this file as its
+# signer: the job that signs runs only the steps written here, which the
+# workflow that calls it cannot change (SLSA Build Level 3, RELEASING.md).
+
+on:
+  workflow_call:
+
+permissions: {}
+env:
+  CARGO_TERM_COLOR: always
+  MATURIN_VERSION: "1.15.0"
+  # Reproducible Windows wheels: /Brepro puts a content hash where the linker
+  # writes a timestamp, and /DEBUG:NONE drops the PDB reference, whose
+  # identifier changes with the linker's temporary files (RELEASING.md).
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C link-arg=/Brepro -C link-arg=/DEBUG:NONE"
+  PUBLISH: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Every manifest states the tagged version
+        run: python3 -I scripts/check_versions.py ${TAG:+"$TAG"}
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        with:
+          tool: cargo-semver-checks@0.52.0
+      # Compares the crate's public API with the latest release on crates.io and
+      # fails when a change needs a larger version bump than Cargo.toml states.
+      # Under 0.x a breaking change needs a minor bump (0.3 to 0.4).
+      - name: The Rust public API change fits the version bump
+        run: cargo semver-checks check-release -p fiscalclock
+      - name: The tagged commit is on main
+        if: env.PUBLISH == 'true'
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: The changelog has a section for this version
+        if: env.PUBLISH == 'true'
+        run: python3 -I scripts/release_notes.py "$GITHUB_REF_NAME" > /dev/null
+      - name: ci and docs passed on the tagged commit
+        if: env.PUBLISH == 'true'
+        run: |
+          for workflow in ci.yml docs.yml; do
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq .total_count)
+            if [ "$passed" -eq 0 ]; then
+              echo "::error::$workflow has no successful run for $GITHUB_SHA. Wait for it to pass, or re-run that commit's run (gh run rerun), then re-run this job."
+              exit 1
+            fi
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  crate:
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      rust: ${{ steps.rust.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        id: rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+      - name: Package and verify the crate
+        run: cargo package -p fiscalclock --locked
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crate
+          path: target/package/fiscalclock-*.crate
+          if-no-files-found: error
+
+  wheels:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # free_threaded names the 3.14t interpreter inside the build container:
+          # the manylinux images ship one under /opt/python, and the musl
+          # cross images use maturin's bundled interpreter configuration.
+          - {name: linux-x86_64, os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, manylinux: "2_28", free_threaded: /opt/python/cp314-cp314t/bin/python}
+          - {name: linux-aarch64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, manylinux: "2_28", free_threaded: /opt/python/cp314-cp314t/bin/python}
+          - {name: musllinux-x86_64, os: ubuntu-24.04, target: x86_64-unknown-linux-musl, manylinux: musllinux_1_2, free_threaded: python3.14t}
+          - {name: musllinux-aarch64, os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, manylinux: musllinux_1_2, free_threaded: python3.14t}
+          - {name: macos-x86_64, os: macos-15-intel, target: x86_64-apple-darwin}
+          - {name: macos-arm64, os: macos-15, target: aarch64-apple-darwin}
+          - {name: windows-x64, os: windows-2025, target: x86_64-pc-windows-msvc}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: ${{ !matrix.manylinux }}
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: ${{ !matrix.manylinux }}
+        id: free-threaded
+        with:
+          python-version: "3.14t"
+      # The commit time stamps the SBOM that maturin puts in each wheel.
+      # maturin-action passes only some variables into its build container,
+      # so docker-options passes this one.
+      - name: Date the build from the commit
+        shell: bash
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: Stable-ABI wheel for CPython 3.10 and later
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: ${{ env.MATURIN_VERSION }}
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux || 'off' }}
+          docker-options: -e SOURCE_DATE_EPOCH
+          args: --release --locked --out dist --manifest-path bindings/python/Cargo.toml
+      - name: Wheel for free-threaded CPython 3.14
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: ${{ env.MATURIN_VERSION }}
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux || 'off' }}
+          docker-options: -e SOURCE_DATE_EPOCH
+          args: >-
+            --release --locked --out dist --manifest-path bindings/python/Cargo.toml
+            --no-default-features
+            --interpreter ${{ matrix.free_threaded || steps.free-threaded.outputs.python-path }}
+      # Reproducible build check: both wheels again from an empty target
+      # folder must give the same bytes. The Linux builds run in a container
+      # as root, so removing their output needs sudo.
+      - name: Remove the build output
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo rm -rf target; else rm -rf target; fi
+      - name: Rebuild the stable-ABI wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: ${{ env.MATURIN_VERSION }}
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux || 'off' }}
+          docker-options: -e SOURCE_DATE_EPOCH
+          args: --release --locked --out rebuild --manifest-path bindings/python/Cargo.toml
+      - name: Rebuild the free-threaded wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: ${{ env.MATURIN_VERSION }}
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux || 'off' }}
+          docker-options: -e SOURCE_DATE_EPOCH
+          args: >-
+            --release --locked --out rebuild --manifest-path bindings/python/Cargo.toml
+            --no-default-features
+            --interpreter ${{ matrix.free_threaded || steps.free-threaded.outputs.python-path }}
+      - name: The rebuilt wheels are identical, byte for byte
+        shell: bash
+        run: |
+          test "$(ls dist)" = "$(ls rebuild)"
+          for f in dist/*.whl; do cmp "$f" "rebuild/${f#dist/}"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheels-${{ matrix.name }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  sdist:
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: ${{ env.MATURIN_VERSION }}
+          command: sdist
+          args: --out dist --manifest-path bindings/python/Cargo.toml
+      - uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1.51.0
+        with:
+          maturin-version: ${{ env.MATURIN_VERSION }}
+          command: sdist
+          args: --out rebuild --manifest-path bindings/python/Cargo.toml
+      - name: The rebuilt sdist is identical, byte for byte
+        run: cmp dist/*.tar.gz rebuild/*.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  npm:
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --target wasm32-unknown-unknown
+          rustup default stable
+      - name: Install wasm-bindgen-cli at the version in Cargo.lock
+        run: |
+          version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
+          test -n "$version"
+          cargo install wasm-bindgen-cli --version "$version" --locked
+      # The tarball carries an SBOM of the Rust crates compiled into its
+      # WebAssembly, as each wheel carries the one maturin writes. With
+      # SOURCE_DATE_EPOCH set, cargo-cyclonedx writes the same bytes each time.
+      - name: Install cargo-cyclonedx
+        run: cargo install cargo-cyclonedx --version 0.5.10 --locked
+      - name: Date the build from the commit
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Build, test and pack
+        working-directory: bindings/js
+        run: |
+          npm ci
+          npm run build
+          npm test
+          cargo cyclonedx -f json --target wasm32-unknown-unknown --spec-version 1.5 --no-build-deps --override-filename fiscalclock.cdx -q
+          mv fiscalclock.cdx.json dist/
+          mkdir -p ../../npm-dist
+          npm pack --pack-destination ../../npm-dist
+      - name: A rebuild from an empty target folder packs identical bytes
+        working-directory: bindings/js
+        run: |
+          rm -rf ../../target
+          npm run build
+          cargo cyclonedx -f json --target wasm32-unknown-unknown --spec-version 1.5 --no-build-deps --override-filename fiscalclock.cdx -q
+          mv fiscalclock.cdx.json dist/
+          mkdir -p ../../npm-rebuild
+          npm pack --pack-destination ../../npm-rebuild
+          cmp ../../npm-dist/fiscalclock-*.tgz ../../npm-rebuild/fiscalclock-*.tgz
+          tar -tzf ../../npm-dist/fiscalclock-*.tgz | grep -qx package/dist/fiscalclock.cdx.json
+      - name: npm accepts the tarball
+        # npm refuses even a dry run of a version it already has (npm 11.7.0,
+        # checked on 3 Nov 2026), so only tag runs, whose version is new, can
+        # check this before anything is published.
+        if: env.PUBLISH == 'true'
+        run: npm publish --dry-run --access public ./npm-dist/fiscalclock-*.tgz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm
+          path: npm-dist/*.tgz
+          if-no-files-found: error
+
+  smoke:
+    needs: [crate, wheels, sdist, npm]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            .github/requirements
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artefacts
+          merge-multiple: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.10"
+      # Each install below names the file it installs: pip download picks the
+      # wheel for this platform from the local artefacts, and nothing comes
+      # from an index except the hash-locked build backend.
+      - name: The built wheel installs and works on CPython 3.10
+        run: |
+          python -m pip download --no-index --find-links artefacts --only-binary :all: --no-deps -d picked fiscalclock
+          python -m pip install picked/*.whl
+          python -I scripts/smoke.py
+      - name: The sdist builds from source and works on CPython 3.10
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          python -m pip install --require-hashes -r .github/requirements/maturin.txt
+          python -m pip wheel --no-build-isolation --no-deps -w from-sdist artefacts/fiscalclock-*.tar.gz
+          python -m pip install --force-reinstall from-sdist/*.whl
+          python -I scripts/smoke.py
+      - name: The musllinux wheel installs and works on Alpine Linux
+        if: runner.os == 'Linux'
+        run: >-
+          docker run --rm -v "$PWD:/work" -w /work python:3.10-alpine
+          sh -c "pip download --no-index --find-links artefacts --only-binary :all: --no-deps -d /tmp/picked fiscalclock && pip install /tmp/picked/*.whl && python -I scripts/smoke.py"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14t"
+      - name: The built free-threaded wheel installs and keeps the GIL disabled on CPython 3.14t
+        run: |
+          python -m pip download --no-index --find-links artefacts --only-binary :all: --no-deps -d picked-314t fiscalclock
+          python -m pip install picked-314t/*.whl
+          python -c "import sys, sysconfig; assert sysconfig.get_config_var('Py_GIL_DISABLED'), sys.version"
+          python -I scripts/smoke.py
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: The packed npm tarball installs and works on Node.js 22
+        run: |
+          # The package has no dependencies, so unpacking it where npm would
+          # install it is the same install, from the tarball that was built.
+          mkdir -p smoke-npm/node_modules/fiscalclock
+          cd smoke-npm
+          tar -xzf ../artefacts/fiscalclock-*.tgz --strip-components=1 -C node_modules/fiscalclock
+          node ../scripts/smoke.mjs
+
+  attest:
+    needs: smoke
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artefacts
+          merge-multiple: true
+      - name: List artefacts
+        run: ls -l artefacts
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        id: attest
+        with:
+          subject-path: artefacts/*
+      # The signed Sigstore bundle goes on the GitHub release, so the release can be verified offline.
+      # The same bundle as JSON lines, the name SLSA tools and OpenSSF Scorecard read as provenance.
+      - name: Name the attestation bundle after the release
+        run: |
+          cp "$BUNDLE" "fiscalclock-${GITHUB_REF_NAME#v}.sigstore.json"
+          jq -c . "$BUNDLE" > "fiscalclock-${GITHUB_REF_NAME#v}.intoto.jsonl"
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sigstore-bundle
+          path: |
+            fiscalclock-*.sigstore.json
+            fiscalclock-*.intoto.jsonl
+          if-no-files-found: error
