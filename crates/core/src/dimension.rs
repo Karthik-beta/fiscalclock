@@ -8,7 +8,7 @@ use crate::calendar::{FiscalCalendar, Level, Location};
 use crate::date::{Date, Weekday};
 use crate::error::Error;
 use crate::json::{write_date, write_list, write_str};
-use crate::timeline::{FiscalYear, Key, add_counts};
+use crate::timeline::{FiscalYear, add_counts};
 
 /// One day of the date dimension.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -130,17 +130,17 @@ impl FiscalCalendar {
     pub fn dimension(&self, start: Date, end_exclusive: Date) -> Result<Vec<DimensionRow>, Error> {
         let days = self.dimension_span(start, end_exclusive)?;
         let mut rows = Vec::with_capacity(days as usize);
-        // The counts before the current fiscal year: days are consecutive, so
-        // each later fiscal year adds the one before it.
-        let mut before: Option<(Key, [u32; 4], [u32; 4])> = None;
+        // The previous row's fiscal year and the counts before it. Days are
+        // consecutive, so a new fiscal year follows the previous one.
+        let mut previous: Option<(FiscalYear<'_>, [u32; 4])> = None;
         for d in 0..days {
             let (fy, location) = self.locate_in(start.add(d), "start")?;
-            let base = match before {
-                Some((key, base, _)) if key == fy.key => base,
-                Some((key, _, next)) if key.0 + 1 == fy.key.0 => next,
-                _ => self.timeline.counts_before(fy.key),
+            let base = match previous {
+                Some((prev, base)) if prev.key == fy.key => base,
+                Some((prev, base)) => add_counts(base, &prev),
+                None => self.timeline.counts_before(fy.key),
             };
-            before = Some((fy.key, base, add_counts(base, &fy)));
+            previous = Some((fy, base));
             let labels = self
                 .label_slots()
                 .map(|(s, l)| self.label_for(s, l, &location, &fy))
