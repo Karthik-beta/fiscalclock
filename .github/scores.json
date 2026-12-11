@@ -1,7 +1,7 @@
 {
   "best_practices:baseline_1_percent": 100,
   "best_practices:baseline_2_percent": 100,
-  "best_practices:baseline_3_percent": 86,
+  "best_practices:baseline_3_percent": 90,
   "best_practices:gold_percent": 74,
   "best_practices:level": 2,
   "best_practices:passing_percent": 100,
@@ -19,7 +19,7 @@
   "scorecard:Maintained": 0,
   "scorecard:Packaging": 10,
   "scorecard:Pinned-Dependencies": 10,
-  "scorecard:SAST": 9,
+  "scorecard:SAST": 10,
   "scorecard:Security-Policy": 10,
   "scorecard:Signed-Releases": 10,
   "scorecard:Token-Permissions": 10,
