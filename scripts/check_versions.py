@@ -115,6 +115,7 @@ def main():
         "bindings/js/Cargo.toml": toml("bindings/js/Cargo.toml")["package"]["version"],
         "bindings/js/package.json": json.loads((ROOT / "bindings/js/package.json").read_text(encoding="utf-8"))["version"],
         "bindings/js/package-lock.json": json.loads((ROOT / "bindings/js/package-lock.json").read_text(encoding="utf-8"))["version"],
+        "CITATION.cff": re.search(r'^version: "([^"]+)"', (ROOT / "CITATION.cff").read_text(encoding="utf-8"), re.M)[1],
     }
     init = (ROOT / "bindings/python/python/fiscalclock/__init__.py").read_text(encoding="utf-8")
     declared = re.search(r'^__version__ = "([^"]+)"', init, re.M)
