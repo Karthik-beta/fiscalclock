@@ -45,7 +45,7 @@ PINS = {
     ],
     "maturin": [
         (".github/requirements/maturin.txt", r"^maturin==(\S+) "),
-        (".github/workflows/release.yml", MATURIN_ENV),
+        (".github/workflows/build.yml", MATURIN_ENV),
         ("AGENTS.md", r"needs maturin (\d+\.\d+\.\d+)"),
     ],
     "mypy": [

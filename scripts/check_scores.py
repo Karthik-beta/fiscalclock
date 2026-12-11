@@ -51,7 +51,8 @@ CITED = {
 }
 BINARY = re.compile(r"\.(exe|dll|so|dylib|a|o|obj|lib|jar|class|war|pyc|pyo|whl|egg|wasm|deb|rpm|msi|apk|bin|elf)$", re.I)
 USES = re.compile(r"^\s*-?\s*uses:\s*([^\s#]+)")
-PINNED_USES = re.compile(r"^(\./|docker://\S+@sha256:[0-9a-f]{64}$|[^@\s]+@[0-9a-f]{40}$)")
+# Local references, as Scorecard reads them: "./" or GitHub's self-repository "$/".
+PINNED_USES = re.compile(r"^(\./|\$/|docker://\S+@sha256:[0-9a-f]{64}$|[^@\s]+@[0-9a-f]{40}$)")
 PIP = re.compile(r"\bpip3?\s+install\b")
 PIP_PINNED = re.compile(r"--require-hashes|--no-index|(?:^|\s)\S+\.whl\b")
 UNPINNED = [
@@ -157,6 +158,7 @@ def self_test():
     assert len(check_workflow("on: push\n")) == 1
     assert len(check_workflow("permissions:\n  contents: write\n")) == 1
     assert len(check_workflow("permissions: {}\n      - uses: actions/checkout@v4\n")) == 1
+    assert check_workflow("permissions: {}\n    uses: $/.github/workflows/build.yml\n") == []
     assert len(check_workflow("permissions: {}\n        run: pip install maturin\n")) == 1
     assert check_workflow("permissions: {}\n        run: pip install --require-hashes -r r.txt\n") == []
     assert check_workflow("permissions: {}\n        run: python -m pip install picked/*.whl\n") == []
