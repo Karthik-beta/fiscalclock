@@ -264,6 +264,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.packages == 'true'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # Codecov upload with GitHub OIDC; no stored token
     env:
       MIN_LINES: "95"
       MIN_BRANCHES: "87"
@@ -291,6 +294,18 @@ jobs:
           assert lines >= float(os.environ["MIN_LINES"]), f"line coverage below {os.environ['MIN_LINES']}%"
           assert branches >= float(os.environ["MIN_BRANCHES"]), f"branch coverage below {os.environ['MIN_BRANCHES']}%"
           EOF
+      # The README badge shows main's coverage, so only pushes to main upload;
+      # pull requests from forks get no OIDC token.
+      - name: Coverage report for Codecov
+        if: github.event_name == 'push'
+        run: cargo +"$FUZZ_NIGHTLY" llvm-cov report -p fiscalclock --branch --lcov --output-path lcov.info
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        if: github.event_name == 'push'
+        with:
+          use_oidc: true
+          files: lcov.info
+          disable_search: true
+          fail_ci_if_error: true
 
   # SECURITY.md#handling-security-findings: a pull request may not add or
   # update a dependency with a known vulnerability of moderate severity or
