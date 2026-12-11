@@ -9,6 +9,7 @@
 [![CI](https://github.com/Karthik-beta/fiscalclock/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Karthik-beta/fiscalclock/actions/workflows/ci.yml)
 [![Documentation](https://img.shields.io/badge/docs-fiscalclock.karthik.nz-blue)](https://fiscalclock.karthik.nz/)
 [![docs](https://github.com/Karthik-beta/fiscalclock/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/Karthik-beta/fiscalclock/actions/workflows/docs.yml)
+[![Coverage](https://codecov.io/gh/Karthik-beta/fiscalclock/graph/badge.svg?branch=main)](https://codecov.io/gh/Karthik-beta/fiscalclock)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Karthik-beta/fiscalclock/badge)](https://scorecard.dev/viewer/?uri=github.com/Karthik-beta/fiscalclock)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17766/badge)](https://www.bestpractices.dev/projects/17766)
 [![OpenSSF Baseline](https://www.bestpractices.dev/projects/17766/baseline)](https://www.bestpractices.dev/projects/17766)
