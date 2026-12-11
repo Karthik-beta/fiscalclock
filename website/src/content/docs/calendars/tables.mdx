@@ -36,4 +36,4 @@ Every file has the columns that [Date dimension](/guides/date-dimension/#columns
 
 ## How the files are checked
 
-The site's build writes each file with the published npm package. The build fails unless every row's fiscal year, year start, last day and day of the year agree with year bounds that `website/src/lib/calendar-tables.ts` works out separately from each definition's year rule, and unless that 4-5-4 rule gives the year bounds of the independent oracle's vector [`nrf-4-5-4.json`](https://github.com/Karthik-beta/fiscalclock/blob/main/conformance/vectors/oracle/nrf-4-5-4.json), fiscal 2016 to 2030.
+The site's build writes each file with the published npm package. The build fails unless the dates run without a gap and every row's fiscal year, year start, last day, day of the year and 53-week flag agree with the year bounds that the [independent oracle](https://github.com/Karthik-beta/fiscalclock/tree/main/conformance/generators) gives for the same definition. Those bounds are committed as conformance vectors (`docs-example-<name>.json` in `conformance/vectors/oracle/`), which fiscalclock's own test suites also run.

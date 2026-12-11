@@ -1,0 +1,297 @@
+{
+  "name": "docs-example-april-march",
+  "description": "The illustrative example definition docs/examples/april-march.json, unchanged, and its fiscal years 2015 to 2035: the years of the calendar table that the website publishes for it.",
+  "source": {
+    "kind": "oracle",
+    "citation": "Independent implementation of the spec in conformance/generators/fiscal_oracle.py, written with Python datetime and no fiscalclock code",
+    "url": null,
+    "checked_by": "fiscal_oracle.py years"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 4,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "naming": {
+      "default": "fy",
+      "schemes": {
+        "fy": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY {yyyy}-{yy_next}",
+            "quarter": "Q{q} FY {yyyy}-{yy_next}"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "e4b9ec9719d7799b",
+        "canonical": "{\"naming\":{\"default\":\"fy\",\"schemes\":{\"fy\":{\"century_pivot\":null,\"offset\":0,\"templates\":{\"quarter\":\"Q{q} FY {yyyy}-{yy_next}\",\"year\":\"FY {yyyy}-{yy_next}\"},\"year_number\":\"start\"}}},\"spec_version\":1,\"subdivision\":{\"month_start_day\":1,\"quarters\":[3,3,3,3],\"type\":\"calendar_months\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"monday\"},\"year\":{\"short_month\":null,\"start\":{\"day\":1,\"month\":4},\"type\":\"fixed_date\"}}"
+      }
+    },
+    {
+      "op": "years",
+      "args": {
+        "from": 2015,
+        "to": 2035
+      },
+      "expect": [
+        {
+          "level": "year",
+          "year": 2015,
+          "index": null,
+          "start": "2015-04-01",
+          "end_exclusive": "2016-04-01",
+          "last_day": "2016-03-31",
+          "days": 366,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2016,
+          "index": null,
+          "start": "2016-04-01",
+          "end_exclusive": "2017-04-01",
+          "last_day": "2017-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2017,
+          "index": null,
+          "start": "2017-04-01",
+          "end_exclusive": "2018-04-01",
+          "last_day": "2018-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2018,
+          "index": null,
+          "start": "2018-04-01",
+          "end_exclusive": "2019-04-01",
+          "last_day": "2019-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2019,
+          "index": null,
+          "start": "2019-04-01",
+          "end_exclusive": "2020-04-01",
+          "last_day": "2020-03-31",
+          "days": 366,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2020,
+          "index": null,
+          "start": "2020-04-01",
+          "end_exclusive": "2021-04-01",
+          "last_day": "2021-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2021,
+          "index": null,
+          "start": "2021-04-01",
+          "end_exclusive": "2022-04-01",
+          "last_day": "2022-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2022,
+          "index": null,
+          "start": "2022-04-01",
+          "end_exclusive": "2023-04-01",
+          "last_day": "2023-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2023,
+          "index": null,
+          "start": "2023-04-01",
+          "end_exclusive": "2024-04-01",
+          "last_day": "2024-03-31",
+          "days": 366,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2024,
+          "index": null,
+          "start": "2024-04-01",
+          "end_exclusive": "2025-04-01",
+          "last_day": "2025-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2025,
+          "index": null,
+          "start": "2025-04-01",
+          "end_exclusive": "2026-04-01",
+          "last_day": "2026-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2026,
+          "index": null,
+          "start": "2026-04-01",
+          "end_exclusive": "2027-04-01",
+          "last_day": "2027-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2027,
+          "index": null,
+          "start": "2027-04-01",
+          "end_exclusive": "2028-04-01",
+          "last_day": "2028-03-31",
+          "days": 366,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2028,
+          "index": null,
+          "start": "2028-04-01",
+          "end_exclusive": "2029-04-01",
+          "last_day": "2029-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2029,
+          "index": null,
+          "start": "2029-04-01",
+          "end_exclusive": "2030-04-01",
+          "last_day": "2030-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2030,
+          "index": null,
+          "start": "2030-04-01",
+          "end_exclusive": "2031-04-01",
+          "last_day": "2031-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2031,
+          "index": null,
+          "start": "2031-04-01",
+          "end_exclusive": "2032-04-01",
+          "last_day": "2032-03-31",
+          "days": 366,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2032,
+          "index": null,
+          "start": "2032-04-01",
+          "end_exclusive": "2033-04-01",
+          "last_day": "2033-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2033,
+          "index": null,
+          "start": "2033-04-01",
+          "end_exclusive": "2034-04-01",
+          "last_day": "2034-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2034,
+          "index": null,
+          "start": "2034-04-01",
+          "end_exclusive": "2035-04-01",
+          "last_day": "2035-03-31",
+          "days": 365,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2035,
+          "index": null,
+          "start": "2035-04-01",
+          "end_exclusive": "2036-04-01",
+          "last_day": "2036-03-31",
+          "days": 366,
+          "weeks": null,
+          "has_extra_week": false
+        }
+      ]
+    }
+  ]
+}
