@@ -21,6 +21,7 @@ from fiscalclock import (
     Location,
     Period,
     PeriodRef,
+    ToDate,
     ValidateResult,
     validate,
 )
@@ -53,6 +54,15 @@ def named_results(cal: FiscalCalendar) -> None:
     print(fiscal_year, week_is_extra, label)
     rows[0]["fiscal_yaer"]  # type: ignore[typeddict-item]
     as_text: str = rows[0]["fiscal_year"]  # type: ignore[assignment]
+
+    covered: list[Period] = cal.overlapping("week", day, "2025-04-01")
+    so_far: ToDate = cal.to_date("quarter", day)
+    last_four: list[Period] = cal.trailing("quarter", day, 4)
+    print(covered, so_far.days, so_far.period.index, last_four)
+    cal.trailing("month", day, 4)  # type: ignore[arg-type]
+    cal.trailing("week", day, "4")  # type: ignore[arg-type]
+    days_text: str = so_far.days  # type: ignore[assignment]
+    print(days_text)
 
     explained: Explanation = cal.explain(day)
     step_level: Level = explained["steps"][0]["level"]

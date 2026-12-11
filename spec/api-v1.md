@@ -82,7 +82,11 @@ Paths for common errors:
 | `OUT_OF_RANGE` from `locate` and `explain` | `date` |
 | `OUT_OF_RANGE` from `dimension` | `start` if its fiscal year is out of range, otherwise `end_exclusive` when the fiscal year of the range's last day (`end_exclusive` minus one day) is out of range. An empty range returns `[]` without this check. |
 | `INVALID_ARGUMENT` from `dimension` (`start` after `end_exclusive`, or more than 146,097 days) | `end_exclusive` |
-| `LEVEL_NOT_NESTED` and an invalid `level` from `children` | `level` |
+| `INVALID_ARGUMENT` and `OUT_OF_RANGE` from `overlapping` | As for `dimension`, after `level` is checked |
+| `OUT_OF_RANGE` from `to_date` and `trailing` for a date whose fiscal year is outside the supported range | `date` |
+| `INVALID_ARGUMENT` from `trailing` for an `n` that is not an integer from 1 to 10,000 | `n` (checked before `date` is located) |
+| `OUT_OF_RANGE` from `trailing` when its first period would be before the first supported fiscal year | `n` |
+| `LEVEL_NOT_NESTED` and an invalid `level` from `children`, and an invalid `level` from `overlapping`, `to_date` and `trailing` | `level` |
 | `INVALID_ARGUMENT` from `years` (`from` after `to`, or more than 10,000 years) | `to` |
 | `OUT_OF_RANGE` from `years` | `from` if that fiscal year is out of range, otherwise `to`. A number is out of range when it is below the first or above the last supported year number; a skipped number between them is not. |
 | `PERIOD_NOT_FOUND` from `period` for a negative index or one too large to represent | `index` |
@@ -113,6 +117,9 @@ A failed operation returns `{"errors":[Error, …]}`. Validation reports every e
 | `parse` | `label` | Period, or `AMBIGUOUS_LABEL`, or `LABEL_NOT_RECOGNISED` |
 | `dimension` | `start`, `end_exclusive` (`start` ≤ `end_exclusive`, at most 146,097 days, which is 400 years) | Array of rows, see below; an empty range gives `[]` |
 | `dimension_csv` | `start`, `end_exclusive` | The same rows as CSV text |
+| `overlapping` | `level`, `start`, `end_exclusive` (`start` ≤ `end_exclusive`, at most 146,097 days) | Array of the Periods at `level` whose `[start, end_exclusive)` shares at least one day with the range, in order. An empty range gives `[]`. Special periods hold no days, so they are never included. |
+| `to_date` | `level`, `date` | `{"period":Period,"start":"…","end_exclusive":"…","days":n}`: the Period at `level` containing `date`, its `start`, the day after `date`, and the number of days from `start` up to and including `date`. |
+| `trailing` | `level`, `date`, `n` (integer, 1 ≤ `n` ≤ 10,000) | Array of `n` Periods at `level`, oldest first. The last contains `date`, and each is the `shift` by 1 of the one before, so special periods are skipped. |
 | `explain` | `date` | `{"date":"…","calendar_id":"…","steps":[{"level":"…","rule":"…","result":"…"},…]}`. The `rule` and `result` strings are English for people to read. Their wording is not part of the API and may change in any release. |
 
 Argument keys that an operation does not use are ignored, so a binding may pass a whole Period where coordinates are expected.

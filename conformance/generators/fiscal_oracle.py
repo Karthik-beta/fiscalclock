@@ -938,6 +938,59 @@ class Calendar:
             raise FiscalError("AMBIGUOUS_LABEL", "label", details)
         return cands[0][3]
 
+    # Range operations (ADR-0043) -------------------------------------------
+
+    def _regular(self, k: int, level: str) -> list[Span]:
+        """The spans of fiscal year k at level that hold days: special periods are dropped."""
+        return [x for x in self.spans(k, level) if x.end > x.start]
+
+    def overlapping(self, level: str, start: str, end_exclusive: str) -> list[dict]:
+        if level not in LEVELS:
+            raise FiscalError("INVALID_ARGUMENT", "level")
+        s, e = parse_iso(start, "start"), parse_iso(end_exclusive, "end_exclusive")
+        if e < s or e - s > CYCLE_DAYS:
+            raise FiscalError("INVALID_ARGUMENT", "end_exclusive")
+        if s == e:
+            return []
+        k0, k1 = self.find(s), self.find(e - 1)
+        if k0 is None:
+            raise FiscalError("OUT_OF_RANGE", "start")
+        if k1 is None:
+            raise FiscalError("OUT_OF_RANGE", "end_exclusive")
+        return [self.period_value(k, x) for k in range(k0, k1 + 1) for x in self._regular(k, level) if x.start < e and s < x.end]
+
+    def to_date(self, level: str, date_: str) -> dict:
+        if level not in LEVELS:
+            raise FiscalError("INVALID_ARGUMENT", "level")
+        o = parse_iso(date_)
+        k = self.find(o)
+        if k is None:
+            raise FiscalError("OUT_OF_RANGE", "date")
+        (sp,) = [x for x in self._regular(k, level) if x.start <= o < x.end]
+        return {"period": self.period_value(k, sp), "start": iso(sp.start), "end_exclusive": iso(o + 1), "days": o - sp.start + 1}
+
+    def trailing(self, level: str, date_: str, n) -> list[dict]:
+        """Walks back through each fiscal year's spans, newest first, then reverses."""
+        if level not in LEVELS:
+            raise FiscalError("INVALID_ARGUMENT", "level")
+        o = parse_iso(date_)
+        if isinstance(n, bool) or not isinstance(n, int):
+            raise FiscalError("INVALID_ARGUMENT", "n")
+        if not 1 <= n <= 10_000:
+            raise FiscalError("INVALID_ARGUMENT", "n")
+        k = self.find(o)
+        if k is None:
+            raise FiscalError("OUT_OF_RANGE", "date")
+        out = []
+        while len(out) < n:
+            if k < 0:
+                raise FiscalError("OUT_OF_RANGE", "n")
+            for x in reversed(self._regular(k, level)):
+                if x.start <= o and len(out) < n:
+                    out.append(self.period_value(k, x))
+            k -= 1
+        return out[::-1]
+
     # Dimension -----------------------------------------------------------
 
     def label_columns(self) -> list[tuple[str, str]]:

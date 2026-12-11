@@ -123,6 +123,38 @@ impl FiscalCalendar {
                     write_str(&mut out, &self.dimension_csv(start, end)?);
                 }
             }
+            "overlapping" => {
+                let level = arg_level(a, "level")?;
+                let start = arg_date(a, "start")?;
+                let end = arg_date(a, "end_exclusive")?;
+                write_periods(&mut out, &self.overlapping(level, start, end)?);
+            }
+            "to_date" => {
+                let level = arg_level(a, "level")?;
+                let t = self.to_date(level, arg_date(a, "date")?)?;
+                out.push_str("{\"period\":");
+                write_period(&mut out, &t.period);
+                out.push_str(",\"start\":");
+                write_date(&mut out, t.start);
+                out.push_str(",\"end_exclusive\":");
+                write_date(&mut out, t.end_exclusive);
+                let _ = write!(out, ",\"days\":{}}}", t.days);
+            }
+            "trailing" => {
+                let level = arg_level(a, "level")?;
+                let date = arg_date(a, "date")?;
+                let n = match required(a, "n")? {
+                    v if v.is_i64() || v.is_u64() => v
+                        .as_u64()
+                        .and_then(|n| u32::try_from(n).ok())
+                        .filter(|n| (1..=crate::MAX_TRAILING).contains(n))
+                        .ok_or_else(|| {
+                            Error::new(ErrorCode::InvalidArgument, "n", "n must be 1 to 10,000")
+                        })?,
+                    _ => return Err(wrong_type("n", "an integer")),
+                };
+                write_periods(&mut out, &self.trailing(level, date, n)?);
+            }
             "explain" => {
                 let e = self.explain(arg_date(a, "date")?)?;
                 out.push_str("{\"date\":");
@@ -147,7 +179,7 @@ impl FiscalCalendar {
                     "op",
                     format!("\"{op}\" is not an operation"),
                 )
-                .hint("operations: validate, locate, period, shift, parent, children, years, format, parse, dimension, dimension_csv, explain"));
+                .hint("operations: validate, locate, period, shift, parent, children, years, format, parse, dimension, dimension_csv, overlapping, to_date, trailing, explain"));
             }
         }
         Ok(out)
