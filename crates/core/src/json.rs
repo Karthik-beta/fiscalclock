@@ -143,16 +143,18 @@ impl FiscalCalendar {
             "trailing" => {
                 let level = arg_level(a, "level")?;
                 let date = arg_date(a, "date")?;
-                let n = match required(a, "n")? {
-                    v if v.is_i64() || v.is_u64() => v
-                        .as_u64()
-                        .and_then(|n| u32::try_from(n).ok())
-                        .filter(|n| (1..=crate::MAX_TRAILING).contains(n))
-                        .ok_or_else(|| {
-                            Error::new(ErrorCode::InvalidArgument, "n", "n must be 1 to 10,000")
-                        })?,
-                    _ => return Err(wrong_type("n", "an integer")),
-                };
+                // Any non-integer, negative or too large `n` is the same error.
+                let n = required(a, "n")?
+                    .as_u64()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .filter(|n| (1..=crate::MAX_TRAILING).contains(n))
+                    .ok_or_else(|| {
+                        Error::new(
+                            ErrorCode::InvalidArgument,
+                            "n",
+                            "n must be an integer from 1 to 10,000",
+                        )
+                    })?;
                 write_periods(&mut out, &self.trailing(level, date, n)?);
             }
             "explain" => {
