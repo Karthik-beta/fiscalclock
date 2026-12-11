@@ -11,6 +11,7 @@
 [![docs](https://github.com/Karthik-beta/fiscalclock/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/Karthik-beta/fiscalclock/actions/workflows/docs.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Karthik-beta/fiscalclock/badge)](https://scorecard.dev/viewer/?uri=github.com/Karthik-beta/fiscalclock)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17766/badge)](https://www.bestpractices.dev/projects/17766)
+[![OpenSSF Baseline](https://www.bestpractices.dev/projects/17766/baseline)](https://www.bestpractices.dev/projects/17766)
 [![skills.sh](https://skills.sh/b/Karthik-beta/fiscalclock)](https://skills.sh/Karthik-beta/fiscalclock)
 [![crates.io](https://img.shields.io/crates/v/fiscalclock?label=crates.io)](https://crates.io/crates/fiscalclock)
 [![docs.rs](https://img.shields.io/docsrs/fiscalclock?label=docs.rs)](https://docs.rs/fiscalclock)
