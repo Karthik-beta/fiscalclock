@@ -4,16 +4,39 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Write;
 
-use crate::calendar::{FiscalCalendar, Location};
-use crate::date::Date;
+use crate::calendar::{FiscalCalendar, Level, Location};
+use crate::date::{Date, Weekday};
 use crate::error::Error;
 use crate::json::{write_date, write_list, write_str};
+use crate::timeline::{FiscalYear, Key, add_counts};
 
 /// One day of the date dimension.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DimensionRow {
     /// Where the day falls at every level.
     pub location: Location,
+    /// The 1-based position of the day's period among the regular periods of
+    /// its quarter.
+    pub period_of_quarter: u32,
+    /// 1 plus the number of week starts (days that are `week.starts_on`)
+    /// after the quarter's first day, up to and including the day.
+    pub week_of_quarter: u32,
+    /// As `week_of_quarter`, within the day's period.
+    pub week_of_period: u32,
+    /// The 1-based position of the day's fiscal year among the calendar's
+    /// supported fiscal years.
+    pub year_seq: u32,
+    /// The quarters of every earlier supported fiscal year, plus the day's
+    /// quarter index.
+    pub quarter_seq: u32,
+    /// The regular periods of every earlier supported fiscal year, plus the
+    /// day's period index. Special periods are not counted.
+    pub period_seq: u32,
+    /// The weeks of every earlier supported fiscal year, plus the day's week
+    /// index.
+    pub week_seq: u32,
+    /// The number of weeks in the day's fiscal year.
+    pub weeks_in_year: u32,
     /// One label per entry of [`FiscalCalendar::label_columns`], in the same
     /// order; `None` when the label cannot be formatted, such as a `{yyyy}`
     /// year number outside 1–9999.
@@ -21,7 +44,7 @@ pub struct DimensionRow {
 }
 
 /// The fixed columns of a dimension row, before the label columns.
-pub const FIXED_COLUMNS: [&str; 21] = [
+pub const FIXED_COLUMNS: [&str; 32] = [
     "date",
     "calendar_id",
     "fiscal_year",
@@ -43,6 +66,17 @@ pub const FIXED_COLUMNS: [&str; 21] = [
     "year_has_extra_week",
     "period_has_extra_week",
     "week_is_extra_week",
+    "period_of_quarter",
+    "week_of_quarter",
+    "week_of_period",
+    "year_seq",
+    "quarter_seq",
+    "period_seq",
+    "week_seq",
+    "days_in_year",
+    "days_in_quarter",
+    "days_in_period",
+    "weeks_in_year",
 ];
 
 /// One cell of a dimension row, borrowing its text from the calendar or the row.
@@ -96,15 +130,48 @@ impl FiscalCalendar {
     pub fn dimension(&self, start: Date, end_exclusive: Date) -> Result<Vec<DimensionRow>, Error> {
         let days = self.dimension_span(start, end_exclusive)?;
         let mut rows = Vec::with_capacity(days as usize);
+        // The counts before the current fiscal year: days are consecutive, so
+        // each later fiscal year adds the one before it.
+        let mut before: Option<(Key, [u32; 4], [u32; 4])> = None;
         for d in 0..days {
             let (fy, location) = self.locate_in(start.add(d), "start")?;
+            let base = match before {
+                Some((key, base, _)) if key == fy.key => base,
+                Some((key, _, next)) if key.0 + 1 == fy.key.0 => next,
+                _ => self.timeline.counts_before(fy.key),
+            };
+            before = Some((fy.key, base, add_counts(base, &fy)));
             let labels = self
                 .label_slots()
                 .map(|(s, l)| self.label_for(s, l, &location, &fy))
                 .collect();
-            rows.push(DimensionRow { location, labels });
+            rows.push(self.row(&fy, location, base, labels));
         }
         Ok(rows)
+    }
+
+    fn row(
+        &self,
+        fy: &FiscalYear<'_>,
+        location: Location,
+        base: [u32; 4],
+        labels: Vec<Option<String>>,
+    ) -> DimensionRow {
+        let l = &location;
+        let index = |p: &crate::calendar::Period| p.index.unwrap_or(0);
+        let starts_on = self.def.week_start;
+        DimensionRow {
+            period_of_quarter: index(&l.period) + 1 - fy.quarter_periods(index(&l.quarter)).0,
+            week_of_quarter: 1 + week_starts_after(l.quarter.start, l.date, starts_on),
+            week_of_period: 1 + week_starts_after(l.period.start, l.date, starts_on),
+            year_seq: base[0] + 1,
+            quarter_seq: base[1] + index(&l.quarter),
+            period_seq: base[2] + index(&l.period),
+            week_seq: base[3] + index(&l.week),
+            weeks_in_year: fy.count(Level::Week),
+            location,
+            labels,
+        }
     }
 
     /// The same rows as [`FiscalCalendar::dimension`], as RFC 4180 CSV with a
@@ -160,6 +227,17 @@ impl FiscalCalendar {
             Cell::Bool(l.year.has_extra_week),
             Cell::Bool(l.period.has_extra_week),
             Cell::Bool(l.week.has_extra_week),
+            Cell::Int(i64::from(row.period_of_quarter)),
+            Cell::Int(i64::from(row.week_of_quarter)),
+            Cell::Int(i64::from(row.week_of_period)),
+            Cell::Int(i64::from(row.year_seq)),
+            Cell::Int(i64::from(row.quarter_seq)),
+            Cell::Int(i64::from(row.period_seq)),
+            Cell::Int(i64::from(row.week_seq)),
+            Cell::Int(i64::from(l.year.days)),
+            Cell::Int(i64::from(l.quarter.days)),
+            Cell::Int(i64::from(l.period.days)),
+            Cell::Int(i64::from(row.weeks_in_year)),
         ]);
         cells.extend(
             row.labels
@@ -186,6 +264,20 @@ impl FiscalCalendar {
             out.push('}');
         });
         out.push(']');
+    }
+}
+
+/// The number of days in `(after, to]` that fall on `starts_on`.
+fn week_starts_after(after: Date, to: Date, starts_on: Weekday) -> u32 {
+    let span = after.days_until(to);
+    let first = match (starts_on.index() + 7 - after.weekday().index()) % 7 {
+        0 => 7,
+        n => n as i32,
+    };
+    if span < first {
+        0
+    } else {
+        ((span - first) / 7 + 1) as u32
     }
 }
 
