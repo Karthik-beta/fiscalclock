@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- [Upgrading from 0.3 to 0.4](docs/upgrading-to-0.4.md): the two breaking changes, with Python and TypeScript code before and after.
+- Release candidates: a tag such as `v0.4.0-rc.1` publishes to npm under the `next` dist-tag and creates a GitHub pre-release, and `scripts/check_versions.py` accepts Python's `0.4.0rc1` spelling. [RELEASING.md](RELEASING.md#release-candidates) gives the steps.
 - Consumer-side type checks in CI: `bindings/python/typecheck/usage.py` with `mypy --strict`, and `bindings/js/typecheck/usage.ts` under `nodenext`, `bundler` and `node10` resolution (`npm run typecheck`), each with lines that must fail. `scripts/check_binding_types.py` checks that the bindings' error codes, levels and dimension columns equal the Rust core's.
 - Website: a "Compared with other tools" page on when pandas FY5253 offsets, dbt-date, the fiscalyear package or Power BI fit better than fiscalclock, with the source for each point.
 - Release files are built, tested and attested in the reusable workflow `.github/workflows/build.yml`, which signs their build provenance, following GitHub's route to SLSA v1.0 Build Level 3. `gh attestation verify` with `--signer-workflow Karthik-beta/fiscalclock/.github/workflows/build.yml` checks the signer ([RELEASING.md](RELEASING.md)).

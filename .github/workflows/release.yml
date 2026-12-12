@@ -127,7 +127,12 @@ jobs:
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - name: Publish to npm with trusted publishing and provenance
-        run: npm publish ./npm-dist/fiscalclock-*.tgz --provenance --access public
+        # A release candidate (a tag with a hyphen, such as v0.4.0-rc.1) goes to
+        # the `next` dist-tag, so `npm install fiscalclock` keeps the release.
+        run: |
+          dist_tag=latest
+          case "$GITHUB_REF_NAME" in *-*) dist_tag=next ;; esac
+          npm publish ./npm-dist/fiscalclock-*.tgz --provenance --access public --tag "$dist_tag"
 
   github-release:
     needs: [publish-crates-io, publish-pypi, publish-npm]
@@ -146,6 +151,8 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           python3 -I scripts/release_notes.py "$version" > notes.md
-          gh release create "$GITHUB_REF_NAME" artefacts/* --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          prerelease=()
+          case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease --latest=false) ;; esac
+          gh release create "$GITHUB_REF_NAME" artefacts/* --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${prerelease[@]}"
         env:
           GH_TOKEN: ${{ github.token }}
