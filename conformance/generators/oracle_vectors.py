@@ -581,3 +581,7 @@ def build() -> list[dict]:
     vectors = week_based_spread() + [nrf_vector(), apple_vector(), iso_vector(), dimension_vector(), ambiguous_label_vector(), label_range_vector()]
     vectors += fixed_vectors() + calendar_id_vectors() + [canonical_non_ascii_vector()] + range_edge_vectors() + dimension_column_vectors()
     return vectors
+
+
+# The vector folders this module writes, read by generate.py.
+OUTPUTS = {"oracle": build}

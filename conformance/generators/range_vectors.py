@@ -134,3 +134,7 @@ def edges_vector() -> dict:
 
 def build() -> list[dict]:
     return [nrf_vector(), special_vector(), history_vector(), edges_vector()]
+
+
+# The vector folders this module writes, read by generate.py.
+OUTPUTS = {"oracle": build}

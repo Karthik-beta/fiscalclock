@@ -1,0 +1,1 @@
+- Changelog fragments: a pull request adds its entry as a file in `changelog.d/` instead of editing this file, and `scripts/changelog.py release` gathers them at release time ([`changelog.d/README.md`](changelog.d/README.md)). The conformance generators are found by file name, so adding one no longer edits `generate.py`.

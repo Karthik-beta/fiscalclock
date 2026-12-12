@@ -9,6 +9,7 @@ Standard library only; deterministic; no network; does not import fiscalclock.
 from __future__ import annotations
 
 import argparse
+import importlib
 import sys
 from pathlib import Path
 
@@ -16,29 +17,33 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import anchored_vectors  # noqa: E402
-import docs_example_vectors  # noqa: E402
-import era_vectors  # noqa: E402
-import error_vectors  # noqa: E402
-import history_vectors  # noqa: E402
-import oracle_vectors  # noqa: E402
-import range_vectors  # noqa: E402
-import spec_cited_vectors  # noqa: E402
-import special_vectors  # noqa: E402
-import stub_vectors  # noqa: E402
-import table_vectors  # noqa: E402
-from vectorlib import write_all  # noqa: E402
+from vectorlib import GROUPS, write_all  # noqa: E402
+
+# Generators that run on their own: pandas_vectors.py needs pandas, which this
+# script does not install (see README.md).
+SEPARATE = {"pandas_vectors"}
 
 DEFAULT_OUT = HERE.parent / "vectors"
 
 
 def build() -> dict[str, list[dict]]:
-    return {
-        "oracle": oracle_vectors.build() + history_vectors.build() + table_vectors.build() + stub_vectors.build() + anchored_vectors.build() + special_vectors.build() + era_vectors.build() + range_vectors.build() + docs_example_vectors.build(),
-        "errors": error_vectors.build(),
-        "spec": spec_cited_vectors.spec_vectors(),
-        "cited": spec_cited_vectors.cited_vectors() + anchored_vectors.cited() + era_vectors.cited(),
-    }
+    """Every vector, from each `*_vectors.py` module's `OUTPUTS`.
+
+    A new generator needs no change here: it defines `OUTPUTS`, a dict from
+    folder name to a function returning that folder's vectors.
+    """
+    groups: dict[str, list[dict]] = {group: [] for group in GROUPS}
+    for path in sorted(HERE.glob("*_vectors.py")):
+        if path.stem in SEPARATE:
+            continue
+        outputs = getattr(importlib.import_module(path.stem), "OUTPUTS", None)
+        if not outputs:
+            sys.exit(f"{path.name} defines no OUTPUTS; see conformance/generators/README.md")
+        for group, make in outputs.items():
+            if group not in groups:
+                sys.exit(f"{path.name}: unknown vector folder {group!r}; expected one of {', '.join(GROUPS)}")
+            groups[group] += make()
+    return groups
 
 
 def main(argv=None) -> int:

@@ -35,3 +35,7 @@ def example_vector(name: str) -> dict:
 
 def build() -> list[dict]:
     return [example_vector(n) for n in NAMES]
+
+
+# The vector folders this module writes, read by generate.py.
+OUTPUTS = {"oracle": build}
