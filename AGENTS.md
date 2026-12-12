@@ -15,6 +15,7 @@ The source of truth for behaviour is the [PDR](https://github.com/Karthik-beta/f
 | Path | What belongs here | What never belongs here |
 | --- | --- | --- |
 | `crates/core/` | The Rust core crate `fiscalclock`: definition parsing and validation, all calendar arithmetic, labels, the JSON API used by every binding. | Language-specific type conversion; I/O; named calendars. |
+| `crates/schema/` | The unpublished crate whose Rust types generate `spec/definition-v1.schema.json` and its copies in the packages. | A dependency of `crates/core`; validation logic. |
 | `bindings/python/` | The PyO3 extension and pure-Python wrapper: conversion between Python types and the core's JSON API. | Calendar arithmetic or validation logic. |
 | `bindings/js/` | The wasm-bindgen wrapper and TypeScript layer: conversion between JS types and the core's JSON API. | Calendar arithmetic or validation logic. |
 | `fuzz/` | The cargo-fuzz targets for the definition and label parsers, outside the Cargo workspace, and their CPU-hour log. | Expected values; a dependency of `crates/core`. |
@@ -94,6 +95,7 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 | You changed | Groups to run |
 | --- | --- |
 | `crates/core/`, `Cargo.lock` | `rust python js transcripts fuzz` |
+| `crates/schema/` | `rust python js evidence` |
 | `fuzz/` | `fuzz` |
 | `conformance/` | `rust python js transcripts evidence website` |
 | `bindings/python/` | `python transcripts` |
@@ -122,6 +124,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --release -p fiscalclock --locked
 cargo test -p fiscalclock --locked --test json_api
+cargo test -p fiscalclock-schema --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p fiscalclock
 cargo build -p fiscalclock --target wasm32-unknown-unknown --release
 cargo package -p fiscalclock --locked
@@ -155,6 +158,7 @@ Evidence, vectors and versions:
 python -I research/verification/verify_claims.py | diff -u research/verification/expected_output.txt -
 python -I conformance/generators/check.py
 uv run --no-project --with pandas==3.0.6 python -I conformance/generators/pandas_vectors.py --check
+uv run --no-project --with jsonschema==4.26.0 python -I scripts/check_definition_schema.py
 python -I research/evidence/check_quotes.py --offline
 python -I research/evidence/render_evidence.py --check
 python -I scripts/check_versions.py

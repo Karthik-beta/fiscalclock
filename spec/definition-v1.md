@@ -480,6 +480,31 @@ The definition passes the cross-block checks: the change point 2024-07-01 is the
 
 Numbered by `"start"`, the three years are consecutive, so no number is skipped. The day counts are calendar arithmetic; for example `date(2025, 4, 1) - date(2024, 7, 1)` in Python is 274 days. The rest of this paragraph follows from the illustrative parts of the definition, not from the reports. Under the illustrative subdivision, periods 1 to 9 of the transition are the calendar months July 2024 to March 2025, and its quarters run 2024-07-01 to 2024-09-30, 2024-10-01 to 2024-12-31 and 2025-01-01 to 2025-03-31. Under the illustrative `week` block, with weeks starting on Monday, the transition has 40 weeks: 1 July 2024 is a Monday, so weeks 1 to 39 have 7 days, and week 40 is Monday 31 March 2025 alone.
 
+## JSON Schema
+
+[`definition-v1.schema.json`](definition-v1.schema.json) is a JSON Schema (draft 2020-12) for this format, so that an editor or an agent can check a definition before calling the library ([ADR-0009](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0009-json-schema-from-rust-types)). It is generated from Rust types in [`crates/schema/`](../crates/schema/), a crate that is not published, and CI fails when the committed file differs from the generated one. The npm package exports it as `fiscalclock/definition-v1.schema.json`, and the Python package holds it as `definition-v1.schema.json` inside the `fiscalclock` package, readable with `importlib.resources.files("fiscalclock")`. It is not yet published at a URL of its own.
+
+A definition names its schema in `$schema`, which the library ignores. For example, next to an npm installation:
+
+```json
+{
+  "$schema": "./node_modules/fiscalclock/definition-v1.schema.json",
+  "spec_version": 1,
+  "year": {"type": "fixed_date", "start": {"month": 4, "day": 1}},
+  "week": {"starts_on": "monday", "numbering": "contains_start"},
+  "subdivision": {"type": "calendar_months", "month_start_day": 1, "quarters": [3, 3, 3, 3]},
+  "naming": {"default": "fy", "schemes": {"fy": {"year_number": "start", "templates": {"year": "FY {yyyy}-{yy_next}"}}}}
+}
+```
+
+The schema checks each block on its own: required and unknown fields (reserved fields included), JSON types, the allowed strings, integer ranges, array lengths, scheme names and the `YYYY-MM-DD` form of dates. Every conformance vector's definition that the library accepts passes it, and every error vector whose error is one of these fails it (`scripts/check_definition_schema.py`, in CI). It is a necessary check, not a sufficient one: a definition that passes it can still fail `validate`. It does not check:
+
+- the codes of the [cross-block checks](#cross-block-checks) and of rules between fields: `UNSUPPORTED_COMBINATION`, `WEEKS_SUM_MISMATCH`, `QUARTERS_SUM_MISMATCH`, `EXTRA_WEEK_MISSING`, `EXTRA_WEEK_OUT_OF_RANGE`, `SHORT_MONTH_POLICY_MISSING`, `SUBDIVISION_YEAR_MISMATCH`, `TABLE_NOT_INCREASING`, `STUB_WITHOUT_FIXED_YEAR`, `STUB_OUT_OF_BOUNDS`, `RULE_CONFLICT`, `DEFAULT_SCHEME_MISSING`, `EXCEPTIONS_OVERLAP` and `CHANGE_NOT_ON_BOUNDARY`;
+- the template rules, `INVALID_TEMPLATE` and `CENTURY_PIVOT_MISSING`, and year numbering, `YEAR_NUMBER_COLLISION` and `MAJORITY_TIE`;
+- `MISSING_FIELD` for `subdivision.stub`, which a `fixed_date` year needs and a `week_based` year does not;
+- `INVALID_VALUE` for `short_month` when `start.day` is 28 or less; for a date in `exceptions` or `boundaries` that has the `YYYY-MM-DD` form but does not exist or lies outside its range; for a transition's `start` on or after its entry's `from`; and for an era whose `name` repeats or whose `first_year` is before its `year_one` or not after the previous era's;
+- `INVALID_JSON` for a repeated key, which JSON Schema never sees, and `INVALID_TYPE` for an integer written with a fraction, such as `7.0`, which JSON Schema counts as an integer.
+
 ## Supported range
 
 The public API covers the fiscal years of the calendar (see [Timeline](#timeline)) that lie wholly between 0001-01-02 and 9999-12-30. A date in, or a request for, any other fiscal year returns `OUT_OF_RANGE`. This keeps every `end_exclusive` representable in Python, where `date(9999, 12, 31) + timedelta(days=1)` raises `OverflowError`.

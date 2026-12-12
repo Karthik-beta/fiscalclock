@@ -39,6 +39,11 @@ test("object and text definitions give the same calendar", () => {
   assert.equal(coreVersion(), PACKAGE_VERSION);
 });
 
+test("the package exports the definition schema", () => {
+  const schema = JSON.parse(readFileSync(new URL(import.meta.resolve("fiscalclock/definition-v1.schema.json")), "utf8"));
+  assert.equal(schema.properties.spec_version.maximum, 1);
+});
+
 test("period, locate, format and parse", () => {
   const fy = cal.period("year", 2023);
   assert.deepEqual(
