@@ -41,7 +41,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             # HEAD is the pull request merged into its base, HEAD^1 the base.
             changed=$(git diff --name-only HEAD^1 HEAD)
-            if ! grep -qE '^(crates/|bindings/|conformance/|fuzz/|docs/examples/|Cargo\.(toml|lock)$|scripts/check_binding_types\.py$|\.gitattributes$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+            if ! grep -qE '^(crates/|bindings/|conformance/|fuzz/|docs/examples/|spec/definition-v1\.schema\.json$|Cargo\.(toml|lock)$|scripts/check_binding_types\.py$|\.gitattributes$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
               packages=false
             fi
           fi
@@ -71,6 +71,8 @@ jobs:
         run: cargo test --release -p fiscalclock --locked
       - name: JSON API tests with overflow checks
         run: cargo test -p fiscalclock --locked --test json_api
+      - name: The committed definition schema and its package copies are generated
+        run: cargo test -p fiscalclock-schema --locked
       - name: Documentation builds without warnings
         run: cargo doc --no-deps -p fiscalclock
         env:

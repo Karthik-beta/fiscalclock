@@ -142,6 +142,8 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: pandas FY5253 vectors match their generator
         run: uv run --no-project --with pandas==3.0.6 python -I conformance/generators/pandas_vectors.py --check
+      - name: Every vector's definition meets the definition schema, and structural errors fail it
+        run: uv run --no-project --with jsonschema==4.26.0 python -I scripts/check_definition_schema.py
       - name: Evidence register is well formed
         run: python -I research/evidence/check_quotes.py --offline
       - name: Evidence page matches the register
