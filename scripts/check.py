@@ -144,6 +144,8 @@ GROUPS = {
         Step("msrv", ["cargo", f"+{MSRV}", "check", "-p", "fiscalclock", "--locked"]),
         Step("msrv_conformance", ["cargo", f"+{MSRV}", "test", "--release", "-p", "fiscalclock", "--locked",
                                   "--test", "conformance"]),
+        Step("deny", ["cargo", "deny", "--locked", "check"]),
+        Step("bench", ["cargo", "run", "--release", "--locked", "-p", "fiscalclock-bench"]),
     ],
     "python": [
         Step("py_venv", [sys.executable, "-m", "venv", VENV]),

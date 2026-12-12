@@ -105,6 +105,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fiscalclock-bench"
+version = "0.0.0"
+dependencies = [
+ "fiscalclock",
+]
+
+[[package]]
 name = "fiscalclock-python"
 version = "0.3.0"
 dependencies = [

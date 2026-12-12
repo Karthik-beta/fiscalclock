@@ -1,0 +1,12 @@
+[package]
+name = "fiscalclock-bench"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+description = "Timings of the fiscalclock JSON API, reported in CI"
+publish = false
+
+# Depends only on the core, so the core's own dependencies stay unchanged.
+[dependencies]
+fiscalclock = { path = "../crates/core" }

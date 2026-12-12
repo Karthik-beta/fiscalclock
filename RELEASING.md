@@ -67,6 +67,19 @@ The release builds are reproducible: building the same commit again with the sam
 - **To check a published file yourself**, check out the release tag and build it the way the matching job in [`.github/workflows/build.yml`](.github/workflows/build.yml) does: the Rust version that job installed (its log shows it), the same maturin (`.github/requirements/maturin.txt`) or wasm-bindgen (`Cargo.lock`) and Node.js versions, the same build container for Linux wheels, and, for wheels, `SOURCE_DATE_EPOCH` set to `git log -1 --format=%ct`. Then compare your file with the published one, for example with `cmp`.
 - **What the check covers.** Both builds run on the same runner, in the same folder and with the same tools, so the check shows that the build has no timestamps, random values or leftovers from an earlier build. It does not show that a build in a different folder, or with a different Rust version, gives the same bytes.
 
+## npm size budget
+
+The `js` job in [`ci.yml`](.github/workflows/ci.yml) fails when the tarball that `npm pack` would publish, or the `.wasm` file in it, is larger than its budget. Each budget is the size of the same file in 0.3.0 on npm plus 25%, rounded down to whole bytes.
+
+| File | 0.3.0 on npm (bytes) | Budget (bytes) |
+| --- | ---: | ---: |
+| Packed tarball | 170,172 | 212,715 |
+| `dist/wasm/fiscalclock_wasm_bg.wasm` | 461,900 | 577,375 |
+
+Measured on 12 Dec 2026 from <https://registry.npmjs.org/fiscalclock/-/fiscalclock-0.3.0.tgz>, the tarball that `npm view fiscalclock@0.3.0 dist.tarball` names, whose SHA-1 equals that command's `dist.shasum` (`0a5dc74ee7c0130d1821b8f7e0fe92a117c81155`). The tarball size is its length in bytes, and the `.wasm` size is the one that `tar tvzf` lists for it.
+
+The check measures a build without the CycloneDX SBOM that the release job adds as `dist/fiscalclock.cdx.json`; 0.3.0 has no SBOM either. To change a budget, change `TARBALL_BUDGET` or `WASM_BUDGET` in `ci.yml` and this table in the same pull request, and say why in it.
+
 ## After the release
 
 - The website runs a published release, not the code on `main`. Move its `fiscalclock` pins to the new version in one pull request. `scripts/check_versions.py` lists the five files under "fiscalclock release the website runs".

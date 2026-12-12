@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Each GitHub release includes `fiscalclock-<version>.sigstore.json`, the Sigstore-signed bundle of the release files' build provenance attestation, so `gh attestation verify --bundle` can check a file against it.
 - Website: a "Common calendars" section with pages for an April to March financial year, a 4-4-5 calendar and the 4-5-4 retail calendar, each with a definition and tested examples in Python, JavaScript and Rust.
 - Website: the playground downloads the fiscal year it draws as a date dimension CSV, one row per day, from the `dimension_csv` operation running in the browser.
+- Written versioning and support policies in [GOVERNANCE.md](GOVERNANCE.md#versioning-and-support): stability before 1.0, the minimum supported Rust, Python and Node.js versions, and deprecation ([#179](https://github.com/Karthik-beta/fiscalclock/issues/179)).
+- The 0.4 quality-track checks in CI that [ADR-0039](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0039-interoperability-release-and-quality-track) adds: cargo-semver-checks against the latest release on pull requests that change the core, cargo-deny with the dependency policy in `deny.toml`, a report-only benchmark job (`bench/`), and a size budget for the npm tarball and its `.wasm` ([RELEASING.md](RELEASING.md#npm-size-budget), [#179](https://github.com/Karthik-beta/fiscalclock/issues/179)).
 
 ### Security
 

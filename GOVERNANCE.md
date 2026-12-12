@@ -33,7 +33,7 @@ Design decisions are recorded as Architecture Decision Records (ADRs) on the [wi
 
 Decisions that need no ADR (bug fixes, documentation, tests, tooling) are made in issues and pull requests.
 
-## Versioning and stability
+## Versioning and support
 
 fiscalclock publishes three things that carry compatibility promises.
 
@@ -46,6 +46,29 @@ fiscalclock publishes three things that carry compatibility promises.
 Before 1.0.0, a minor release (0.x.0) may make breaking changes to the package APIs. Every breaking change is listed in `CHANGELOG.md` with migration notes. A change to the result of any operation for a valid input is treated as breaking even when it fixes a bug, and is announced in the changelog under its own heading.
 
 From 1.0.0, breaking changes to package APIs require a major release, and the definition format and API version guarantees above become permanent.
+
+### Stability before 1.0
+
+- A breaking change to a package API is released only in a minor release (0.x.0). A patch release (0.x.y) fixes defects and adds nothing that breaks code written for 0.x.0.
+- A pull request that breaks the Rust API on purpose marks its Conventional Commit title with `!` (for example `feat!:`). The `semver` job in `ci.yml` runs [cargo-semver-checks](https://github.com/obi1kenobi/cargo-semver-checks) against the latest release on every pull request that changes the core, and fails on an unmarked break. The release workflow runs it again before publishing.
+- The bindings' public types are checked by their consumer-side type checks ([ADR-0030](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0030-type-safe-public-api-in-every-package)); a change that makes a line of `typecheck/usage` stop type-checking is breaking.
+
+### Minimum supported versions
+
+The packages support Rust 1.85, CPython 3.10 and Node.js 22 and later ([ADR-0025](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0025-minimum-supported-versions)). CI builds and tests each of these floors on every change to the packages.
+
+Raising a floor is a breaking change. It needs an ADR, is made only in a minor release (0.x.0) before 1.0, and is listed in the changelog with the reason.
+
+### Deprecation
+
+- Before an item of a package API is removed or changed incompatibly, it is deprecated in an earlier release where that is possible, and stays deprecated for at least one minor release.
+- A deprecated item is marked in each language: `#[deprecated]` in Rust, a `DeprecationWarning` in Python, and a `@deprecated` tag in TypeScript, each naming the replacement.
+- The changelog lists each deprecation under "Deprecated" in the release that makes it, and the removal under "Removed".
+- An item is removed without a deprecation period only when keeping it would leave a security problem or a wrong result.
+
+### Support
+
+Security fixes go into the latest minor release only ([SECURITY.md](SECURITY.md#supported-versions)). A support policy for after 1.0 is part of the 1.0 work ([ADR-0039](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0039-interoperability-release-and-quality-track)).
 
 ## Releases
 
