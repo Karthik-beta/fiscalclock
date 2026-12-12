@@ -101,7 +101,7 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 | `bindings/python/` | `python transcripts` |
 | `bindings/js/` | `js transcripts` |
 | `research/`, `scripts/` | `evidence docs workflows` |
-| `spec/`, `CHANGELOG.md` | `docs website` |
+| `spec/`, `CHANGELOG.md`, `changelog.d/` | `docs website evidence` |
 | `website/`, `docs/examples/`, `design/tokens/generated/`, `assets/brand/` | `website` |
 | Any other Markdown, MDX, YAML or TOML | `docs` |
 | `.github/` | `workflows docs` |

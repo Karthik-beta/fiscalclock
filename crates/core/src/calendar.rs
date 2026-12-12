@@ -111,7 +111,7 @@ pub struct FiscalCalendar {
     pub(crate) def: Definition,
     canonical: String,
     id: String,
-    timeline: Timeline,
+    pub(crate) timeline: Timeline,
 }
 
 /// What a year number names under a scheme.

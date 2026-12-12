@@ -757,3 +757,6 @@ def build() -> list[dict]:
         *canonical_vectors(),
     ]
 
+
+# The vector folders this module writes, read by generate.py.
+OUTPUTS = {"oracle": build}

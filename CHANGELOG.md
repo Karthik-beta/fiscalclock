@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **Breaking:** `dimension` and `dimension_csv` add eleven columns after `week_is_extra_week` and before the label columns, as [ADR-0042](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0042-dimension-columns-for-0-4) decides ([#175](https://github.com/Karthik-beta/fiscalclock/issues/175)): `period_of_quarter`, `week_of_quarter`, `week_of_period`, `year_seq`, `quarter_seq`, `period_seq`, `week_seq`, `days_in_year`, `days_in_quarter`, `days_in_period` and `weeks_in_year`. Code that reads columns by position, or CSV loaders with a fixed column list, must be updated; the label columns move eleven places right. In Rust, `DimensionRow` gains a public field for each column that is not already in `Location`, and `FIXED_COLUMNS` has 32 entries. The `dimension` vectors in `conformance/vectors/` gain the columns; no value of an existing column changes.
 - **Breaking, types only:** the npm and Python packages give closed and named types where `spec/` fixes the shape, as [ADR-0030](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0030-type-safe-public-api-in-every-package) decides ([#38](https://github.com/Karthik-beta/fiscalclock/issues/38)). An error's `code` is an `ErrorCode` string-literal union in TypeScript and a `Literal` in Python, listing the error catalogue. `dimension` returns `DimensionRow`, `explain` returns `Explanation`, `validate` returns `ValidateOk` or `ValidateErrors`, and error `details` are `Candidate` lists, year numbers or `RuleConflict` years. Python's period arguments are a `Period` or a `PeriodRef`. Code that relied on the wider types may no longer type-check; nothing changes at run time, and the `*_json` methods still return the core's JSON unchanged.
 
 ### Added
@@ -19,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The npm package includes `dist/fiscalclock.cdx.json`, a CycloneDX SBOM of the Rust crates compiled into its WebAssembly, as each Python wheel already includes the SBOM maturin writes.
 - Each GitHub release includes `fiscalclock-<version>.sigstore.json`, the Sigstore-signed bundle of the release files' build provenance attestation, so `gh attestation verify --bundle` can check a file against it.
 - Website: a "Common calendars" section with pages for an April to March financial year, a 4-4-5 calendar and the 4-5-4 retail calendar, each with a definition and tested examples in Python, JavaScript and Rust.
+- Website: a "Calendar tables to download" page with date dimension CSV files for fiscal 2015 to 2035 of the April to March, 4-4-5 and 4-5-4 retail example definitions, written at build time by the published npm package. The build fails unless every row's fiscal year and year bounds agree with each definition's year rule, worked out separately, and the 4-5-4 rule agrees with the independent oracle's year bounds.
 - Website: the playground downloads the fiscal year it draws as a date dimension CSV, one row per day, from the `dimension_csv` operation running in the browser.
 
 ### Security

@@ -191,6 +191,7 @@ GROUPS = {
         Step("quotes", [sys.executable, "-I", "research/evidence/check_quotes.py", "--offline"]),
         Step("render_evidence", [sys.executable, "-I", "research/evidence/render_evidence.py", "--check"]),
         Step("versions", [sys.executable, "-I", "scripts/check_versions.py"]),
+        Step("changelog", [sys.executable, "-I", "scripts/changelog.py", "check"]),
         Step("headers", [sys.executable, "-I", "scripts/check_headers.py"]),
     ],
     "website": [
