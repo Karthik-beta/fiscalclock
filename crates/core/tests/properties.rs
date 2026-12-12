@@ -118,7 +118,7 @@ fn contains(outer: &Period, inner: &Period) -> bool {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 512, ..ProptestConfig::default() })]
+    #![proptest_config(common::proptest_config(512))]
 
     #[test]
     fn located_periods_nest_and_contain_the_date(definition in any_definition(), date in date_1900_to_2200()) {

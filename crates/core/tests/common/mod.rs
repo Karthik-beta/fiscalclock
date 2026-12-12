@@ -126,3 +126,17 @@ pub fn iso() -> Value {
 pub fn cal(v: &Value) -> FiscalCalendar {
     FiscalCalendar::from_json(&v.to_string()).unwrap_or_else(|e| panic!("{e}\n{v}"))
 }
+
+/// The proptest configuration for a property test that runs `cases` cases on a
+/// pull request. `PROPTEST_CASES` (proptest's default of 256 when unset)
+/// scales the count and the global rejection limit: the weekly
+/// `deep-properties.yml` sets it to 25600 to run 100 times as many cases.
+pub fn proptest_config(cases: u32) -> proptest::test_runner::Config {
+    let default = proptest::test_runner::Config::default();
+    let scale = |n: u32| u32::try_from(u64::from(n) * u64::from(default.cases) / 256).unwrap();
+    proptest::test_runner::Config {
+        cases: scale(cases),
+        max_global_rejects: scale(default.max_global_rejects),
+        ..default
+    }
+}

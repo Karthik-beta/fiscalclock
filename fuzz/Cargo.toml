@@ -37,3 +37,10 @@ path = "fuzz_targets/parse_label.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "parent_dimension"
+path = "fuzz_targets/parent_dimension.rs"
+test = false
+doc = false
+bench = false
