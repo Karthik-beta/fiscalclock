@@ -23,7 +23,7 @@ const DEFINITIONS: [(&str, &str); 2] = [
 ];
 
 /// Operation, its arguments, and a short description for the table.
-const CASES: [(&str, &str, &str); 3] = [
+const CASES: [(&str, &str, &str); 6] = [
     ("locate", r#"{"date":"2026-12-12"}"#, "one date"),
     (
         "period",
@@ -34,6 +34,21 @@ const CASES: [(&str, &str, &str); 3] = [
         "dimension",
         r#"{"start":"2020-01-01","end_exclusive":"2030-01-01"}"#,
         "10 years of daily rows",
+    ),
+    (
+        "overlapping",
+        r#"{"level":"week","start":"2020-01-01","end_exclusive":"2030-01-01"}"#,
+        "weeks in 10 years",
+    ),
+    (
+        "to_date",
+        r#"{"level":"quarter","date":"2026-12-12"}"#,
+        "quarter to date",
+    ),
+    (
+        "trailing",
+        r#"{"level":"period","date":"2026-12-12","n":12}"#,
+        "last 12 periods",
     ),
 ];
 
