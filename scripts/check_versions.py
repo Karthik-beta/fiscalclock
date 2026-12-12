@@ -107,11 +107,20 @@ def pin_versions(pin, places):
     return found
 
 
+def from_pep440(version):
+    """A Python package's version in the SemVer spelling of the other manifests.
+
+    A release candidate is ``0.4.0rc1`` in Python (PEP 440) and ``0.4.0-rc.1``
+    in Cargo and npm (SemVer); a release is spelled the same in both.
+    """
+    return re.sub(r"rc(\d+)$", r"-rc.\1", version)
+
+
 def main():
     found = {
         "crates/core/Cargo.toml": toml("crates/core/Cargo.toml")["package"]["version"],
         "bindings/python/Cargo.toml": toml("bindings/python/Cargo.toml")["package"]["version"],
-        "bindings/python/pyproject.toml": toml("bindings/python/pyproject.toml")["project"]["version"],
+        "bindings/python/pyproject.toml": from_pep440(toml("bindings/python/pyproject.toml")["project"]["version"]),
         "bindings/js/Cargo.toml": toml("bindings/js/Cargo.toml")["package"]["version"],
         "bindings/js/package.json": json.loads((ROOT / "bindings/js/package.json").read_text(encoding="utf-8"))["version"],
         "bindings/js/package-lock.json": json.loads((ROOT / "bindings/js/package-lock.json").read_text(encoding="utf-8"))["version"],
@@ -121,7 +130,7 @@ def main():
     declared = re.search(r'^__version__ = "([^"]+)"', init, re.M)
     if not declared:
         sys.exit('bindings/python/python/fiscalclock/__init__.py has no line of the form __version__ = "x.y.z"')
-    found["bindings/python/python/fiscalclock/__init__.py"] = declared.group(1)
+    found["bindings/python/python/fiscalclock/__init__.py"] = from_pep440(declared.group(1))
     for path in ("bindings/python/Cargo.toml", "bindings/js/Cargo.toml"):
         pin = toml(path)["dependencies"]["fiscalclock"]["version"]
         found[f"{path} (fiscalclock dependency)"] = pin.removeprefix("=")

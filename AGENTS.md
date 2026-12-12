@@ -61,7 +61,7 @@ These apply to code comments, documentation, tests, commit messages and issue te
 
 1. Every behaviour change comes with conformance vectors in `conformance/vectors/` whose expected results come from a cited source or an independent generator. Never generate expected values by running fiscalclock.
 2. Never change an expected result in an existing vector without a linked issue that explains why.
-3. Property tests cover tiling, nesting, round trips and, for rule-only week-based definitions, the 364/371-day and 71-in-400 properties. Do not apply the 364/371 or 400-year properties to definitions with exceptions or table years.
+3. Property tests cover tiling, nesting, round trips and, for rule-only week-based definitions, the 364/371-day and 71-in-400 properties. Do not apply the 364/371 or 400-year properties to definitions with exceptions or table years. Each property test takes its configuration from `common::proptest_config(<pull-request case count>)` in `crates/core/tests/common/mod.rs`, so that the weekly `deep-properties.yml` runs it at 100 times that count.
 4. The reference implementation in `crates/core/tests/` stays slow and obvious (day-by-day iteration). Do not optimise it or share code with the core's boundary arithmetic.
 5. Run the full check list below (`python -I scripts/check.py`) before declaring work done, and report the commands and their results.
 
@@ -125,6 +125,7 @@ Rust core:
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --release -p fiscalclock --locked
+python -I scripts/previous_vectors.py
 cargo test -p fiscalclock --locked --test json_api
 cargo test -p fiscalclock-schema --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p fiscalclock

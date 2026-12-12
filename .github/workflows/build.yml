@@ -258,9 +258,13 @@ jobs:
       - name: npm accepts the tarball
         # npm refuses even a dry run of a version it already has (npm 11.7.0,
         # checked on 3 Nov 2026), so only tag runs, whose version is new, can
-        # check this before anything is published.
+        # check this before anything is published. A release candidate goes
+        # to the `next` dist-tag, as the publish job sends it.
         if: env.PUBLISH == 'true'
-        run: npm publish --dry-run --access public ./npm-dist/fiscalclock-*.tgz
+        run: |
+          dist_tag=latest
+          case "$GITHUB_REF_NAME" in *-*) dist_tag=next ;; esac
+          npm publish --dry-run --access public --tag "$dist_tag" ./npm-dist/fiscalclock-*.tgz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm

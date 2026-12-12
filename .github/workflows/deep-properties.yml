@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The deep property profile of ADR-0040 (Gate E item 2): every property test of
+# crates/core at 100 times its pull-request case count. Each test takes its
+# count from common::proptest_config in crates/core/tests/common/mod.rs, which
+# scales it by PROPTEST_CASES / 256, so PROPTEST_CASES=25600 is 100 times.
+# A failing case is saved in the test's .proptest-regressions file, which the
+# job uploads; commit the new line with the fix, so every later run replays it.
+name: deep-properties
+
+on:
+  schedule:
+    - cron: "41 2 * * 3"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  deep-properties:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      PROPTEST_CASES: "25600"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - name: Property tests at 100 times their pull-request case counts
+        run: |
+          start=$(date +%s)
+          status=0
+          cargo test --release -p fiscalclock --locked \
+            --test properties --test properties_table --test properties_history --test metamorphic || status=$?
+          echo "Deep properties: exit $status after $(( $(date +%s) - start )) seconds, PROPTEST_CASES=$PROPTEST_CASES" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: proptest-regressions
+          path: crates/core/tests/*.proptest-regressions
+          if-no-files-found: ignore

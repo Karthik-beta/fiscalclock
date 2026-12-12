@@ -53,3 +53,5 @@ Fuzzer
 printf
 sharding
 cyclonedx
+esac
+prerelease

@@ -138,6 +138,7 @@ GROUPS = {
         Step("fmt", ["cargo", "fmt", "--all", "--check"]),
         Step("clippy", ["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"]),
         Step("test", ["cargo", "test", "--release", "-p", "fiscalclock", "--locked"]),
+        Step("previous_vectors", [sys.executable, "-I", "scripts/previous_vectors.py"]),
         Step("json_api", ["cargo", "test", "-p", "fiscalclock", "--locked", "--test", "json_api"]),
         Step("definition_schema", ["cargo", "test", "-p", "fiscalclock-schema", "--locked"]),
         Step("doc", ["cargo", "doc", "--no-deps", "-p", "fiscalclock"], env={"RUSTDOCFLAGS": "-D warnings"}),
@@ -216,7 +217,7 @@ GROUPS = {
         *(
             Step(f"fuzz_{target}", ["cargo", FUZZ_NIGHTLY, "fuzz", "run", target, f"corpus/{target}", "--",
                                     "-max_total_time=60", "-timeout=10", "-rss_limit_mb=2048"], cwd="fuzz")
-            for target in ("validate_json", "validate_structured", "parse_label")
+            for target in ("validate_json", "validate_structured", "parse_label", "parent_dimension")
         ),
     ],
     "docs": [
