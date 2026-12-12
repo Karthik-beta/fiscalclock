@@ -1,3 +1,4 @@
+# cspell:ignore schemars
 [package]
 name = "fiscalclock-schema"
 version = "0.0.0"
