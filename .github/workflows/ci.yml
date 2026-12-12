@@ -19,6 +19,11 @@ env:
   # The fuzz crate needs nightly Rust (fuzz/README.md). A dated nightly keeps runs reproducible.
   FUZZ_NIGHTLY: nightly-2026-11-01
   CARGO_FUZZ_VERSION: "0.13.2"
+  # ADR-0040: transcripts made under a zone far from UTC and a non-English
+  # locale equal the default ones. The steps that use them install the locale.
+  # cspell:ignore Kiritimati
+  ODD_TZ: Pacific/Kiritimati
+  ODD_LANG: tr_TR.UTF-8
 
 jobs:
   # On a pull request, the jobs that build and test the packages run only when
@@ -29,6 +34,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       packages: ${{ steps.diff.outputs.packages }}
+      core: ${{ steps.diff.outputs.core }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,15 +44,27 @@ jobs:
         id: diff
         run: |
           packages=true
+          # The semver job compares with a pull request's title, so it runs
+          # only on pull requests.
+          core=false
           if [ "$EVENT" = pull_request ]; then
             # HEAD is the pull request merged into its base, HEAD^1 the base.
             changed=$(git diff --name-only HEAD^1 HEAD)
-            if ! grep -qE '^(crates/|bindings/|conformance/|fuzz/|docs/examples/|Cargo\.(toml|lock)$|scripts/check_binding_types\.py$|\.gitattributes$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+            if ! grep -qE '^(crates/|bindings/|conformance/|fuzz/|bench/|docs/examples/|spec/definition-v1\.schema\.json$|Cargo\.(toml|lock)$|deny\.toml$|scripts/(check_binding_types|previous_vectors)\.py$|\.gitattributes$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
               packages=false
             fi
+            if grep -qE '^(crates/core/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+              core=true
+            fi
           fi
-          echo "packages=$packages" >> "$GITHUB_OUTPUT"
-          echo "Package jobs run: $packages" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "packages=$packages"
+            echo "core=$core"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "Package jobs run: $packages"
+            echo "Semver check runs: $core"
+          } >> "$GITHUB_STEP_SUMMARY"
         env:
           EVENT: ${{ github.event_name }}
 
@@ -69,8 +87,18 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo test --release -p fiscalclock --locked
+      - name: Transcript under an unusual TZ and LANG equals the default one
+        run: |
+          cp target/transcripts/rust.txt "$RUNNER_TEMP/rust.txt"
+          sudo locale-gen "$ODD_LANG"
+          TZ="$ODD_TZ" LANG="$ODD_LANG" LC_ALL="$ODD_LANG" cargo test --release -p fiscalclock --locked --test conformance
+          cmp "$RUNNER_TEMP/rust.txt" target/transcripts/rust.txt
+      - name: The previous release's vectors pass, or the changelog lists them
+        run: python3 -I scripts/previous_vectors.py
       - name: JSON API tests with overflow checks
         run: cargo test -p fiscalclock --locked --test json_api
+      - name: The committed definition schema and its package copies are generated
+        run: cargo test -p fiscalclock-schema --locked
       - name: Documentation builds without warnings
         run: cargo doc --no-deps -p fiscalclock
         env:
@@ -102,6 +130,110 @@ jobs:
         run: |
           cargo check -p fiscalclock --locked
           cargo test --release -p fiscalclock --locked --test conformance
+
+  # cargo-semver-checks compares the core's public API with the pull request's
+  # base commit, so a break shows up in review, in the pull request that makes
+  # it; build.yml compares with the latest release on crates.io on release day.
+  # Comparing with the base, not the release, keeps a break merged earlier from
+  # failing every later pull request. The change is checked as a patch release
+  # under 0.x (additive changes only) and as a minor release from 1.0, whatever
+  # Cargo.toml says. A pull request that breaks the API on purpose says so in its
+  # Conventional Commit title (`feat!:`), which becomes the squash commit and the
+  # changelog entry: the break is then a warning and a line in the job summary
+  # instead of a failure. The title is read when the job runs, so after editing
+  # it, re-run this job. Steps skip, and the job passes, when the core is
+  # unchanged or on a push.
+  semver:
+    needs: changes
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read # reads the current title, which a re-run does not refresh
+    env:
+      CORE: ${{ needs.changes.outputs.core }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CORE == 'true'
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install Rust
+        if: env.CORE == 'true'
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+        if: env.CORE == 'true'
+        with:
+          tool: cargo-semver-checks@0.52.0
+      - name: The public API change is compatible, or the title declares a break
+        if: env.CORE == 'true'
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/core/Cargo.toml)
+          release_type=minor
+          if [[ "$version" == 0.* ]]; then release_type=patch; fi
+          # HEAD is the pull request merged into its base, HEAD^1 the base.
+          if cargo semver-checks check-release -p fiscalclock --baseline-rev HEAD^1 --release-type "$release_type"; then
+            exit 0
+          fi
+          title=$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title)
+          if grep -qE '^[a-z]+(\([^)]*\))?!: ' <<< "$title"; then
+            echo "::warning::This pull request breaks the core's public API, as its title declares. The next release needs a minor version bump (a major one from 1.0)."
+            echo "This pull request breaks the core's public API; its title declares it (\`!\`). The log above lists each break." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::This pull request breaks the core's public API. Restore compatibility, or, if the break is intended, mark the pull request title with ! (for example feat!: ...) and re-run this job."
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+
+  # Licences, security advisories, duplicate versions and sources of every
+  # dependency in the workspace, under the policy in deny.toml.
+  deny:
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_DENY_VERSION: "0.22.3"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --version "$CARGO_DENY_VERSION" --locked
+      - name: Dependencies meet deny.toml
+        run: cargo deny --locked check
+
+  # Timings of the JSON API calls every binding makes (bench/). Report-only:
+  # shared runners vary from run to run, and thresholds come later (ADR-0039).
+  bench:
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Benchmarks, written to the job summary
+        run: |
+          {
+            echo "### Benchmarks"
+            echo
+            echo "On a shared GitHub runner, so compare runs with care."
+            echo
+            cargo run --release --locked -p fiscalclock-bench
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   python:
     needs: changes
@@ -139,6 +271,19 @@ jobs:
           python -m pip install --no-index wheels/*.whl
       - name: Tests
         run: python -m unittest discover -s bindings/python/tests -v
+      # ADR-0040: the 8-thread test runs once in Tests; without the GIL a race
+      # shows only sometimes, so the free-threaded build runs it 20 more times.
+      - name: Free-threaded concurrency test, repeated
+        if: matrix.python == '3.14t'
+        working-directory: bindings/python/tests
+        run: for run in $(seq 20); do python -m unittest test_threads; done
+      - name: Transcript under an unusual TZ and LANG equals the default one
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
+        run: |
+          cp target/transcripts/python.txt "$RUNNER_TEMP/python.txt"
+          sudo locale-gen "$ODD_LANG"
+          TZ="$ODD_TZ" LANG="$ODD_LANG" LC_ALL="$ODD_LANG" python -m unittest discover -s bindings/python/tests -p test_conformance.py
+          cmp "$RUNNER_TEMP/python.txt" target/transcripts/python.txt
       - name: Binding types match the core
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
         run: python -I scripts/check_binding_types.py
@@ -191,9 +336,41 @@ jobs:
       - name: Tests
         working-directory: bindings/js
         run: npm test
+      - name: Transcript under an unusual TZ and LANG equals the default one
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == '26'
+        working-directory: bindings/js
+        run: |
+          cp ../../target/transcripts/js.txt "$RUNNER_TEMP/js.txt"
+          sudo locale-gen "$ODD_LANG"
+          TZ="$ODD_TZ" LANG="$ODD_LANG" LC_ALL="$ODD_LANG" node --test test/conformance.test.js
+          cmp "$RUNNER_TEMP/js.txt" ../../target/transcripts/js.txt
       - name: Consumer-side type check under nodenext, bundler and node10
         working-directory: bindings/js
         run: npm run typecheck
+      # The budgets are 0.3.0's sizes on npm plus a margin; RELEASING.md
+      # records the measurements and how to change the budgets.
+      - name: The packed tarball and the .wasm stay within the size budget
+        if: matrix.os == 'ubuntu-24.04' && matrix.node == '26'
+        working-directory: bindings/js
+        env:
+          TARBALL_BUDGET: "212715"
+          WASM_BUDGET: "577375"
+        run: |
+          npm pack --dry-run --json > "$RUNNER_TEMP/pack.json"
+          PACK_JSON="$RUNNER_TEMP/pack.json" python3 -I - <<'EOF'
+          import json, os
+          pack = json.load(open(os.environ["PACK_JSON"]))[0]
+          wasm = sum(f["size"] for f in pack["files"] if f["path"].endswith(".wasm"))
+          rows = [("packed tarball", pack["size"], int(os.environ["TARBALL_BUDGET"])),
+                  (".wasm", wasm, int(os.environ["WASM_BUDGET"]))]
+          lines = ["| File | Bytes | Budget |", "| --- | ---: | ---: |"]
+          lines += [f"| {name} | {size:,} | {budget:,} |" for name, size, budget in rows]
+          print("\n".join(lines))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              print("### npm package size\n\n" + "\n".join(lines), file=f)
+          over = [f"{name} is {size:,} bytes, over its budget of {budget:,}" for name, size, budget in rows if size > budget]
+          assert not over, "; ".join(over) + " (RELEASING.md#npm-size-budget)"
+          EOF
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: transcript-js-${{ matrix.os }}-${{ matrix.node }}
@@ -246,7 +423,7 @@ jobs:
         run: |
           python3 -I fuzz/seed_corpus.py
           cd fuzz
-          for target in validate_json validate_structured parse_label; do
+          for target in validate_json validate_structured parse_label parent_dimension; do
             cargo +"$FUZZ_NIGHTLY" fuzz run "$target" "corpus/$target" --               -max_total_time=60 -timeout=10 -rss_limit_mb=2048 -print_final_stats=1
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -344,7 +521,7 @@ jobs:
   # changes job decided to skip the package jobs.
   ci-passed:
     if: always()
-    needs: [changes, rust, msrv, python, js, identical-output, fuzz, coverage, dependency-review, consistency]
+    needs: [changes, rust, msrv, semver, deny, bench, python, js, identical-output, fuzz, coverage, dependency-review, consistency]
     runs-on: ubuntu-24.04
     steps:
       - name: Every ci job passed

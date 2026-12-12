@@ -15,8 +15,10 @@ The source of truth for behaviour is the [PDR](https://github.com/Karthik-beta/f
 | Path | What belongs here | What never belongs here |
 | --- | --- | --- |
 | `crates/core/` | The Rust core crate `fiscalclock`: definition parsing and validation, all calendar arithmetic, labels, the JSON API used by every binding. | Language-specific type conversion; I/O; named calendars. |
+| `crates/schema/` | The unpublished crate whose Rust types generate `spec/definition-v1.schema.json` and its copies in the packages. | A dependency of `crates/core`; validation logic. |
 | `bindings/python/` | The PyO3 extension and pure-Python wrapper: conversion between Python types and the core's JSON API. | Calendar arithmetic or validation logic. |
 | `bindings/js/` | The wasm-bindgen wrapper and TypeScript layer: conversion between JS types and the core's JSON API. | Calendar arithmetic or validation logic. |
+| `bench/` | The report-only benchmark of the core's JSON API that CI runs: a workspace member that depends only on the core. | Thresholds; a dependency of `crates/core`. |
 | `fuzz/` | The cargo-fuzz targets for the definition and label parsers, outside the Cargo workspace, and their CPU-hour log. | Expected values; a dependency of `crates/core`. |
 | `cli/` | The command-line interface (planned for v0.4) and MCP server (planned for v0.5). | Logic that is not also reachable through the core's JSON API. |
 | `spec/` | The normative definition format and API contract. | Implementation notes. |
@@ -59,7 +61,7 @@ These apply to code comments, documentation, tests, commit messages and issue te
 
 1. Every behaviour change comes with conformance vectors in `conformance/vectors/` whose expected results come from a cited source or an independent generator. Never generate expected values by running fiscalclock.
 2. Never change an expected result in an existing vector without a linked issue that explains why.
-3. Property tests cover tiling, nesting, round trips and, for rule-only week-based definitions, the 364/371-day and 71-in-400 properties. Do not apply the 364/371 or 400-year properties to definitions with exceptions or table years.
+3. Property tests cover tiling, nesting, round trips and, for rule-only week-based definitions, the 364/371-day and 71-in-400 properties. Do not apply the 364/371 or 400-year properties to definitions with exceptions or table years. Each property test takes its configuration from `common::proptest_config(<pull-request case count>)` in `crates/core/tests/common/mod.rs`, so that the weekly `deep-properties.yml` runs it at 100 times that count.
 4. The reference implementation in `crates/core/tests/` stays slow and obvious (day-by-day iteration). Do not optimise it or share code with the core's boundary arithmetic.
 5. Run the full check list below (`python -I scripts/check.py`) before declaring work done, and report the commands and their results.
 
@@ -94,7 +96,9 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 | You changed | Groups to run |
 | --- | --- |
 | `crates/core/`, `Cargo.lock` | `rust python js transcripts fuzz` |
+| `crates/schema/` | `rust python js evidence` |
 | `fuzz/` | `fuzz` |
+| `bench/`, `deny.toml` | `rust` |
 | `conformance/` | `rust python js transcripts evidence website` |
 | `bindings/python/` | `python transcripts` |
 | `bindings/js/` | `js transcripts` |
@@ -121,13 +125,19 @@ Rust core:
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --release -p fiscalclock --locked
+python -I scripts/previous_vectors.py
 cargo test -p fiscalclock --locked --test json_api
+cargo test -p fiscalclock-schema --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p fiscalclock
 cargo build -p fiscalclock --target wasm32-unknown-unknown --release
 cargo package -p fiscalclock --locked
 cargo +1.85 check -p fiscalclock --locked
 cargo +1.85 test --release -p fiscalclock --locked --test conformance
+cargo deny --locked check
+cargo run --release --locked -p fiscalclock-bench
 ```
+
+`cargo deny` needs cargo-deny at the version `ci.yml` pins (`cargo install cargo-deny --version <version> --locked`) and network access for the advisory database. The benchmark only reports; it has no thresholds.
 
 Python package (needs maturin 1.15.0):
 
@@ -155,6 +165,7 @@ Evidence, vectors and versions:
 python -I research/verification/verify_claims.py | diff -u research/verification/expected_output.txt -
 python -I conformance/generators/check.py
 uv run --no-project --with pandas==3.0.6 python -I conformance/generators/pandas_vectors.py --check
+uv run --no-project --with jsonschema==4.26.0 python -I scripts/check_definition_schema.py
 python -I research/evidence/check_quotes.py --offline
 python -I research/evidence/render_evidence.py --check
 python -I scripts/check_versions.py

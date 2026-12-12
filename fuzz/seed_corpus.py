@@ -13,7 +13,7 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parent
 VECTORS = ROOT.parent / "conformance" / "vectors"
 
-for target in ("validate_json", "validate_structured", "parse_label"):
+for target in ("validate_json", "validate_structured", "parse_label", "parent_dimension"):
     out = ROOT / "corpus" / target
     out.mkdir(parents=True, exist_ok=True)
     count = 0

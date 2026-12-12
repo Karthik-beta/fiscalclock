@@ -71,6 +71,7 @@ WASM_BINDGEN = pinned("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"
 MSRV = pinned("crates/core/Cargo.toml", r'^rust-version = "([^"]+)"')
 FUZZ_NIGHTLY = "+" + pinned(".github/workflows/ci.yml", r"FUZZ_NIGHTLY: (\S+)")
 PANDAS = pinned("conformance/generators/pandas_vectors.py", r'^PANDAS_VERSION = "([^"]+)"')
+JSONSCHEMA = pinned("scripts/check_definition_schema.py", r'^JSONSCHEMA_VERSION = "([^"]+)"')
 
 
 class Files(tuple):
@@ -137,13 +138,17 @@ GROUPS = {
         Step("fmt", ["cargo", "fmt", "--all", "--check"]),
         Step("clippy", ["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"]),
         Step("test", ["cargo", "test", "--release", "-p", "fiscalclock", "--locked"]),
+        Step("previous_vectors", [sys.executable, "-I", "scripts/previous_vectors.py"]),
         Step("json_api", ["cargo", "test", "-p", "fiscalclock", "--locked", "--test", "json_api"]),
+        Step("definition_schema", ["cargo", "test", "-p", "fiscalclock-schema", "--locked"]),
         Step("doc", ["cargo", "doc", "--no-deps", "-p", "fiscalclock"], env={"RUSTDOCFLAGS": "-D warnings"}),
         Step("wasm_build", ["cargo", "build", "-p", "fiscalclock", "--target", "wasm32-unknown-unknown", "--release"]),
         Step("package", ["cargo", "package", "-p", "fiscalclock", "--locked"]),
         Step("msrv", ["cargo", f"+{MSRV}", "check", "-p", "fiscalclock", "--locked"]),
         Step("msrv_conformance", ["cargo", f"+{MSRV}", "test", "--release", "-p", "fiscalclock", "--locked",
                                   "--test", "conformance"]),
+        Step("deny", ["cargo", "deny", "--locked", "check"]),
+        Step("bench", ["cargo", "run", "--release", "--locked", "-p", "fiscalclock-bench"]),
     ],
     "python": [
         Step("py_venv", [sys.executable, "-m", "venv", VENV]),
@@ -184,6 +189,8 @@ GROUPS = {
         Step("generators", [sys.executable, "-I", "conformance/generators/check.py"]),
         Step("pandas_vectors", ["uv", "run", "--no-project", "--with", f"pandas=={PANDAS}",
                                 "python", "-I", "conformance/generators/pandas_vectors.py", "--check"]),
+        Step("vectors_schema", ["uv", "run", "--no-project", "--with", f"jsonschema=={JSONSCHEMA}",
+                                "python", "-I", "scripts/check_definition_schema.py"]),
         Step("quotes", [sys.executable, "-I", "research/evidence/check_quotes.py", "--offline"]),
         Step("render_evidence", [sys.executable, "-I", "research/evidence/render_evidence.py", "--check"]),
         Step("versions", [sys.executable, "-I", "scripts/check_versions.py"]),
@@ -210,7 +217,7 @@ GROUPS = {
         *(
             Step(f"fuzz_{target}", ["cargo", FUZZ_NIGHTLY, "fuzz", "run", target, f"corpus/{target}", "--",
                                     "-max_total_time=60", "-timeout=10", "-rss_limit_mb=2048"], cwd="fuzz")
-            for target in ("validate_json", "validate_structured", "parse_label")
+            for target in ("validate_json", "validate_structured", "parse_label", "parent_dimension")
         ),
     ],
     "docs": [

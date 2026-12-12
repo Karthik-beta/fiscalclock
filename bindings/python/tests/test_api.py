@@ -6,6 +6,7 @@ import copy
 import dataclasses
 import datetime as dt
 import decimal
+import importlib.resources
 import json
 import pickle
 import types
@@ -38,6 +39,10 @@ NRF = {
 class Basics(unittest.TestCase):
     def setUp(self):
         self.cal = FiscalCalendar(NRF)
+
+    def test_package_ships_the_definition_schema(self):
+        text = importlib.resources.files("fiscalclock").joinpath("definition-v1.schema.json").read_text(encoding="utf-8")
+        self.assertEqual(json.loads(text)["properties"]["spec_version"]["maximum"], 1)
 
     def test_mapping_and_text_give_the_same_calendar(self):
         self.assertEqual(FiscalCalendar(json.dumps(NRF)).calendar_id, self.cal.calendar_id)
