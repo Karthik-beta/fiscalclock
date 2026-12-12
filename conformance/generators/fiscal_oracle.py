@@ -1058,6 +1058,15 @@ def canonical(definition: dict) -> str:
     """Absent or null `exceptions` is left out, so a definition without exceptions keeps its 0.1.0 canonical form."""
     d = copy.deepcopy(definition)
     d.pop("$schema", None)
+    # special_periods: null means absent, and the canonical form leaves an absent one out.
+    subs = [d["subdivision"]]
+    for entry in (d.get("exceptions") or {}).get("history", []):
+        subs.append(entry["subdivision"])
+        if entry.get("transition"):
+            subs.append(entry["transition"]["subdivision"])
+    for sub in subs:
+        if "special_periods" in sub and sub["special_periods"] is None:
+            del sub["special_periods"]
     if d["year"]["type"] == "fixed_date":
         d["year"].setdefault("short_month", None)
     if d.get("exceptions") is None:

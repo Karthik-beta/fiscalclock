@@ -496,7 +496,20 @@ def canonical_vectors() -> list[dict]:
         f"A definition with 'exceptions': null, which means no exceptions. The canonical form leaves exceptions out, so calendar_id "
         f"is {jan_1_calendar_id}, the same as calendar-id-pair-a, which has no exceptions field (asserted by the generator)."
     )
+    t = jul_to_apr_definition()
+    tn = copy.deepcopy(t)
+    tn["exceptions"]["history"][0]["transition"]["subdivision"]["special_periods"] = None
+    ct, ctn = validate_case(t), validate_case(tn)
+    assert ctn["expect"] == ct["expect"], (ctn, ct)
+    transition_desc = (
+        "The definition of history-jul-to-apr-9-month-transition with 'special_periods': null in its transition's subdivision. null means "
+        "absent, which a transition allows (any other value is UNSUPPORTED_COMBINATION), and the canonical form leaves an absent "
+        "special_periods out, so the definition is valid with calendar_id " + ct["expect"]["calendar_id"] + ", the same as without the "
+        "field (equality asserted by the generator). Illustrative."
+    )
     return [
+        vector("history-transition-special-periods-null", transition_desc,
+               oracle_source("fiscal_oracle.canonical; equality with the definition without the field asserted"), tn, [ctn]),
         vector("history-calendar-id-pair-a", desc.format("First", cid), src, a, [ca]),
         vector("history-calendar-id-pair-b", desc.format("Second", cid), src, b, [cb]),
         vector("history-exceptions-null", null_desc, oracle_source("fiscal_oracle.canonical; equality with calendar-id-pair-a asserted"), plain, [cn]),

@@ -50,7 +50,8 @@ NOT_IN_SCHEMA = [
 ]
 
 
-DATE_FORM = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+# The form the schema accepts: months 01-12, days 01-31. 2025-02-29 has it; 2023-13-01 does not.
+DATE_FORM = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])")
 
 
 def value_at(definition, path: str):

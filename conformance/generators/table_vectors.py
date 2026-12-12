@@ -333,7 +333,20 @@ def calendar_id_vectors() -> list[dict]:
         "both must have calendar_id " + cid + ". The boundaries are written in the canonical form as the date strings given. Illustrative dates."
     )
     src = oracle_source("hashlib.sha256 over the canonical form built in fiscal_oracle.canonical")
-    return [vector("table-calendar-id-pair-a", desc.format("First"), src, a, [ca]), vector("table-calendar-id-pair-b", desc.format("Second"), src, b, [cb])]
+    n = copy.deepcopy(a)
+    n["subdivision"]["special_periods"] = None
+    cn = validate_case(n)
+    assert cn["expect"] == ca["expect"], (cn, ca)
+    null_desc = (
+        "table-calendar-id-pair-a with 'special_periods': null in its table subdivision. null means absent, which a table subdivision "
+        "allows, and the canonical form leaves an absent special_periods out, so the definition is valid with the same canonical form and "
+        "calendar_id " + cid + " (equality asserted by the generator). Illustrative dates."
+    )
+    return [
+        vector("table-calendar-id-pair-a", desc.format("First"), src, a, [ca]),
+        vector("table-calendar-id-pair-b", desc.format("Second"), src, b, [cb]),
+        vector("table-special-periods-null", null_desc, src, n, [cn]),
+    ]
 
 
 def build() -> list[dict]:
