@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import anchored_vectors  # noqa: E402
+import docs_example_vectors  # noqa: E402
 import era_vectors  # noqa: E402
 import error_vectors  # noqa: E402
 import history_vectors  # noqa: E402
@@ -32,7 +33,7 @@ DEFAULT_OUT = HERE.parent / "vectors"
 
 def build() -> dict[str, list[dict]]:
     return {
-        "oracle": oracle_vectors.build() + history_vectors.build() + table_vectors.build() + stub_vectors.build() + anchored_vectors.build() + special_vectors.build() + era_vectors.build(),
+        "oracle": oracle_vectors.build() + history_vectors.build() + table_vectors.build() + stub_vectors.build() + anchored_vectors.build() + special_vectors.build() + era_vectors.build() + docs_example_vectors.build(),
         "errors": error_vectors.build(),
         "spec": spec_cited_vectors.spec_vectors(),
         "cited": spec_cited_vectors.cited_vectors() + anchored_vectors.cited() + era_vectors.cited(),

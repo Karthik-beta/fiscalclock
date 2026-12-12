@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The npm package includes `dist/fiscalclock.cdx.json`, a CycloneDX SBOM of the Rust crates compiled into its WebAssembly, as each Python wheel already includes the SBOM maturin writes.
 - Each GitHub release includes `fiscalclock-<version>.sigstore.json`, the Sigstore-signed bundle of the release files' build provenance attestation, so `gh attestation verify --bundle` can check a file against it.
 - Website: a "Common calendars" section with pages for an April to March financial year, a 4-4-5 calendar and the 4-5-4 retail calendar, each with a definition and tested examples in Python, JavaScript and Rust.
+- Website: a "Calendar tables to download" page with date dimension CSV files for fiscal 2015 to 2035 of the April to March, 4-4-5 and 4-5-4 retail example definitions, written at build time by the published npm package. The build fails unless every row's fiscal year and year bounds agree with each definition's year rule, worked out separately, and the 4-5-4 rule agrees with the independent oracle's year bounds.
 - Website: the playground downloads the fiscal year it draws as a date dimension CSV, one row per day, from the `dimension_csv` operation running in the browser.
 
 ### Security
