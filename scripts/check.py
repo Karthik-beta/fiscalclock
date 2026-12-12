@@ -71,6 +71,7 @@ WASM_BINDGEN = pinned("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"
 MSRV = pinned("crates/core/Cargo.toml", r'^rust-version = "([^"]+)"')
 FUZZ_NIGHTLY = "+" + pinned(".github/workflows/ci.yml", r"FUZZ_NIGHTLY: (\S+)")
 PANDAS = pinned("conformance/generators/pandas_vectors.py", r'^PANDAS_VERSION = "([^"]+)"')
+JSONSCHEMA = pinned("scripts/check_definition_schema.py", r'^JSONSCHEMA_VERSION = "([^"]+)"')
 
 
 class Files(tuple):
@@ -138,6 +139,7 @@ GROUPS = {
         Step("clippy", ["cargo", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"]),
         Step("test", ["cargo", "test", "--release", "-p", "fiscalclock", "--locked"]),
         Step("json_api", ["cargo", "test", "-p", "fiscalclock", "--locked", "--test", "json_api"]),
+        Step("definition_schema", ["cargo", "test", "-p", "fiscalclock-schema", "--locked"]),
         Step("doc", ["cargo", "doc", "--no-deps", "-p", "fiscalclock"], env={"RUSTDOCFLAGS": "-D warnings"}),
         Step("wasm_build", ["cargo", "build", "-p", "fiscalclock", "--target", "wasm32-unknown-unknown", "--release"]),
         Step("package", ["cargo", "package", "-p", "fiscalclock", "--locked"]),
@@ -186,6 +188,8 @@ GROUPS = {
         Step("generators", [sys.executable, "-I", "conformance/generators/check.py"]),
         Step("pandas_vectors", ["uv", "run", "--no-project", "--with", f"pandas=={PANDAS}",
                                 "python", "-I", "conformance/generators/pandas_vectors.py", "--check"]),
+        Step("vectors_schema", ["uv", "run", "--no-project", "--with", f"jsonschema=={JSONSCHEMA}",
+                                "python", "-I", "scripts/check_definition_schema.py"]),
         Step("quotes", [sys.executable, "-I", "research/evidence/check_quotes.py", "--offline"]),
         Step("render_evidence", [sys.executable, "-I", "research/evidence/render_evidence.py", "--check"]),
         Step("versions", [sys.executable, "-I", "scripts/check_versions.py"]),
