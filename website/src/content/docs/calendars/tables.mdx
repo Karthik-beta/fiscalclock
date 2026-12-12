@@ -14,9 +14,9 @@ Each file covers fiscal {t.FIRST_YEAR} to fiscal {t.LAST_YEAR}.
 
 | Calendar | First day | Last day | 53-week years | Rows | File |
 | --- | --- | --- | --- | --- | --- |
-| [April to March](/calendars/april-to-march/) | {t.aprilToMarch.firstDay} | {t.aprilToMarch.lastDay} | {t.aprilToMarch.longYears} | {t.aprilToMarch.rows} | [april-march.csv](/tables/april-march.csv), {t.aprilToMarch.size} kB |
-| [4-4-5](/calendars/4-4-5/) | {t.fourFourFiveTable.firstDay} | {t.fourFourFiveTable.lastDay} | {t.fourFourFiveTable.longYears} | {t.fourFourFiveTable.rows} | [4-4-5.csv](/tables/4-4-5.csv), {t.fourFourFiveTable.size} kB |
-| [4-5-4 retail](/calendars/retail-4-5-4/) | {t.retail.firstDay} | {t.retail.lastDay} | {t.retail.longYears} | {t.retail.rows} | [retail-4-5-4.csv](/tables/retail-4-5-4.csv), {t.retail.size} kB |
+| [April to March](/calendars/april-to-march/) | {t.byFile.file_april_march.firstDay} | {t.byFile.file_april_march.lastDay} | {t.byFile.file_april_march.longYears} | {t.byFile.file_april_march.rows} | [april-march.csv](/tables/april-march.csv), {t.byFile.file_april_march.size} kB |
+| [4-4-5](/calendars/4-4-5/) | {t.byFile.file_4_4_5.firstDay} | {t.byFile.file_4_4_5.lastDay} | {t.byFile.file_4_4_5.longYears} | {t.byFile.file_4_4_5.rows} | [4-4-5.csv](/tables/4-4-5.csv), {t.byFile.file_4_4_5.size} kB |
+| [4-5-4 retail](/calendars/retail-4-5-4/) | {t.byFile.file_retail_4_5_4.firstDay} | {t.byFile.file_retail_4_5_4.lastDay} | {t.byFile.file_retail_4_5_4.longYears} | {t.byFile.file_retail_4_5_4.rows} | [retail-4-5-4.csv](/tables/retail-4-5-4.csv), {t.byFile.file_retail_4_5_4.size} kB |
 
 The definitions are examples, not any organisation's calendar, and each calendar's page shows its definition and how it numbers its years. The 4-5-4 file follows the NRF year rule, but the period that takes the 53rd week and the labels are illustrative choices ([4-5-4 retail calendar](/calendars/retail-4-5-4/#the-definition)). If your calendar differs in its year end, week start, period pattern, extra-week period or labels, these files will not match it.
 
@@ -27,7 +27,7 @@ Every file has the columns that [Date dimension](/guides/date-dimension/#columns
 ## Load a file
 
 - **Power BI:** choose **Text/CSV** in **Get Data** ([Power Query Text/CSV connector](https://learn.microsoft.com/en-us/power-bi/connect-data/desktop-connect-csv)), set the `date` column's data type to Date, and mark the table as a date table. Power BI accepts a date column only if its values are unique, not null and contiguous ([Set and use date tables](https://learn.microsoft.com/en-us/power-bi/transform-model/desktop-date-tables)); each file has exactly one row per day.
-- **dbt:** put the file in the project's `seeds` directory and run `dbt seed` ([Add seeds to your DAG](https://docs.getdbt.com/docs/build/seeds)).
+- **dbt:** put the file in the project's `seeds` directory and run `dbt seed` ([Add seeds to your DAG](https://docs.getdbt.com/docs/build/seeds)). In dbt's own example, `seeds/country_codes.csv` becomes a table named `country_codes`, so first rename the file to a name your warehouse accepts as a table name: these file names contain hyphens, and an unquoted SQL name may contain only letters, digits, underscores and, in some databases, dollar signs ([PostgreSQL: identifiers](https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-IDENTIFIERS)). For example, rename `4-4-5.csv` to `fiscal_445.csv`.
 - **A database or pandas:** use its CSV import, as [Date dimension](/guides/date-dimension/#into-pandas-or-sql) shows.
 
 ## A table for your own calendar

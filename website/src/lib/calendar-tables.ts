@@ -145,6 +145,10 @@ const built = Object.fromEntries(SOURCES.map((s) => [s.name, build(s)]));
 
 /** Every table, by file name. */
 export const tables: CalendarTable[] = Object.values(built);
-export const aprilToMarch = built["april-march"]!;
-export const fourFourFiveTable = built["4-4-5"]!;
-export const retail = built["retail-4-5-4"]!;
+/**
+ * Each table by its file name with `-` as `_` and a leading `file_`, such as
+ * `file_4_4_5` for `4-4-5.csv`: the page's Markdown copy reads only dotted names.
+ */
+export const byFile: Record<string, CalendarTable> = Object.fromEntries(
+  Object.entries(built).map(([name, table]) => [`file_${name.replaceAll("-", "_")}`, table]),
+);
