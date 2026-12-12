@@ -388,7 +388,7 @@ impl FiscalCalendar {
     }
 
     /// Builds a period whose coordinates are known to exist.
-    fn make(&self, level: Level, fy: &FiscalYear<'_>, index: Option<u32>) -> Period {
+    pub(crate) fn make(&self, level: Level, fy: &FiscalYear<'_>, index: Option<u32>) -> Period {
         let i = index.unwrap_or(1);
         let extra = fy.extra_period();
         let ((start, end), has_extra_week) = match level {

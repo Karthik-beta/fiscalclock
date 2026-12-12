@@ -82,6 +82,14 @@ export interface Location {
   day_of_week: number;
 }
 
+/** The period containing a date, and its part from its first day up to that date (`toDate`). */
+export interface ToDate {
+  period: Period;
+  start: string;
+  end_exclusive: string;
+  days: number;
+}
+
 /** A period, or just its coordinates. */
 export type PeriodRef = Pick<Period, "level" | "year" | "index">;
 
@@ -358,6 +366,21 @@ export class FiscalCalendar {
   /** The rows of `dimension` as RFC 4180 CSV text. */
   dimensionCsv(start: DateLike, endExclusive: DateLike): string {
     return this.#call("dimension_csv", { start: dateArg(start, "start"), end_exclusive: dateArg(endExclusive, "end_exclusive") });
+  }
+
+  /** The periods at `level` that share a day with `[start, endExclusive)`, in order. */
+  overlapping(level: Level, start: DateLike, endExclusive: DateLike): Period[] {
+    return this.#call("overlapping", { level, start: dateArg(start, "start"), end_exclusive: dateArg(endExclusive, "end_exclusive") });
+  }
+
+  /** The period at `level` containing `date`, and its range up to and including `date`. */
+  toDate(level: Level, date: DateLike): ToDate {
+    return this.#call("to_date", { level, date: dateArg(date, "date") });
+  }
+
+  /** The `n` periods at `level` ending with the one containing `date`, oldest first. */
+  trailing(level: Level, date: DateLike, n: number): Period[] {
+    return this.#call("trailing", { level, date: dateArg(date, "date"), n });
   }
 
   /** The rules applied to locate `date`, step by step. */

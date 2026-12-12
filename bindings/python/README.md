@@ -68,6 +68,9 @@ assert cal.parse("Q4 FY2023") == here.quarter
 | `parse(label)` | The `Period` that `label` names. |
 | `dimension(start, end_exclusive)` | A `list[dict]`, one row per day, with dates as ISO strings, ready for a data frame. |
 | `dimension_csv(start, end_exclusive)` | The same rows as CSV text. |
+| `overlapping(level, start, end_exclusive)` | The `Period`s at `level` that share a day with `[start, end_exclusive)`, in order. |
+| `to_date(level, date)` | A `ToDate`: the `Period` at `level` containing `date`, its `start`, the day after `date` as `end_exclusive`, and `days`. |
+| `trailing(level, date, n)` | The `n` `Period`s at `level` ending with the one containing `date`, oldest first. |
 | `explain(date)` | A `dict` with the rules applied to locate `date`, step by step. |
 | `call_json(op, args)` | The core's JSON text for operation `op` with the JSON text `args`. |
 | `calendar_id` | A `str`: the first 16 hex digits of the SHA-256 of `canonical_json`. |
