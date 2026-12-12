@@ -9,7 +9,7 @@ python -I conformance/generators/generate.py   # rewrite all vectors
 python -I conformance/generators/check.py      # CI: regenerate into a temp dir, diff, validate the schema
 ```
 
-`generate.py` is deterministic, so two runs give identical bytes. It deletes any `*.json` file in a vector group that it did not produce. `check.py` exits 1 when a committed file is missing, extra or different, or when a file fails `conformance/schema/vector.schema.json`. It ignores CRLF versus LF differences. Each script takes about 15 seconds, most of it spent checking year numbering over every fiscal year in the supported range.
+`generate.py` runs every `*_vectors.py` module except `pandas_vectors.py`, which needs pandas and runs on its own. Each module states the vector folders it writes in `OUTPUTS`, a dict from folder name to the function that returns that folder's vectors, such as `OUTPUTS = {"oracle": build}`; a new generator needs only that line, and no change to `generate.py`, so two pull requests that each add one do not conflict. `generate.py` stops if a module has no `OUTPUTS` or names an unknown folder. `generate.py` is deterministic, so two runs give identical bytes. It deletes any `*.json` file in a vector group that it did not produce. `check.py` exits 1 when a committed file is missing, extra or different, or when a file fails `conformance/schema/vector.schema.json`. It ignores CRLF versus LF differences. Each script takes about 15 seconds, most of it spent checking year numbering over every fiscal year in the supported range.
 
 ## Files
 
