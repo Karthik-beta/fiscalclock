@@ -33,6 +33,7 @@ The project's thresholds for findings from dependency scanning (Dependabot, the 
 
 - **Blocked before merging.** A pull request may not add or update a dependency with a known vulnerability of moderate severity or higher (the `dependency-review` job in `ci.yml`), and may not introduce a CodeQL alert of high severity or higher, or a CodeQL error (the code scanning rule in the `main` ruleset).
 - **Fixed or dismissed with a reason.** An open alert of high or critical severity is fixed within 30 days and a medium one within 90 days, or dismissed in GitHub with the reason it does not affect fiscalclock (for example, the vulnerable function is never called).
+- **Not affected, recorded as VEX.** When a vulnerability in a dependency is dismissed because it does not affect fiscalclock, the same pull request or release adds a statement with status `not_affected` and its justification to an [OpenVEX](https://github.com/openvex/spec) document, `vex/fiscalclock.openvex.json` in this repository. As of 11 December 2026 no alert has been dismissed this way, so the document does not exist yet.
 - **Before every release.** No release is tagged while an alert of high or critical severity is open without a recorded dismissal.
 - **Licences.** A new dependency must be under a licence that allows distributing fiscalclock under MIT OR Apache-2.0; the maintainer checks this when agreeing to the dependency ([CONTRIBUTING.md](CONTRIBUTING.md#dependencies)).
 
