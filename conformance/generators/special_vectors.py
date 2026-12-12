@@ -91,3 +91,7 @@ def history_vector() -> dict:
 
 def build() -> list[dict]:
     return [sap_vector(), week_vector(), history_vector()]
+
+
+# The vector folders this module writes, read by generate.py.
+OUTPUTS = {"oracle": build}
