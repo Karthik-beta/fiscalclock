@@ -45,7 +45,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             # HEAD is the pull request merged into its base, HEAD^1 the base.
             changed=$(git diff --name-only HEAD^1 HEAD)
-            if ! grep -qE '^(crates/|bindings/|conformance/|fuzz/|bench/|docs/examples/|Cargo\.(toml|lock)$|scripts/check_binding_types\.py$|\.gitattributes$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+            if ! grep -qE '^(crates/|bindings/|conformance/|fuzz/|bench/|docs/examples/|Cargo\.(toml|lock)$|deny\.toml$|scripts/check_binding_types\.py$|\.gitattributes$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
               packages=false
             fi
             if grep -qE '^(crates/core/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
@@ -116,18 +116,24 @@ jobs:
           cargo check -p fiscalclock --locked
           cargo test --release -p fiscalclock --locked --test conformance
 
-  # cargo-semver-checks compares the core's public API with the latest release
-  # on crates.io, as build.yml does on release day, so a break shows up in
-  # review. While Cargo.toml keeps the released version it allows additive
-  # changes only; once the release pull request bumps the minor version, any
-  # change passes. A pull request that breaks the API on purpose says so in its
-  # Conventional Commit title (`feat!:`), which becomes the squash commit and
-  # the changelog entry: the break is then reported as a warning and in the job
-  # summary instead of failing. After editing the title, re-run this job.
-  # Steps skip, and the job passes, when the core is unchanged or on a push.
+  # cargo-semver-checks compares the core's public API with the pull request's
+  # base commit, so a break shows up in review, in the pull request that makes
+  # it; build.yml compares with the latest release on crates.io on release day.
+  # Comparing with the base, not the release, keeps a break merged earlier from
+  # failing every later pull request. The change is checked as a patch release
+  # under 0.x (additive changes only) and as a minor release from 1.0, whatever
+  # Cargo.toml says. A pull request that breaks the API on purpose says so in its
+  # Conventional Commit title (`feat!:`), which becomes the squash commit and the
+  # changelog entry: the break is then a warning and a line in the job summary
+  # instead of a failure. The title is read when the job runs, so after editing
+  # it, re-run this job. Steps skip, and the job passes, when the core is
+  # unchanged or on a push.
   semver:
     needs: changes
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read # reads the current title, which a re-run does not refresh
     env:
       CORE: ${{ needs.changes.outputs.core }}
     steps:
@@ -135,6 +141,7 @@ jobs:
         if: env.CORE == 'true'
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Install Rust
         if: env.CORE == 'true'
         run: |
@@ -144,21 +151,27 @@ jobs:
         if: env.CORE == 'true'
         with:
           tool: cargo-semver-checks@0.52.0
-      - name: The public API change fits the version, or the title declares a break
+      - name: The public API change is compatible, or the title declares a break
         if: env.CORE == 'true'
         run: |
-          if cargo semver-checks check-release -p fiscalclock; then
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/core/Cargo.toml)
+          release_type=minor
+          if [[ "$version" == 0.* ]]; then release_type=patch; fi
+          # HEAD is the pull request merged into its base, HEAD^1 the base.
+          if cargo semver-checks check-release -p fiscalclock --baseline-rev HEAD^1 --release-type "$release_type"; then
             exit 0
           fi
-          if grep -qE '^[a-z]+(\([^)]*\))?!: ' <<< "$TITLE"; then
-            echo "::warning::The core's public API breaks compatibility with the last release, as the pull request title declares. The release needs a minor version bump."
-            echo "The core's public API breaks compatibility with the last release; the title declares it (\`!\`). The log above lists each break." >> "$GITHUB_STEP_SUMMARY"
+          title=$(gh pr view "$NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title)
+          if grep -qE '^[a-z]+(\([^)]*\))?!: ' <<< "$title"; then
+            echo "::warning::This pull request breaks the core's public API, as its title declares. The next release needs a minor version bump (a major one from 1.0)."
+            echo "This pull request breaks the core's public API; its title declares it (\`!\`). The log above lists each break." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "::error::The core's public API breaks compatibility with the last release. Restore compatibility, or, if the break is intended, mark the pull request title with ! (for example feat!: ...) and re-run this job."
+          echo "::error::This pull request breaks the core's public API. Restore compatibility, or, if the break is intended, mark the pull request title with ! (for example feat!: ...) and re-run this job."
           exit 1
         env:
-          TITLE: ${{ github.event.pull_request.title }}
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
 
   # Licences, security advisories, duplicate versions and sources of every
   # dependency in the workspace, under the policy in deny.toml.

@@ -50,7 +50,7 @@ From 1.0.0, breaking changes to package APIs require a major release, and the de
 ### Stability before 1.0
 
 - A breaking change to a package API is released only in a minor release (0.x.0). A patch release (0.x.y) fixes defects and adds nothing that breaks code written for 0.x.0.
-- A pull request that breaks the Rust API on purpose marks its Conventional Commit title with `!` (for example `feat!:`). The `semver` job in `ci.yml` runs [cargo-semver-checks](https://github.com/obi1kenobi/cargo-semver-checks) against the latest release on every pull request that changes the core, and fails on an unmarked break. The release workflow runs it again before publishing.
+- A pull request that breaks the Rust API on purpose marks its Conventional Commit title with `!` (for example `feat!:`). On every pull request that changes the core, the `semver` job in `ci.yml` runs [cargo-semver-checks](https://github.com/obi1kenobi/cargo-semver-checks) against the pull request's base commit, as a patch release whatever version Cargo.toml states, and fails on a break unless the title has `!`. Before publishing, the release workflow runs it against the latest release on crates.io and the version being released.
 - The bindings' public types are checked by their consumer-side type checks ([ADR-0030](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0030-type-safe-public-api-in-every-package)); a change that makes a line of `typecheck/usage` stop type-checking is breaking.
 
 ### Minimum supported versions
