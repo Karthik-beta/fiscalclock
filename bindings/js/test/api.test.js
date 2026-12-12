@@ -86,6 +86,16 @@ test("dimension and explain", () => {
   assert.equal(cal.explain("2024-02-03").calendar_id, cal.calendarId);
 });
 
+test("overlapping, toDate and trailing", () => {
+  const weeks = cal.overlapping("week", "2024-02-03", "2024-02-05");
+  assert.deepEqual(weeks.map((w) => [w.year, w.index]), [[2023, 53], [2024, 1]]);
+  const t = cal.toDate("quarter", "2024-02-03");
+  assert.deepEqual([t.period.index, t.start, t.end_exclusive, t.days], [4, "2023-10-29", "2024-02-04", 98]);
+  assert.deepEqual(cal.trailing("quarter", "2024-02-04", 2).map((q) => [q.year, q.index]), [[2023, 4], [2024, 1]]);
+  assertError(() => cal.trailing("week", "2024-02-04", 0), "INVALID_ARGUMENT", "n");
+  assertError(() => cal.toDate("week", new Date(Date.UTC(2024, 1, 3))), "TIMESTAMP_REJECTED", "date");
+});
+
 test("invalid definitions throw with every error; validate does not throw", () => {
   const bad = structuredClone(NRF);
   bad.subdivision.periods = Array(12).fill(4);
