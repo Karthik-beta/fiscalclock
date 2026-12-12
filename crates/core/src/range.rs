@@ -86,13 +86,9 @@ impl FiscalCalendar {
         let mut out = Vec::new();
         let mut date = start;
         while date < end_exclusive {
-            // Every date from here on is at or before the range's last day.
-            let path = if date == start {
-                "start"
-            } else {
-                "end_exclusive"
-            };
-            let p = at(&self.locate_at(date, path)?, level);
+            // dimension_span checked the fiscal years of the range's first and
+            // last days, so every date between them can be located.
+            let p = at(&self.locate_at(date, "start")?, level);
             // Special periods hold no days, so locating by date skips them;
             // `max` keeps the loop finite whatever `p` is.
             date = p.end_exclusive.max(date.add(1));
