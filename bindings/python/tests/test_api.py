@@ -114,6 +114,17 @@ class Basics(unittest.TestCase):
         csv = self.cal.dimension_csv("2024-02-03", "2024-02-05")
         self.assertEqual(len(csv.splitlines()), 3)
 
+    def test_range_operations(self):
+        weeks = self.cal.overlapping("week", "2024-02-03", dt.date(2024, 2, 5))
+        self.assertEqual([(w.year, w.index) for w in weeks], [(2023, 53), (2024, 1)])
+        t = self.cal.to_date("quarter", dt.date(2024, 2, 3))
+        self.assertEqual((t.period.index, t.start, t.end_exclusive, t.days), (4, dt.date(2023, 10, 29), dt.date(2024, 2, 4), 98))
+        quarters = self.cal.trailing("quarter", "2024-02-04", 2)
+        self.assertEqual([(q.year, q.index) for q in quarters], [(2023, 4), (2024, 1)])
+        with self.assertRaises(FiscalclockError) as cm:
+            self.cal.trailing("week", "2024-02-04", 0)
+        self.assertEqual((cm.exception.code, cm.exception.path), ("INVALID_ARGUMENT", "n"))
+
     def test_explain(self):
         out = self.cal.explain(dt.date(2024, 2, 3))
         self.assertEqual(out["calendar_id"], self.cal.calendar_id)
@@ -302,6 +313,9 @@ class TimestampsAreRejected(unittest.TestCase):
             self.assert_rejected(lambda: self.cal.explain(value), "date")
             self.assert_rejected(lambda: self.cal.dimension(value, "2024-03-01"), "start")
             self.assert_rejected(lambda: self.cal.dimension_csv("2024-01-01", value), "end_exclusive")
+            self.assert_rejected(lambda: self.cal.to_date("week", value), "date")
+            self.assert_rejected(lambda: self.cal.trailing("week", value, 2), "date")
+            self.assert_rejected(lambda: self.cal.overlapping("week", value, "2024-03-01"), "start")
 
     def test_datetime_subclass(self):
         class Stamp(dt.datetime):

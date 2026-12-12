@@ -210,3 +210,149 @@ proptest! {
         prop_assert_eq!(years.iter().filter(|y| y.days == 371).count(), 71);
     }
 }
+
+fn at(cal: &FiscalCalendar, date: Date, level: Level) -> Period {
+    let loc = cal.locate(date).unwrap();
+    match level {
+        Level::Year => loc.year,
+        Level::Quarter => loc.quarter,
+        Level::Period => loc.period,
+        Level::Week => loc.week,
+    }
+}
+
+fn any_level() -> impl Strategy<Value = Level> {
+    prop::sample::select(vec![
+        Level::Year,
+        Level::Quarter,
+        Level::Period,
+        Level::Week,
+    ])
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 256, ..ProptestConfig::default() })]
+
+    // ADR-0043: overlapping periods are contiguous and cover the range's first
+    // and last days.
+    #[test]
+    fn overlapping_periods_are_contiguous_and_cover_the_range(
+        definition in any_definition(),
+        date in date_1900_to_2200(),
+        days in 1i64..=1500,
+        level in any_level(),
+    ) {
+        let cal = build(&definition)?;
+        let end = date.checked_add_days(days).unwrap();
+        let ps = cal.overlapping(level, date, end).unwrap();
+        prop_assert_eq!(ps[0], at(&cal, date, level));
+        prop_assert_eq!(*ps.last().unwrap(), at(&cal, end.checked_add_days(-1).unwrap(), level));
+        for w in ps.windows(2) {
+            prop_assert_eq!(w[0].end_exclusive, w[1].start);
+        }
+        prop_assert!(cal.overlapping(level, date, date).unwrap().is_empty());
+    }
+
+    // ADR-0043: to_date is a prefix of the period that ends the day after the date.
+    #[test]
+    fn to_date_is_a_prefix_ending_after_the_date(
+        definition in any_definition(),
+        date in date_1900_to_2200(),
+        level in any_level(),
+    ) {
+        let cal = build(&definition)?;
+        let t = cal.to_date(level, date).unwrap();
+        prop_assert_eq!(t.period, at(&cal, date, level));
+        prop_assert_eq!(t.start, t.period.start);
+        prop_assert_eq!(t.end_exclusive, date.checked_add_days(1).unwrap());
+        prop_assert!(t.end_exclusive <= t.period.end_exclusive);
+        prop_assert_eq!(i64::from(t.days), i64::from(t.start.days_until(t.end_exclusive)));
+    }
+
+    // ADR-0043: trailing ends with the located period, steps by shift(1), and
+    // its last n - 1 periods are trailing(n - 1).
+    #[test]
+    fn trailing_ends_at_the_date_and_extends_by_one(
+        definition in any_definition(),
+        date in date_1900_to_2200(),
+        n in 2u32..=60,
+        level in any_level(),
+    ) {
+        let cal = build(&definition)?;
+        let ps = cal.trailing(level, date, n).unwrap();
+        prop_assert_eq!(ps.len(), n as usize);
+        prop_assert_eq!(*ps.last().unwrap(), at(&cal, date, level));
+        for w in ps.windows(2) {
+            prop_assert_eq!(cal.shift(&w[0], 1).unwrap(), w[1]);
+        }
+        prop_assert_eq!(&ps[1..], &cal.trailing(level, date, n - 1).unwrap()[..]);
+    }
+}
+
+/// The `*_seq` value of a dimension row at `level` (ADR-0042).
+fn seq(row: &fiscalclock::DimensionRow, level: Level) -> u32 {
+    match level {
+        Level::Year => row.year_seq,
+        Level::Quarter => row.quarter_seq,
+        Level::Period => row.period_seq,
+        Level::Week => row.week_seq,
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 128, ..ProptestConfig::default() })]
+
+    // ADR-0042: lengths count the rows of their group, running numbers rise by
+    // exactly 1 from one group to the next, and `shift` by k moves them by k.
+    #[test]
+    fn dimension_lengths_and_running_numbers(
+        definition in any_definition(),
+        date in date_1900_to_2200(),
+        k in -60i64..=60,
+    ) {
+        let cal = build(&definition)?;
+        let rows = cal.dimension(date, date.checked_add_days(800).unwrap()).unwrap();
+        let levels = [Level::Year, Level::Quarter, Level::Period, Level::Week];
+        for pair in rows.windows(2) {
+            let (a, b) = (&pair[0], &pair[1]);
+            for (level, (pa, pb)) in levels.iter().zip([
+                (a.location.year, b.location.year),
+                (a.location.quarter, b.location.quarter),
+                (a.location.period, b.location.period),
+                (a.location.week, b.location.week),
+            ]) {
+                let step = u32::from(pa != pb);
+                prop_assert_eq!(seq(b, *level), seq(a, *level) + step, "{:?} {}", level, b.location.date);
+            }
+            if a.location.quarter != b.location.quarter {
+                prop_assert_eq!(b.week_of_quarter, 1);
+            }
+            if a.location.period != b.location.period {
+                prop_assert_eq!(b.week_of_period, 1);
+            }
+        }
+        let (first_day, last_day) = (rows[0].location.date, rows[rows.len() - 1].location.date);
+        for row in &rows {
+            let l = &row.location;
+            for p in [l.year, l.quarter, l.period] {
+                if p.start >= first_day && p.end_exclusive <= last_day {
+                    let n = rows
+                        .iter()
+                        .filter(|r| r.location.date >= p.start && r.location.date < p.end_exclusive)
+                        .count();
+                    prop_assert_eq!(n as u32, p.days);
+                }
+            }
+            let weeks = cal.children(&l.year, Level::Week).unwrap().len() as u32;
+            prop_assert_eq!(row.weeks_in_year, weeks);
+        }
+        let first = &rows[0];
+        let l = &first.location;
+        for (level, p) in levels.iter().zip([l.year, l.quarter, l.period, l.week]) {
+            let n = if *level == Level::Year { k / 12 } else { k };
+            let moved = cal.shift(&p, n).unwrap();
+            let there = &cal.dimension(moved.start, moved.start.checked_add_days(1).unwrap()).unwrap()[0];
+            prop_assert_eq!(i64::from(seq(there, *level)), i64::from(seq(first, *level)) + n);
+        }
+    }
+}

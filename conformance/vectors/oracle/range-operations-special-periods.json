@@ -1,0 +1,222 @@
+{
+  "name": "range-operations-special-periods",
+  "description": "ILLUSTRATIVE: fiscal months from 1 April with four special periods (periods 13 to 16, zero days at the year's end). Special periods hold no days, so overlapping never returns them, and trailing skips them as shift does: the periods before P01 FY2025 are P12 and P11 FY2024.",
+  "source": {
+    "kind": "oracle",
+    "citation": "Independent implementation of the spec in conformance/generators/fiscal_oracle.py, written with Python datetime and no fiscalclock code",
+    "url": null,
+    "checked_by": "fiscal_oracle.py: Calendar.overlapping, to_date and trailing"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 4,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "special_periods": 4
+    },
+    "naming": {
+      "default": "fy",
+      "schemes": {
+        "fy": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}",
+            "quarter": "FY{yyyy} Q{q}",
+            "period": "FY{yyyy} P{pp}",
+            "week": "FY{yyyy} W{ww}"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "6929bab7179d5926",
+        "canonical": "{\"naming\":{\"default\":\"fy\",\"schemes\":{\"fy\":{\"century_pivot\":null,\"offset\":0,\"templates\":{\"period\":\"FY{yyyy} P{pp}\",\"quarter\":\"FY{yyyy} Q{q}\",\"week\":\"FY{yyyy} W{ww}\",\"year\":\"FY{yyyy}\"},\"year_number\":\"start\"}}},\"spec_version\":1,\"subdivision\":{\"month_start_day\":1,\"quarters\":[3,3,3,3],\"special_periods\":4,\"type\":\"calendar_months\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"monday\"},\"year\":{\"short_month\":null,\"start\":{\"day\":1,\"month\":4},\"type\":\"fixed_date\"}}"
+      }
+    },
+    {
+      "op": "overlapping",
+      "args": {
+        "level": "period",
+        "start": "2025-03-15",
+        "end_exclusive": "2025-04-15"
+      },
+      "expect": [
+        {
+          "level": "period",
+          "year": 2024,
+          "index": 12,
+          "start": "2025-03-01",
+          "end_exclusive": "2025-04-01",
+          "last_day": "2025-03-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2025,
+          "index": 1,
+          "start": "2025-04-01",
+          "end_exclusive": "2025-05-01",
+          "last_day": "2025-04-30",
+          "days": 30,
+          "weeks": null,
+          "has_extra_week": false
+        }
+      ]
+    },
+    {
+      "op": "overlapping",
+      "args": {
+        "level": "quarter",
+        "start": "2025-01-01",
+        "end_exclusive": "2025-04-02"
+      },
+      "expect": [
+        {
+          "level": "quarter",
+          "year": 2024,
+          "index": 4,
+          "start": "2025-01-01",
+          "end_exclusive": "2025-04-01",
+          "last_day": "2025-03-31",
+          "days": 90,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "quarter",
+          "year": 2025,
+          "index": 1,
+          "start": "2025-04-01",
+          "end_exclusive": "2025-07-01",
+          "last_day": "2025-06-30",
+          "days": 91,
+          "weeks": null,
+          "has_extra_week": false
+        }
+      ]
+    },
+    {
+      "op": "to_date",
+      "args": {
+        "level": "period",
+        "date": "2025-03-31"
+      },
+      "expect": {
+        "period": {
+          "level": "period",
+          "year": 2024,
+          "index": 12,
+          "start": "2025-03-01",
+          "end_exclusive": "2025-04-01",
+          "last_day": "2025-03-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        "start": "2025-03-01",
+        "end_exclusive": "2025-04-01",
+        "days": 31
+      }
+    },
+    {
+      "op": "trailing",
+      "args": {
+        "level": "period",
+        "date": "2025-04-10",
+        "n": 3
+      },
+      "expect": [
+        {
+          "level": "period",
+          "year": 2024,
+          "index": 11,
+          "start": "2025-02-01",
+          "end_exclusive": "2025-03-01",
+          "last_day": "2025-02-28",
+          "days": 28,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2024,
+          "index": 12,
+          "start": "2025-03-01",
+          "end_exclusive": "2025-04-01",
+          "last_day": "2025-03-31",
+          "days": 31,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "period",
+          "year": 2025,
+          "index": 1,
+          "start": "2025-04-01",
+          "end_exclusive": "2025-05-01",
+          "last_day": "2025-04-30",
+          "days": 30,
+          "weeks": null,
+          "has_extra_week": false
+        }
+      ]
+    },
+    {
+      "op": "trailing",
+      "args": {
+        "level": "quarter",
+        "date": "2025-04-10",
+        "n": 2
+      },
+      "expect": [
+        {
+          "level": "quarter",
+          "year": 2024,
+          "index": 4,
+          "start": "2025-01-01",
+          "end_exclusive": "2025-04-01",
+          "last_day": "2025-03-31",
+          "days": 90,
+          "weeks": null,
+          "has_extra_week": false
+        },
+        {
+          "level": "quarter",
+          "year": 2025,
+          "index": 1,
+          "start": "2025-04-01",
+          "end_exclusive": "2025-07-01",
+          "last_day": "2025-06-30",
+          "days": 91,
+          "weeks": null,
+          "has_extra_week": false
+        }
+      ]
+    }
+  ]
+}

@@ -36,6 +36,7 @@ __all__ = [
     "PeriodJson",
     "PeriodRef",
     "RuleConflict",
+    "ToDate",
     "ValidateErrors",
     "ValidateOk",
     "ValidateResult",
@@ -225,6 +226,17 @@ class _DimensionColumns(TypedDict):
     year_has_extra_week: bool
     period_has_extra_week: bool
     week_is_extra_week: bool
+    period_of_quarter: int
+    week_of_quarter: int
+    week_of_period: int
+    year_seq: int
+    quarter_seq: int
+    period_seq: int
+    week_seq: int
+    days_in_year: int
+    days_in_quarter: int
+    days_in_period: int
+    weeks_in_year: int
 
 
 if TYPE_CHECKING:
@@ -330,6 +342,25 @@ class Location:
             day_of_quarter=v["day_of_quarter"],
             day_of_period=v["day_of_period"],
             day_of_week=v["day_of_week"],
+        )
+
+
+@dataclass(frozen=True)
+class ToDate:
+    """The period containing a date, and its part from its first day up to that date."""
+
+    period: Period
+    start: _dt.date
+    end_exclusive: _dt.date
+    days: int
+
+    @classmethod
+    def _from_json(cls, v: dict[str, Any]) -> ToDate:
+        return cls(
+            period=Period._from_json(v["period"]),
+            start=_dt.date.fromisoformat(v["start"]),
+            end_exclusive=_dt.date.fromisoformat(v["end_exclusive"]),
+            days=v["days"],
         )
 
 
@@ -512,6 +543,24 @@ class FiscalCalendar:
             "dimension_csv",
             {"start": _date_arg(start, "start"), "end_exclusive": _date_arg(end_exclusive, "end_exclusive")},
         ))
+
+    def overlapping(self, level: Level, start: DateLike, end_exclusive: DateLike) -> list[Period]:
+        """The periods at ``level`` that share a day with ``[start, end_exclusive)``, in order."""
+        out = self._call("overlapping", {
+            "level": level,
+            "start": _date_arg(start, "start"),
+            "end_exclusive": _date_arg(end_exclusive, "end_exclusive"),
+        })
+        return [Period._from_json(p) for p in out]
+
+    def to_date(self, level: Level, date: DateLike) -> ToDate:
+        """The period at ``level`` containing ``date``, and its range up to and including ``date``."""
+        return ToDate._from_json(self._call("to_date", {"level": level, "date": _date_arg(date, "date")}))
+
+    def trailing(self, level: Level, date: DateLike, n: int) -> list[Period]:
+        """The ``n`` periods at ``level`` ending with the one containing ``date``, oldest first."""
+        out = self._call("trailing", {"level": level, "date": _date_arg(date, "date"), "n": n})
+        return [Period._from_json(p) for p in out]
 
     def explain(self, date: DateLike) -> Explanation:
         """The rules applied to locate ``date``, step by step."""
