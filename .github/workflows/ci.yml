@@ -367,6 +367,8 @@ jobs:
           done
       - name: Every package has the same version
         run: python3 -I scripts/check_versions.py
+      - name: Every changelog fragment is well formed
+        run: python3 -I scripts/changelog.py check
       - name: Every source file has a copyright line and an SPDX licence identifier
         run: python3 -I scripts/check_headers.py
 

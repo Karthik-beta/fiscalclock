@@ -1,0 +1,317 @@
+{
+  "name": "docs-example-retail-4-5-4",
+  "description": "The illustrative example definition docs/examples/retail-4-5-4.json, unchanged, and its fiscal years 2015 to 2035: the years of the calendar table that the website publishes for it.",
+  "source": {
+    "kind": "oracle",
+    "citation": "Independent implementation of the spec in conformance/generators/fiscal_oracle.py, written with Python datetime and no fiscalclock code",
+    "url": null,
+    "checked_by": "fiscal_oracle.py years"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "week_based",
+      "anchor": {
+        "edge": "end",
+        "month": 1,
+        "day": "last",
+        "rule": "nearest"
+      }
+    },
+    "week": {
+      "starts_on": "sunday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "week_pattern",
+      "periods": [
+        4,
+        5,
+        4,
+        4,
+        5,
+        4,
+        4,
+        5,
+        4,
+        4,
+        5,
+        4
+      ],
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "extra_week": {
+        "period": 12
+      }
+    },
+    "naming": {
+      "default": "nrf",
+      "schemes": {
+        "nrf": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}",
+            "quarter": "FY{yyyy} Q{q}",
+            "period": "FY{yyyy} P{pp}",
+            "week": "FY{yyyy} W{ww}"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "efc8868a4b19eaab",
+        "canonical": "{\"naming\":{\"default\":\"nrf\",\"schemes\":{\"nrf\":{\"century_pivot\":null,\"offset\":0,\"templates\":{\"period\":\"FY{yyyy} P{pp}\",\"quarter\":\"FY{yyyy} Q{q}\",\"week\":\"FY{yyyy} W{ww}\",\"year\":\"FY{yyyy}\"},\"year_number\":\"start\"}}},\"spec_version\":1,\"subdivision\":{\"extra_week\":{\"period\":12},\"periods\":[4,5,4,4,5,4,4,5,4,4,5,4],\"quarters\":[3,3,3,3],\"type\":\"week_pattern\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"sunday\"},\"year\":{\"anchor\":{\"day\":\"last\",\"edge\":\"end\",\"month\":1,\"rule\":\"nearest\"},\"type\":\"week_based\"}}"
+      }
+    },
+    {
+      "op": "years",
+      "args": {
+        "from": 2015,
+        "to": 2035
+      },
+      "expect": [
+        {
+          "level": "year",
+          "year": 2015,
+          "index": null,
+          "start": "2015-02-01",
+          "end_exclusive": "2016-01-31",
+          "last_day": "2016-01-30",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2016,
+          "index": null,
+          "start": "2016-01-31",
+          "end_exclusive": "2017-01-29",
+          "last_day": "2017-01-28",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2017,
+          "index": null,
+          "start": "2017-01-29",
+          "end_exclusive": "2018-02-04",
+          "last_day": "2018-02-03",
+          "days": 371,
+          "weeks": 53,
+          "has_extra_week": true
+        },
+        {
+          "level": "year",
+          "year": 2018,
+          "index": null,
+          "start": "2018-02-04",
+          "end_exclusive": "2019-02-03",
+          "last_day": "2019-02-02",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2019,
+          "index": null,
+          "start": "2019-02-03",
+          "end_exclusive": "2020-02-02",
+          "last_day": "2020-02-01",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2020,
+          "index": null,
+          "start": "2020-02-02",
+          "end_exclusive": "2021-01-31",
+          "last_day": "2021-01-30",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2021,
+          "index": null,
+          "start": "2021-01-31",
+          "end_exclusive": "2022-01-30",
+          "last_day": "2022-01-29",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2022,
+          "index": null,
+          "start": "2022-01-30",
+          "end_exclusive": "2023-01-29",
+          "last_day": "2023-01-28",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2023,
+          "index": null,
+          "start": "2023-01-29",
+          "end_exclusive": "2024-02-04",
+          "last_day": "2024-02-03",
+          "days": 371,
+          "weeks": 53,
+          "has_extra_week": true
+        },
+        {
+          "level": "year",
+          "year": 2024,
+          "index": null,
+          "start": "2024-02-04",
+          "end_exclusive": "2025-02-02",
+          "last_day": "2025-02-01",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2025,
+          "index": null,
+          "start": "2025-02-02",
+          "end_exclusive": "2026-02-01",
+          "last_day": "2026-01-31",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2026,
+          "index": null,
+          "start": "2026-02-01",
+          "end_exclusive": "2027-01-31",
+          "last_day": "2027-01-30",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2027,
+          "index": null,
+          "start": "2027-01-31",
+          "end_exclusive": "2028-01-30",
+          "last_day": "2028-01-29",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2028,
+          "index": null,
+          "start": "2028-01-30",
+          "end_exclusive": "2029-02-04",
+          "last_day": "2029-02-03",
+          "days": 371,
+          "weeks": 53,
+          "has_extra_week": true
+        },
+        {
+          "level": "year",
+          "year": 2029,
+          "index": null,
+          "start": "2029-02-04",
+          "end_exclusive": "2030-02-03",
+          "last_day": "2030-02-02",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2030,
+          "index": null,
+          "start": "2030-02-03",
+          "end_exclusive": "2031-02-02",
+          "last_day": "2031-02-01",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2031,
+          "index": null,
+          "start": "2031-02-02",
+          "end_exclusive": "2032-02-01",
+          "last_day": "2032-01-31",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2032,
+          "index": null,
+          "start": "2032-02-01",
+          "end_exclusive": "2033-01-30",
+          "last_day": "2033-01-29",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2033,
+          "index": null,
+          "start": "2033-01-30",
+          "end_exclusive": "2034-01-29",
+          "last_day": "2034-01-28",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        },
+        {
+          "level": "year",
+          "year": 2034,
+          "index": null,
+          "start": "2034-01-29",
+          "end_exclusive": "2035-02-04",
+          "last_day": "2035-02-03",
+          "days": 371,
+          "weeks": 53,
+          "has_extra_week": true
+        },
+        {
+          "level": "year",
+          "year": 2035,
+          "index": null,
+          "start": "2035-02-04",
+          "end_exclusive": "2036-02-03",
+          "last_day": "2036-02-02",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        }
+      ]
+    }
+  ]
+}
