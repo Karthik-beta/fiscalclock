@@ -18,6 +18,7 @@ The source of truth for behaviour is the [PDR](https://github.com/Karthik-beta/f
 | `crates/schema/` | The unpublished crate whose Rust types generate `spec/definition-v1.schema.json` and its copies in the packages. | A dependency of `crates/core`; validation logic. |
 | `bindings/python/` | The PyO3 extension and pure-Python wrapper: conversion between Python types and the core's JSON API. | Calendar arithmetic or validation logic. |
 | `bindings/js/` | The wasm-bindgen wrapper and TypeScript layer: conversion between JS types and the core's JSON API. | Calendar arithmetic or validation logic. |
+| `bench/` | The report-only benchmark of the core's JSON API that CI runs: a workspace member that depends only on the core. | Thresholds; a dependency of `crates/core`. |
 | `fuzz/` | The cargo-fuzz targets for the definition and label parsers, outside the Cargo workspace, and their CPU-hour log. | Expected values; a dependency of `crates/core`. |
 | `cli/` | The command-line interface (planned for v0.4) and MCP server (planned for v0.5). | Logic that is not also reachable through the core's JSON API. |
 | `spec/` | The normative definition format and API contract. | Implementation notes. |
@@ -97,6 +98,7 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 | `crates/core/`, `Cargo.lock` | `rust python js transcripts fuzz` |
 | `crates/schema/` | `rust python js evidence` |
 | `fuzz/` | `fuzz` |
+| `bench/`, `deny.toml` | `rust` |
 | `conformance/` | `rust python js transcripts evidence website` |
 | `bindings/python/` | `python transcripts` |
 | `bindings/js/` | `js transcripts` |
@@ -130,7 +132,11 @@ cargo build -p fiscalclock --target wasm32-unknown-unknown --release
 cargo package -p fiscalclock --locked
 cargo +1.85 check -p fiscalclock --locked
 cargo +1.85 test --release -p fiscalclock --locked --test conformance
+cargo deny --locked check
+cargo run --release --locked -p fiscalclock-bench
 ```
+
+`cargo deny` needs cargo-deny at the version `ci.yml` pins (`cargo install cargo-deny --version <version> --locked`) and network access for the advisory database. The benchmark only reports; it has no thresholds.
 
 Python package (needs maturin 1.15.0):
 

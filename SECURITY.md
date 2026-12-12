@@ -13,6 +13,8 @@ Security fixes go into the latest minor release only. As of 6 Dec 2026 the lates
 | Latest 0.x minor release | Yes |
 | Older releases | No |
 
+[GOVERNANCE.md](GOVERNANCE.md#versioning-and-support) gives the versioning, stability, minimum supported versions and deprecation policies.
+
 ## Reporting a vulnerability
 
 Please report vulnerabilities privately through GitHub's [private vulnerability reporting](https://github.com/Karthik-beta/fiscalclock/security/advisories/new). Do not open a public issue, discussion or pull request.
