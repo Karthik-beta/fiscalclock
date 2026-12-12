@@ -288,3 +288,71 @@ proptest! {
         prop_assert_eq!(&ps[1..], &cal.trailing(level, date, n - 1).unwrap()[..]);
     }
 }
+
+/// The `*_seq` value of a dimension row at `level` (ADR-0042).
+fn seq(row: &fiscalclock::DimensionRow, level: Level) -> u32 {
+    match level {
+        Level::Year => row.year_seq,
+        Level::Quarter => row.quarter_seq,
+        Level::Period => row.period_seq,
+        Level::Week => row.week_seq,
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 128, ..ProptestConfig::default() })]
+
+    // ADR-0042: lengths count the rows of their group, running numbers rise by
+    // exactly 1 from one group to the next, and `shift` by k moves them by k.
+    #[test]
+    fn dimension_lengths_and_running_numbers(
+        definition in any_definition(),
+        date in date_1900_to_2200(),
+        k in -60i64..=60,
+    ) {
+        let cal = build(&definition)?;
+        let rows = cal.dimension(date, date.checked_add_days(800).unwrap()).unwrap();
+        let levels = [Level::Year, Level::Quarter, Level::Period, Level::Week];
+        for pair in rows.windows(2) {
+            let (a, b) = (&pair[0], &pair[1]);
+            for (level, (pa, pb)) in levels.iter().zip([
+                (a.location.year, b.location.year),
+                (a.location.quarter, b.location.quarter),
+                (a.location.period, b.location.period),
+                (a.location.week, b.location.week),
+            ]) {
+                let step = u32::from(pa != pb);
+                prop_assert_eq!(seq(b, *level), seq(a, *level) + step, "{:?} {}", level, b.location.date);
+            }
+            if a.location.quarter != b.location.quarter {
+                prop_assert_eq!(b.week_of_quarter, 1);
+            }
+            if a.location.period != b.location.period {
+                prop_assert_eq!(b.week_of_period, 1);
+            }
+        }
+        let (first_day, last_day) = (rows[0].location.date, rows[rows.len() - 1].location.date);
+        for row in &rows {
+            let l = &row.location;
+            for p in [l.year, l.quarter, l.period] {
+                if p.start >= first_day && p.end_exclusive <= last_day {
+                    let n = rows
+                        .iter()
+                        .filter(|r| r.location.date >= p.start && r.location.date < p.end_exclusive)
+                        .count();
+                    prop_assert_eq!(n as u32, p.days);
+                }
+            }
+            let weeks = cal.children(&l.year, Level::Week).unwrap().len() as u32;
+            prop_assert_eq!(row.weeks_in_year, weeks);
+        }
+        let first = &rows[0];
+        let l = &first.location;
+        for (level, p) in levels.iter().zip([l.year, l.quarter, l.period, l.week]) {
+            let n = if *level == Level::Year { k / 12 } else { k };
+            let moved = cal.shift(&p, n).unwrap();
+            let there = &cal.dimension(moved.start, moved.start.checked_add_days(1).unwrap()).unwrap()[0];
+            prop_assert_eq!(i64::from(seq(there, *level)), i64::from(seq(first, *level)) + n);
+        }
+    }
+}

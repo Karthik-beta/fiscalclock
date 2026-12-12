@@ -397,6 +397,7 @@ class Calendar:
         self.schemes = naming["schemes"]
         self._seq: list[FiscalYear] | None = None
         self._starts: list[int] | None = None
+        self._totals: list[tuple[int, int, int]] | None = None
         self._numbers: dict[str, dict[int, list[int]]] = {}
         self._spans: dict[tuple[int, str], list[Span]] = {}
 
@@ -1001,6 +1002,21 @@ class Calendar:
                     cols.append((name, level))
         return cols
 
+    def counts_before(self, k: int) -> tuple[int, int, int]:
+        """The quarters, regular periods and weeks of every supported fiscal year before position k (ADR-0042)."""
+        if self._totals is None:
+            self._totals = [(0, 0, 0)]
+        while len(self._totals) <= k:
+            j, acc = len(self._totals) - 1, self._totals[-1]
+            # Counted without the span cache, which would hold every week of every year.
+            weeks = len(self._week_spans(j))
+            self._totals.append((acc[0] + self.count(j, "quarter"), acc[1] + self.count(j, "period"), acc[2] + weeks))
+        return self._totals[k]
+
+    def week_starts_after(self, after: int, to: int) -> int:
+        """The number of days in (after, to] that fall on week.starts_on, counted one by one."""
+        return sum(1 for o in range(after + 1, to + 1) if weekday_of(o) == self.week_start)
+
     def dimension(self, start: str, end_exclusive: str) -> list[dict]:
         s, e = parse_iso(start, "start"), parse_iso(end_exclusive, "end_exclusive")
         if e < s or e - s > CYCLE_DAYS:
@@ -1016,6 +1032,12 @@ class Calendar:
         for o in range(s, e):
             loc = self.locate(iso(o))
             y, q, p, w = loc["year"], loc["quarter"], loc["period"], loc["week"]
+            k = self.find(o)
+            before = self.counts_before(k)
+            q_start, p_start = parse_iso(q["start"]), parse_iso(p["start"])
+            periods_in_quarter = sorted(
+                x.start for x in self.spans(k, "period") if not self.is_special(k, x) and q_start <= x.start < parse_iso(q["end_exclusive"])
+            )
             row = {
                 "date": iso(o),
                 "calendar_id": cid,
@@ -1038,6 +1060,17 @@ class Calendar:
                 "year_has_extra_week": y["has_extra_week"],
                 "period_has_extra_week": p["has_extra_week"],
                 "week_is_extra_week": w["has_extra_week"],
+                "period_of_quarter": periods_in_quarter.index(p_start) + 1,
+                "week_of_quarter": 1 + self.week_starts_after(q_start, o),
+                "week_of_period": 1 + self.week_starts_after(p_start, o),
+                "year_seq": k + 1,
+                "quarter_seq": before[0] + q["index"],
+                "period_seq": before[1] + p["index"],
+                "week_seq": before[2] + w["index"],
+                "days_in_year": y["days"],
+                "days_in_quarter": q["days"],
+                "days_in_period": p["days"],
+                "weeks_in_year": self.count(k, "week"),
             }
             for name, level in self.label_columns():
                 try:
@@ -1052,7 +1085,9 @@ class Calendar:
         fixed = (
             "date calendar_id fiscal_year quarter period week day_of_year day_of_quarter day_of_period day_of_week "
             "year_start year_last_day quarter_start quarter_last_day period_start period_last_day week_start week_last_day "
-            "year_has_extra_week period_has_extra_week week_is_extra_week"
+            "year_has_extra_week period_has_extra_week week_is_extra_week "
+            "period_of_quarter week_of_quarter week_of_period year_seq quarter_seq period_seq week_seq "
+            "days_in_year days_in_quarter days_in_period weeks_in_year"
         ).split()
         return fixed + [f"label_{name}_{level}" for name, level in self.label_columns()]
 

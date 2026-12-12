@@ -170,6 +170,17 @@ export interface DimensionRow {
   year_has_extra_week: boolean;
   period_has_extra_week: boolean;
   week_is_extra_week: boolean;
+  period_of_quarter: number;
+  week_of_quarter: number;
+  week_of_period: number;
+  year_seq: number;
+  quarter_seq: number;
+  period_seq: number;
+  week_seq: number;
+  days_in_year: number;
+  days_in_quarter: number;
+  days_in_period: number;
+  weeks_in_year: number;
   [label: `label_${string}`]: string | null;
 }
 

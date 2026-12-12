@@ -50,6 +50,7 @@ def named_results(cal: FiscalCalendar) -> None:
     rows: list[DimensionRow] = cal.dimension(day, "2025-03-08")
     fiscal_year: int = rows[0]["fiscal_year"]
     week_is_extra: bool = rows[0]["week_is_extra_week"]
+    week_seq: int = rows[0]["week_seq"]
     label = rows[0].get("label_fy_year")
     print(fiscal_year, week_is_extra, label)
     rows[0]["fiscal_yaer"]  # type: ignore[typeddict-item]
