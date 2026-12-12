@@ -199,12 +199,18 @@ pub enum Subdivision {
         #[schemars(length(min = 2))]
         boundaries: Vec<Date>,
         quarters: Positives,
+        #[serde(default)]
+        special_periods: NoSpecialPeriods,
     },
 }
 
 /// Positive integers, such as the number of periods in each quarter.
 #[derive(JsonSchema)]
 pub struct Positives(#[schemars(inner(range(min = 1, max = 4_294_967_295u32)))] Vec<u32>);
+
+/// Only `null`, which means absent: special periods are not allowed here.
+#[derive(Default, JsonSchema)]
+pub struct NoSpecialPeriods(Option<()>);
 
 /// The number of special periods after the last regular period.
 #[derive(JsonSchema)]
@@ -256,7 +262,7 @@ pub struct Naming {
     default: String,
     #[schemars(extend(
         "minProperties" = 1,
-        "propertyNames" = {"pattern": "^[a-z][a-z0-9_]{0,31}$"}
+        "propertyNames" = {"pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"}
     ))]
     schemes: BTreeMap<String, Scheme>,
 }
@@ -325,7 +331,10 @@ pub struct Eras {
 pub struct Era {
     #[schemars(length(min = 1))]
     name: String,
+    /// A year number, offset included, within ±1,000,010,000.
+    #[schemars(range(min = -1_000_010_000, max = 1_000_010_000))]
     year_one: i64,
+    #[schemars(range(min = -1_000_010_000, max = 1_000_010_000))]
     first_year: i64,
 }
 
@@ -362,17 +371,21 @@ pub enum TransitionSubdivision {
         #[schemars(range(min = 1, max = 28))]
         month_start_day: u8,
         quarters: Positives,
+        #[serde(default)]
+        special_periods: NoSpecialPeriods,
     },
     WeekPattern {
         #[schemars(extend("minItems" = 1))]
         periods: Positives,
         quarters: Positives,
+        #[serde(default)]
+        special_periods: NoSpecialPeriods,
     },
 }
 
 /// A date written YYYY-MM-DD.
 #[derive(JsonSchema)]
-#[schemars(extend("format" = "date"))]
+#[schemars(extend("format" = "date", "minLength" = 10, "maxLength" = 10))]
 pub struct Date(
     #[schemars(regex(pattern = r"^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"))] String,
 );

@@ -42,18 +42,38 @@ NOT_IN_SCHEMA = [
     ("MISSING_FIELD", r"subdivision\.stub$"),
     # short_month is invalid when start.day is 28 or less.
     ("INVALID_VALUE", r"year\.short_month$"),
-    # A date that matches YYYY-MM-DD but does not exist or is outside the supported range.
+    # A date that has the YYYY-MM-DD form but does not exist or is outside the supported range,
+    # and a transition that starts on or after its entry's from. structural() checks the form.
     ("INVALID_VALUE", r"(history\[\d+\]\.from|transition\.start|boundaries\[\d+\])$"),
     # Era names unique, first_year from year_one and increasing.
     ("INVALID_VALUE", r"eras\.list\[\d+\]\.(name|first_year)$"),
 ]
 
 
-def structural(error: dict) -> bool:
+DATE_FORM = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def value_at(definition, path: str):
+    """The value at an error path such as exceptions.history[0].from, or None."""
+    for part in re.findall(r"[^.\[\]]+|\[\d+\]", path):
+        try:
+            definition = definition[int(part[1:-1])] if part.startswith("[") else definition[part]
+        except (KeyError, IndexError, TypeError):
+            return None
+    return definition
+
+
+def structural(error: dict, definition) -> bool:
     if error["code"] in CROSS_FIELD:
         return False
-    return not any(code == error["code"] and re.search(pattern, error["path"])
-                   for code, pattern in NOT_IN_SCHEMA)
+    for code, pattern in NOT_IN_SCHEMA:
+        if code == error["code"] and re.search(pattern, error["path"]):
+            if "boundaries" in pattern:
+                # Only a date in the right form escapes the schema; a malformed one must fail it.
+                value = value_at(definition, error["path"])
+                return not (isinstance(value, str) and DATE_FORM.fullmatch(value))
+            return False
+    return True
 
 
 def expected_errors(vector: dict) -> list[dict] | None:
@@ -79,7 +99,7 @@ def main() -> int:
             if not passes:
                 first = next(validator.iter_errors(vector["definition"]))
                 problems.append(f"{name}: valid definition fails the schema at {first.json_path}: {first.message}")
-        elif any(structural(e) for e in errors):
+        elif any(structural(e, vector["definition"]) for e in errors):
             counts["rejected"] += 1
             if passes:
                 problems.append(f"{name}: structural error {errors[0]['code']} at {errors[0]['path']!r} passes the schema")

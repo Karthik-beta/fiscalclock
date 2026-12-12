@@ -20,10 +20,10 @@ fn committed_schema_is_generated() {
     let mut stale = Vec::new();
     for copy in COPIES {
         let path = root.join(copy);
-        // Compare without carriage returns, which a Windows checkout may add.
+        // Compare with LF line endings, which a Windows checkout may change.
         let current = fs::read_to_string(&path)
             .unwrap_or_default()
-            .replace('\r', "");
+            .replace("\r\n", "\n");
         if current != schema {
             fs::write(&path, &schema).expect("write the schema");
             stale.push(copy);

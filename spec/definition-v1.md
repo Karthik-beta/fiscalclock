@@ -501,8 +501,8 @@ The schema checks each block on its own: required and unknown fields (reserved f
 
 - the codes of the [cross-block checks](#cross-block-checks) and of rules between fields: `UNSUPPORTED_COMBINATION`, `WEEKS_SUM_MISMATCH`, `QUARTERS_SUM_MISMATCH`, `EXTRA_WEEK_MISSING`, `EXTRA_WEEK_OUT_OF_RANGE`, `SHORT_MONTH_POLICY_MISSING`, `SUBDIVISION_YEAR_MISMATCH`, `TABLE_NOT_INCREASING`, `STUB_WITHOUT_FIXED_YEAR`, `STUB_OUT_OF_BOUNDS`, `RULE_CONFLICT`, `DEFAULT_SCHEME_MISSING`, `EXCEPTIONS_OVERLAP` and `CHANGE_NOT_ON_BOUNDARY`;
 - the template rules, `INVALID_TEMPLATE` and `CENTURY_PIVOT_MISSING`, and year numbering, `YEAR_NUMBER_COLLISION` and `MAJORITY_TIE`;
-- `MISSING_FIELD` for `subdivision.stub`, which a `fixed_date` year needs and a `week_based` year does not;
-- `INVALID_VALUE` for `short_month` when `start.day` is 28 or less; for a date in `exceptions` or `boundaries` that has the `YYYY-MM-DD` form but does not exist or lies outside its range; for a transition's `start` on or after its entry's `from`; and for an era whose `name` repeats or whose `first_year` is before its `year_one` or not after the previous era's;
+- `MISSING_FIELD` for `subdivision.stub`, which only a `week_pattern` subdivision of a `fixed_date` year needs;
+- `INVALID_VALUE` for `short_month` when `start.day` is 28 or less; for a date in `exceptions` or `boundaries` that has the `YYYY-MM-DD` form but does not exist, such as `2025-02-29`, or lies outside its range; for a transition's `start` on or after its entry's `from`; and for an era whose `name` repeats or whose `first_year` is before its `year_one` or not after the previous era's;
 - `INVALID_JSON` for a repeated key, which JSON Schema never sees, and `INVALID_TYPE` for an integer written with a fraction, such as `7.0`, which JSON Schema counts as an integer.
 
 ## Supported range

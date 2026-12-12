@@ -101,6 +101,8 @@
       "description": "A date written YYYY-MM-DD.",
       "type": "string",
       "format": "date",
+      "maxLength": 10,
+      "minLength": 10,
       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
     },
     "DayAnchor": {
@@ -130,14 +132,19 @@
       "type": "object",
       "properties": {
         "first_year": {
-          "type": "integer"
+          "type": "integer",
+          "maximum": 1000010000,
+          "minimum": -1000010000
         },
         "name": {
           "type": "string",
           "minLength": 1
         },
         "year_one": {
-          "type": "integer"
+          "description": "A year number, offset included, within ±1,000,010,000.",
+          "type": "integer",
+          "maximum": 1000010000,
+          "minimum": -1000010000
         }
       },
       "additionalProperties": false,
@@ -242,7 +249,7 @@
           },
           "minProperties": 1,
           "propertyNames": {
-            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+            "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
           }
         }
       },
@@ -251,6 +258,10 @@
         "default",
         "schemes"
       ]
+    },
+    "NoSpecialPeriods": {
+      "description": "Only `null`, which means absent: special periods are not allowed here.",
+      "type": "null"
     },
     "Numbering": {
       "type": "string",
@@ -525,6 +536,9 @@
             "quarters": {
               "$ref": "#/$defs/Positives"
             },
+            "special_periods": {
+              "$ref": "#/$defs/NoSpecialPeriods"
+            },
             "type": {
               "type": "string",
               "const": "table"
@@ -589,6 +603,9 @@
             "quarters": {
               "$ref": "#/$defs/Positives"
             },
+            "special_periods": {
+              "$ref": "#/$defs/NoSpecialPeriods"
+            },
             "type": {
               "type": "string",
               "const": "calendar_months"
@@ -610,6 +627,9 @@
             },
             "quarters": {
               "$ref": "#/$defs/Positives"
+            },
+            "special_periods": {
+              "$ref": "#/$defs/NoSpecialPeriods"
             },
             "type": {
               "type": "string",
