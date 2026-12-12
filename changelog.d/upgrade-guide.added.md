@@ -1,1 +1,1 @@
-- [Upgrading from 0.3 to 0.4](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/upgrading-to-0.4.md): the two breaking changes, with Python and TypeScript code before and after.
+- An upgrade guide from 0.3 to 0.4, `docs/upgrading-to-0.4.md`: the two breaking changes, with Python and TypeScript code before and after.
