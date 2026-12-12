@@ -129,7 +129,8 @@ fn every_conformance_vector_passes() {
 /// The previous release's vectors against this core (ADR-0040, Gate E item 6).
 /// `scripts/previous_vectors.py` writes the release tag's vectors to
 /// `target/previous-vectors/`. Every case passes, except a case that the
-/// newest section of `CHANGELOG.md` names in backticks as `file.json#index`,
+/// newest section of `CHANGELOG.md`, or a fragment in `changelog.d/` waiting
+/// for the next release, names in backticks as `file.json#index`,
 /// beside the issue that changed it. A listed case that passes is reported,
 /// not failed, because the changelog records a release and is not edited after it.
 #[test]
@@ -138,10 +139,17 @@ fn previous_release_vectors() {
     let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let root = base.join("target/previous-vectors");
     let changelog = fs::read_to_string(base.join("CHANGELOG.md")).unwrap();
-    let newest = changelog
+    let mut newest = changelog
         .split("\n## [")
         .nth(1)
-        .expect("a section in CHANGELOG.md");
+        .expect("a section in CHANGELOG.md")
+        .to_string();
+    for entry in fs::read_dir(base.join("changelog.d")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.file_name().unwrap() != "README.md" {
+            newest.push_str(&fs::read_to_string(path).unwrap());
+        }
+    }
     let listed: Vec<&str> = newest
         .split('`')
         .skip(1)
