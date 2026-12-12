@@ -21,6 +21,19 @@ use crate::date::Date;
 use crate::error::{Details, Error, ErrorCode};
 
 /// Validates a definition: `{"ok":true,"calendar_id":"…","canonical":"…"}` or errors.
+///
+/// ```
+/// use fiscalclock::json;
+///
+/// let april = r#"{"spec_version": 1,
+///   "year": {"type": "fixed_date", "start": {"month": 4, "day": 1}},
+///   "week": {"starts_on": "monday", "numbering": "contains_start"},
+///   "subdivision": {"type": "calendar_months", "month_start_day": 1, "quarters": [3,3,3,3]},
+///   "naming": {"default": "fy", "schemes": {"fy": {"year_number": "start",
+///              "templates": {"year": "FY{yyyy}"}}}}}"#;
+/// assert!(json::validate(april).starts_with(r#"{"ok":true,"calendar_id":"#));
+/// assert!(json::validate("{}").contains(r#""code":"MISSING_FIELD""#));
+/// ```
 pub fn validate(definition: &str) -> String {
     match FiscalCalendar::from_json(definition) {
         Ok(cal) => validate_ok(&cal),
@@ -32,6 +45,19 @@ pub fn validate(definition: &str) -> String {
 ///
 /// Prefer [`FiscalCalendar::call_json`] when making many calls with one
 /// definition, so it is validated once.
+///
+/// ```
+/// use fiscalclock::json;
+///
+/// let april = r#"{"spec_version": 1,
+///   "year": {"type": "fixed_date", "start": {"month": 4, "day": 1}},
+///   "week": {"starts_on": "monday", "numbering": "contains_start"},
+///   "subdivision": {"type": "calendar_months", "month_start_day": 1, "quarters": [3,3,3,3]},
+///   "naming": {"default": "fy", "schemes": {"fy": {"year_number": "start",
+///              "templates": {"year": "FY{yyyy}"}}}}}"#;
+/// let out = json::call(april, "locate", r#"{"date": "2025-03-31"}"#);
+/// assert!(out.contains(r#""year":{"level":"year","year":2024,"#));
+/// ```
 pub fn call(definition: &str, op: &str, args: &str) -> String {
     match FiscalCalendar::from_json(definition) {
         Ok(cal) => cal.call_json(op, args),
@@ -470,6 +496,14 @@ fn write_error(out: &mut String, e: &Error) {
 }
 
 /// `{"errors":[...]}` for a list of errors.
+///
+/// ```
+/// use fiscalclock::{Definition, json};
+///
+/// let errors = Definition::from_json("[]").unwrap_err();
+/// let out = json::errors_json(errors.as_slice());
+/// assert!(out.starts_with(r#"{"errors":[{"code":"INVALID_JSON","path":"","#));
+/// ```
 pub fn errors_json(errors: &[Error]) -> String {
     let mut out = String::from("{\"errors\":[");
     write_list(&mut out, errors, write_error);
@@ -481,6 +515,11 @@ pub fn errors_json(errors: &[Error]) -> String {
 /// when a caller passes a timestamp (such as a Python `datetime` or a
 /// JavaScript `Date`) where a civil date is expected. Built here so that every
 /// binding returns the same bytes.
+///
+/// ```
+/// let out = fiscalclock::json::timestamp_rejected("date");
+/// assert!(out.contains(r#""code":"TIMESTAMP_REJECTED","path":"date""#));
+/// ```
 pub fn timestamp_rejected(path: &str) -> String {
     errors_json(&[Error::new(
         ErrorCode::TimestampRejected,
