@@ -143,7 +143,7 @@ A definition with `subdivision.special_periods` *s* ([`definition-v1.md`](defini
 
 ### Calendars whose rule changes
 
-A definition with `exceptions` has a sequence of fiscal years in which the year rule changes, possibly through a transition year ([Timeline](definition-v1.md#timeline)). Every output keeps the shape described in this document. Every definition that fiscalclock 0.1.0 accepts keeps its meaning, canonical form and `calendar_id`, and every successful output is byte-identical. Definitions that 0.1.0 rejected may now be valid (`exceptions`, `{yy_end}`), and some messages and hints changed (reserved features now name 0.3).
+A definition with `exceptions` has a sequence of fiscal years in which the year rule changes, possibly through a transition year ([Timeline](definition-v1.md#timeline)). Every output keeps the shape described in this document. Every definition that fiscalclock 0.1.0 accepts keeps its meaning, canonical form and `calendar_id`. Every successful output is byte-identical to 0.1.0's, except `dimension` and `dimension_csv`, which gain the columns that 0.4 adds ([ADR-0042](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0042-dimension-columns-for-0-4)); the values of their earlier columns are unchanged. Definitions that 0.1.0 rejected may now be valid (`exceptions`, `{yy_end}`), and some messages and hints changed (reserved features now name 0.3).
 
 - Each fiscal year has its own subdivision: a regime's year uses its regime's `subdivision`, and a transition uses its transition's `subdivision`. The number of quarters, periods and weeks, and so the valid indexes, can differ from one fiscal year to the next. Weeks follow the single rule in [`week`](definition-v1.md#week) in every fiscal year.
 - `shift` steps through the sequence of fiscal years, and through each fiscal year's own quarters, periods or weeks. `shift` of a year by `n` moves `n` fiscal years along the sequence, not by `n` in the year number. A result outside the supported range is `OUT_OF_RANGE` at `n`, as for any calendar.
@@ -173,7 +173,7 @@ A definition with `exceptions` has a sequence of fiscal years in which the year 
 
 One row per day in `[start, end_exclusive)`. Columns, in order:
 
-`date, calendar_id, fiscal_year, quarter, period, week, day_of_year, day_of_quarter, day_of_period, day_of_week, year_start, year_last_day, quarter_start, quarter_last_day, period_start, period_last_day, week_start, week_last_day, year_has_extra_week, period_has_extra_week, week_is_extra_week`
+`date, calendar_id, fiscal_year, quarter, period, week, day_of_year, day_of_quarter, day_of_period, day_of_week, year_start, year_last_day, quarter_start, quarter_last_day, period_start, period_last_day, week_start, week_last_day, year_has_extra_week, period_has_extra_week, week_is_extra_week, period_of_quarter, week_of_quarter, week_of_period, year_seq, quarter_seq, period_seq, week_seq, days_in_year, days_in_quarter, days_in_period, weeks_in_year`
 
 | Column | JSON type | Meaning |
 | --- | --- | --- |
@@ -186,6 +186,12 @@ One row per day in `[start, end_exclusive)`. Columns, in order:
 | `year_last_day`, `quarter_last_day`, `period_last_day`, `week_last_day` | string | Their `last_day`, `YYYY-MM-DD`. |
 | `year_has_extra_week`, `period_has_extra_week` | boolean | `has_extra_week` of the day's year and period. |
 | `week_is_extra_week` | boolean | `has_extra_week` of the day's week: true when the day is in the extra week. |
+| `period_of_quarter` | integer | The 1-based position of the day's period among the regular periods of its quarter. |
+| `week_of_quarter`, `week_of_period` | integer | 1 plus the number of days *d* with *P*`.start` < *d* ≤ the day on which *d* is `week.starts_on`, where *P* is the day's quarter or period. A quarter or period that starts mid-week therefore begins with a partial week 1. |
+| `year_seq` | integer | The 1-based position of the day's fiscal year among the calendar's supported fiscal years, in date order. |
+| `quarter_seq`, `period_seq`, `week_seq` | integer | The number of quarters, regular periods or weeks in every earlier supported fiscal year, plus the `index` of the day's quarter, period or week. Special periods are not counted. For any quarter, period or week *p* and integer *k*, the value for `shift(p, k)` is the value for *p* plus *k*. |
+| `days_in_year`, `days_in_quarter`, `days_in_period` | integer | `days` of the day's year, quarter and period. |
+| `weeks_in_year` | integer | The number of weeks in the day's fiscal year: the `index` of its last week. |
 
 The fixed columns are never `null`. They are followed by one `label_<scheme>_<level>` column for every template, ordered by scheme name and then by level (`year`, `quarter`, `period`, `week`). A label that cannot be formatted, such as a `{yyyy}` year number outside 1–9999 or a year that no era labels, is `null` in JSON and an empty field in CSV.
 

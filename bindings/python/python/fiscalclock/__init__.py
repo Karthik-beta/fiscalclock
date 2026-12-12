@@ -225,6 +225,17 @@ class _DimensionColumns(TypedDict):
     year_has_extra_week: bool
     period_has_extra_week: bool
     week_is_extra_week: bool
+    period_of_quarter: int
+    week_of_quarter: int
+    week_of_period: int
+    year_seq: int
+    quarter_seq: int
+    period_seq: int
+    week_seq: int
+    days_in_year: int
+    days_in_quarter: int
+    days_in_period: int
+    weeks_in_year: int
 
 
 if TYPE_CHECKING:

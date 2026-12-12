@@ -550,6 +550,14 @@ impl Timeline {
             .flat_map(move |(i, s)| (s.first.0..=s.last.0).map(move |k| self.year_in(i, Key(k))))
     }
 
+    /// The number of fiscal years, quarters, regular periods and weeks in the
+    /// supported fiscal years before `key`, in that order (ADR-0042).
+    pub(crate) fn counts_before(&self, key: Key) -> [u32; 4] {
+        self.years()
+            .take_while(|fy| fy.key < key)
+            .fold([0; 4], |acc, fy| add_counts(acc, &fy))
+    }
+
     /// An upper bound on the number of periods at `level` in the supported
     /// range, so that `shift` can reject a step that must leave it.
     pub(crate) fn capacity(&self, level: Level) -> u64 {
@@ -703,6 +711,12 @@ pub(crate) enum Division<'a> {
     /// Periods that end where anchors put them (ADR-0033): period `k` runs
     /// from `starts[k - 1]` to the day before `starts[k]`.
     Anchored { starts: [Date; MAX_ANCHORED + 1] },
+}
+
+/// `acc` plus one year and the quarters, regular periods and weeks of `fy`.
+pub(crate) fn add_counts(acc: [u32; 4], fy: &FiscalYear<'_>) -> [u32; 4] {
+    let levels = [Level::Year, Level::Quarter, Level::Period, Level::Week];
+    core::array::from_fn(|i| acc[i] + fy.count(levels[i]))
 }
 
 /// Size `k` (from 1) of the sizes whose running totals are `totals` (see

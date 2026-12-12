@@ -46,6 +46,7 @@ export function namedResults(cal: FiscalCalendar): void {
   const rows: DimensionRow[] = cal.dimension("2025-03-01", "2025-03-08");
   const fiscalYear: number = rows[0].fiscal_year;
   const weekIsExtra: boolean = rows[0].week_is_extra_week;
+  const weekSeq: number = rows[0].week_seq;
   const label: string | null = rows[0]["label_fy_year"];
   console.log(fiscalYear, weekIsExtra, label);
   // @ts-expect-error Misspelt fixed column.
