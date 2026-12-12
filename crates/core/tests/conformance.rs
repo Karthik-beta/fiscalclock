@@ -125,3 +125,73 @@ fn every_conformance_vector_passes() {
     );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// The previous release's vectors against this core (ADR-0040, Gate E item 6).
+/// `scripts/previous_vectors.py` writes the release tag's vectors to
+/// `target/previous-vectors/`. Every case passes, except a case that the
+/// newest section of `CHANGELOG.md`, or a fragment in `changelog.d/` waiting
+/// for the next release, names in backticks as `file.json#index`,
+/// beside the issue that changed it. A listed case that passes is reported,
+/// not failed, because the changelog records a release and is not edited after it.
+#[test]
+#[ignore = "needs target/previous-vectors; run scripts/previous_vectors.py"]
+fn previous_release_vectors() {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = base.join("target/previous-vectors");
+    let changelog = fs::read_to_string(base.join("CHANGELOG.md")).unwrap();
+    let mut newest = changelog
+        .split("\n## [")
+        .nth(1)
+        .expect("a section in CHANGELOG.md")
+        .to_string();
+    for entry in fs::read_dir(base.join("changelog.d")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.file_name().unwrap() != "README.md" {
+            newest.push_str(&fs::read_to_string(path).unwrap());
+        }
+    }
+    let listed: Vec<&str> = newest
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .filter(|s| s.contains(".json#"))
+        .collect();
+    let mut files = Vec::new();
+    vector_files(&root, &mut files);
+    files.sort();
+    assert!(!files.is_empty(), "no vectors under {}", root.display());
+    let (mut cases, mut differ, mut unlisted) = (0, Vec::new(), Vec::new());
+    for file in &files {
+        let rel = file
+            .strip_prefix(&root)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        let vector: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
+        let definition = vector["definition"].to_string();
+        for (i, case) in vector["cases"].as_array().unwrap().iter().enumerate() {
+            cases += 1;
+            let id = format!("{rel}#{i}");
+            if let Err(e) = check_case(run_case(&definition, case), case) {
+                differ.push(id.clone());
+                if !listed.contains(&id.as_str()) {
+                    unlisted.push(format!("{id}: {e}"));
+                }
+            }
+        }
+    }
+    let passing: Vec<_> = listed
+        .iter()
+        .filter(|id| !differ.iter().any(|d| d == *id))
+        .collect();
+    eprintln!(
+        "previous release: {cases} cases, {} differ; listed in CHANGELOG.md but passing: {passing:?}",
+        differ.len()
+    );
+    assert!(
+        unlisted.is_empty(),
+        "{} case(s) differ and are not listed in the newest CHANGELOG.md section:\n{}",
+        unlisted.len(),
+        unlisted.join("\n")
+    );
+}
