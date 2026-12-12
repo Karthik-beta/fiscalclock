@@ -71,6 +71,8 @@ WASM_BINDGEN = pinned("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"
 MSRV = pinned("crates/core/Cargo.toml", r'^rust-version = "([^"]+)"')
 FUZZ_NIGHTLY = "+" + pinned(".github/workflows/ci.yml", r"FUZZ_NIGHTLY: (\S+)")
 PANDAS = pinned("conformance/generators/pandas_vectors.py", r'^PANDAS_VERSION = "([^"]+)"')
+DUCKDB = pinned("cli/tests/load_check.py", r'^DUCKDB_VERSION = "([^"]+)"')
+PYARROW = pinned("cli/tests/load_check.py", r'^PYARROW_VERSION = "([^"]+)"')
 
 
 class Files(tuple):
@@ -145,6 +147,12 @@ GROUPS = {
         Step("msrv_conformance", ["cargo", f"+{MSRV}", "test", "--release", "-p", "fiscalclock", "--locked",
                                   "--test", "conformance"]),
     ],
+    "cli": [
+        Step("cli_test", ["cargo", "test", "--release", "-p", "fiscalclock-cli", "--locked"]),
+        Step("cli_package", ["cargo", "package", "-p", "fiscalclock", "-p", "fiscalclock-cli", "--locked"]),
+        Step("cli_load", ["uv", "run", "--no-project", "--with", f"duckdb=={DUCKDB}", "--with", f"pyarrow=={PYARROW}",
+                          "python", "-I", "cli/tests/load_check.py", ROOT / "target" / "release" / "fiscalclock"]),
+    ],
     "python": [
         Step("py_venv", [sys.executable, "-m", "venv", VENV]),
         Step("py_maturin", [VENV_PYTHON, "-m", "pip", "install", "--require-hashes", "-r", ".github/requirements/maturin.txt"]),
@@ -209,7 +217,7 @@ GROUPS = {
         *(
             Step(f"fuzz_{target}", ["cargo", FUZZ_NIGHTLY, "fuzz", "run", target, f"corpus/{target}", "--",
                                     "-max_total_time=60", "-timeout=10", "-rss_limit_mb=2048"], cwd="fuzz")
-            for target in ("validate_json", "validate_structured", "parse_label")
+            for target in ("validate_json", "validate_structured", "parse_label", "cli_args")
         ),
     ],
     "docs": [

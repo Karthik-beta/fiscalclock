@@ -7,6 +7,10 @@ name: build
 
 on:
   workflow_call:
+    outputs:
+      rust:
+        description: The Rust version that packaged the crates, for the publish job to package them again
+        value: ${{ jobs.crate.outputs.rust }}
 
 permissions: {}
 env:
@@ -76,12 +80,118 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
           echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
-      - name: Package and verify the crate
-        run: cargo package -p fiscalclock --locked
+      # Both crates in one command, so the CLI's crate verifies against this
+      # core even before the core's version is on crates.io.
+      - name: Package and verify the crates
+        run: cargo package -p fiscalclock -p fiscalclock-cli --locked
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: crate
           path: target/package/fiscalclock-*.crate
+          if-no-files-found: error
+
+  # Prebuilt binaries of the command-line interface (ADR-0044). Linux uses
+  # musl, so the binary is static and needs no particular glibc; Windows links
+  # the C runtime statically for the same reason.
+  cli:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, target: x86_64-unknown-linux-musl}
+          - {os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl}
+          - {os: macos-15, target: aarch64-apple-darwin}
+          - {os: windows-2025, target: x86_64-pc-windows-msvc, exe: .exe}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C target-feature=+crt-static -C link-arg=/Brepro -C link-arg=/DEBUG:NONE"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --target "$TARGET"
+          rustup default stable
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Build
+        run: cargo build --release --locked -p fiscalclock-cli --target "$TARGET"
+        env:
+          TARGET: ${{ matrix.target }}
+      - name: Name the binary after the version and platform
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' cli/Cargo.toml)
+          mkdir dist
+          cp "target/$TARGET/release/fiscalclock$EXE" "dist/fiscalclock-cli-$version-$TARGET$EXE"
+          echo "BIN=dist/fiscalclock-cli-$version-$TARGET$EXE" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+        env:
+          TARGET: ${{ matrix.target }}
+          EXE: ${{ matrix.exe }}
+      - name: The binary runs and exports a dimension
+        run: |
+          test "$("$BIN" --version)" = "fiscalclock $VERSION"
+          "$BIN" validate --definition docs/examples/retail-4-5-4.json | grep -q '"ok":true'
+          "$BIN" dimension --definition docs/examples/retail-4-5-4.json --start 2024-02-04 --end-exclusive 2024-02-11 --format csv > week.csv
+          test "$(wc -l < week.csv)" -eq 8
+          "$BIN" dimension --definition docs/examples/retail-4-5-4.json --start 2024-02-04 --end-exclusive 2024-02-11 --format parquet > week.parquet
+          test "$(head -c 4 week.parquet)" = PAR1
+          set +e
+          "$BIN" locate --definition docs/examples/missing-choices.json --args '{"date":"2024-02-04"}' > /dev/null
+          test $? -eq 1
+      - name: A rebuild from an empty target folder gives identical bytes
+        run: |
+          rm -rf target
+          cargo build --release --locked -p fiscalclock-cli --target "$TARGET"
+          cmp "target/$TARGET/release/fiscalclock$EXE" "$BIN"
+        env:
+          TARGET: ${{ matrix.target }}
+          EXE: ${{ matrix.exe }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  # One CycloneDX SBOM per binary: the crates compiled into it on its platform.
+  cli-sbom:
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install cargo-cyclonedx
+        run: cargo install cargo-cyclonedx --version 0.5.10 --locked
+      - name: Date the SBOMs from the commit
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: Write the SBOMs
+        working-directory: cli
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          mkdir -p ../dist
+          for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl aarch64-apple-darwin x86_64-pc-windows-msvc; do
+            cargo cyclonedx -f json --target "$target" --spec-version 1.5 --no-build-deps --override-filename "fiscalclock-cli-$version-$target.cdx" -q
+            mv "fiscalclock-cli-$version-$target.cdx.json" ../dist/
+            # Written a second time, it must give the same bytes.
+            cargo cyclonedx -f json --target "$target" --spec-version 1.5 --no-build-deps --override-filename "fiscalclock-cli-$version-$target.cdx" -q
+            cmp "fiscalclock-cli-$version-$target.cdx.json" "../dist/fiscalclock-cli-$version-$target.cdx.json"
+            rm "fiscalclock-cli-$version-$target.cdx.json"
+          done
+          ls ../dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-sbom
+          path: dist/*.cdx.json
           if-no-files-found: error
 
   wheels:
@@ -268,7 +378,7 @@ jobs:
           if-no-files-found: error
 
   smoke:
-    needs: [crate, wheels, sdist, npm]
+    needs: [crate, wheels, sdist, npm, cli, cli-sbom]
     strategy:
       fail-fast: false
       matrix:

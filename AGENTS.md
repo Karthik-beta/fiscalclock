@@ -18,7 +18,7 @@ The source of truth for behaviour is the [PDR](https://github.com/Karthik-beta/f
 | `bindings/python/` | The PyO3 extension and pure-Python wrapper: conversion between Python types and the core's JSON API. | Calendar arithmetic or validation logic. |
 | `bindings/js/` | The wasm-bindgen wrapper and TypeScript layer: conversion between JS types and the core's JSON API. | Calendar arithmetic or validation logic. |
 | `fuzz/` | The cargo-fuzz targets for the definition and label parsers, outside the Cargo workspace, and their CPU-hour log. | Expected values; a dependency of `crates/core`. |
-| `cli/` | The command-line interface (planned for v0.4) and MCP server (planned for v0.5). | Logic that is not also reachable through the core's JSON API. |
+| `cli/` | The command-line interface, crate `fiscalclock-cli` ([ADR-0044](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0044-command-line-interface-and-export-formats)), and later the MCP server (planned for v0.5). | Logic that is not also reachable through the core's JSON API. |
 | `spec/` | The normative definition format and API contract. | Implementation notes. |
 | `conformance/` | Shared vectors loaded by every test suite, their JSON Schema, and the independent generators. | Expected values produced by running fiscalclock. |
 | `research/verification/` | Standard-library scripts that reproduce claims made in prose, and their committed output. | Library code. |
@@ -93,9 +93,10 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 
 | You changed | Groups to run |
 | --- | --- |
-| `crates/core/`, `Cargo.lock` | `rust python js transcripts fuzz` |
+| `crates/core/`, `Cargo.lock` | `rust cli python js transcripts fuzz` |
+| `cli/` | `rust cli fuzz` |
 | `fuzz/` | `fuzz` |
-| `conformance/` | `rust python js transcripts evidence website` |
+| `conformance/` | `rust cli python js transcripts evidence website` |
 | `bindings/python/` | `python transcripts` |
 | `bindings/js/` | `js transcripts` |
 | `research/`, `scripts/` | `evidence docs workflows` |
@@ -139,6 +140,14 @@ python -I scripts/check_binding_types.py
 python -m pip install mypy==2.3.1
 python -m mypy --strict bindings/python/typecheck/usage.py
 python -m mypy --strict --python-version 3.10 bindings/python/typecheck/usage.py
+```
+
+Command-line interface (Rust 1.88 or later, which its `parquet` dependency needs; the load check needs [uv](https://docs.astral.sh/uv/)):
+
+```sh
+cargo test --release -p fiscalclock-cli --locked
+cargo package -p fiscalclock -p fiscalclock-cli --locked
+uv run --no-project --with duckdb==2.0.1 --with pyarrow==26.0.1 python -I cli/tests/load_check.py target/release/fiscalclock
 ```
 
 npm package (needs `wasm-bindgen-cli` at the version pinned in `bindings/js/Cargo.toml`):

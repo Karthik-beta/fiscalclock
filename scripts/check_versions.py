@@ -5,7 +5,7 @@ each pinned tool version agrees everywhere it is written.
 
 With a tag argument (for example ``v0.1.0``), also checks that the tag names
 that version. The pinned tools are the minimum supported Rust version, maturin,
-wasm-bindgen, pandas, the CI lint tools and the release the website runs;
+wasm-bindgen, pandas, duckdb, pyarrow, the CI lint tools and the release the website runs;
 PINS lists every file that states one.
 
 Standard library only, and needs Python 3.11 or later (``tomllib``). Run with
@@ -61,6 +61,14 @@ PINS = {
         ("conformance/generators/README.md", PANDAS_PIN),
         (".github/workflows/docs.yml", PANDAS_PIN),
     ],
+    "duckdb": [
+        ("cli/tests/load_check.py", r'(?:^DUCKDB_VERSION = "|duckdb==)(\d+\.\d+\.\d+)'),
+        (".github/workflows/ci.yml", r"duckdb==(\d+\.\d+\.\d+)"),
+    ],
+    "pyarrow": [
+        ("cli/tests/load_check.py", r'(?:^PYARROW_VERSION = "|pyarrow==)(\d+\.\d+\.\d+)'),
+        (".github/workflows/ci.yml", r"pyarrow==(\d+\.\d+\.\d+)"),
+    ],
     "yamllint": [
         (".github/workflows/docs.yml", r"yamllint==(\d+\.\d+\.\d+)"),
         ("scripts/check.py", r"yamllint==(\d+\.\d+\.\d+)"),
@@ -113,6 +121,7 @@ def main():
         "bindings/python/Cargo.toml": toml("bindings/python/Cargo.toml")["package"]["version"],
         "bindings/python/pyproject.toml": toml("bindings/python/pyproject.toml")["project"]["version"],
         "bindings/js/Cargo.toml": toml("bindings/js/Cargo.toml")["package"]["version"],
+        "cli/Cargo.toml": toml("cli/Cargo.toml")["package"]["version"],
         "bindings/js/package.json": json.loads((ROOT / "bindings/js/package.json").read_text(encoding="utf-8"))["version"],
         "bindings/js/package-lock.json": json.loads((ROOT / "bindings/js/package-lock.json").read_text(encoding="utf-8"))["version"],
         "CITATION.cff": re.search(r'^version: "([^"]+)"', (ROOT / "CITATION.cff").read_text(encoding="utf-8"), re.M)[1],
@@ -122,7 +131,7 @@ def main():
     if not declared:
         sys.exit('bindings/python/python/fiscalclock/__init__.py has no line of the form __version__ = "x.y.z"')
     found["bindings/python/python/fiscalclock/__init__.py"] = declared.group(1)
-    for path in ("bindings/python/Cargo.toml", "bindings/js/Cargo.toml"):
+    for path in ("bindings/python/Cargo.toml", "bindings/js/Cargo.toml", "cli/Cargo.toml"):
         pin = toml(path)["dependencies"]["fiscalclock"]["version"]
         found[f"{path} (fiscalclock dependency)"] = pin.removeprefix("=")
     if len(sys.argv) > 1:

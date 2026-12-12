@@ -1,6 +1,6 @@
 # Fuzzing
 
-Coverage-guided fuzz targets for the definition parser and the label parser, run with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and libFuzzer. Gate D on the [Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap#phase-3-v03) asks for at least 24 CPU hours of fuzzing with no panic, hang or unbounded allocation; the [log](#cpu-hours-so-far) below counts them.
+Coverage-guided fuzz targets for the definition parser, the label parser and the command line of the CLI, run with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and libFuzzer. Gate D on the [Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap#phase-3-v03) asks for at least 24 CPU hours of fuzzing with no panic, hang or unbounded allocation; the [log](#cpu-hours-so-far) below counts them.
 
 This crate is not part of the repository's Cargo workspace. It builds only with nightly Rust, and its dependency `libfuzzer-sys` is a dependency of this crate alone, not of `fiscalclock`.
 
@@ -11,6 +11,7 @@ This crate is not part of the repository's Cargo workspace. It builds only with 
 | `validate_json` | Any UTF-8 text, passed to `fiscalclock::json::validate` | No panic; the output is JSON, and an error result is a non-empty list of errors that each have a `code`, a `path` and a `message`. |
 | `validate_structured` | A conformance vector's definition with one to eight fields replaced, added or removed, using the format's own field names and values | As above. A definition that validates also runs `locate`, `explain`, `period`, `format`, `shift`, `children`, `years` and `parse` with arguments taken from the input, and each output must meet the same rule. |
 | `parse_label` | A conformance vector's definition with arbitrary `year`, `quarter`, `period` and `week` templates and `century_pivot` | As above, including `parse` of an arbitrary label and `format` of a period. |
+| `cli_args` | Up to twelve command-line arguments for the `fiscalclock` command in [`cli/`](../cli/), most of them its own operation names, flags and values, with a conformance vector's definition as the definition file | No panic; exit code 0, 1 or 2. Exit 1 prints errors that meet the rule above, exit 2 prints a message on stderr and nothing on stdout, and exit 0 prints nothing on stderr. |
 
 libFuzzer itself reports a hang (`-timeout=10`, in seconds per input) and a runaway allocation (`-rss_limit_mb=2048`).
 

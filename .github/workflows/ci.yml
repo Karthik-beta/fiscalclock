@@ -41,7 +41,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             # HEAD is the pull request merged into its base, HEAD^1 the base.
             changed=$(git diff --name-only HEAD^1 HEAD)
-            if ! grep -qE '^(crates/|bindings/|conformance/|fuzz/|docs/examples/|Cargo\.(toml|lock)$|scripts/check_binding_types\.py$|\.gitattributes$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+            if ! grep -qE '^(crates/|bindings/|cli/|conformance/|fuzz/|docs/examples/|Cargo\.(toml|lock)$|scripts/check_binding_types\.py$|\.gitattributes$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
               packages=false
             fi
           fi
@@ -84,6 +84,31 @@ jobs:
           name: transcript-rust
           path: target/transcripts/rust.txt
           if-no-files-found: error
+
+  # The command-line interface (ADR-0044): its tests, its crate, and its SQL
+  # and Parquet output loaded into SQLite, DuckDB and pyarrow.
+  cli:
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Tests
+        run: cargo test --release -p fiscalclock-cli --locked
+      # Both crates together, so the CLI's crate verifies against this core
+      # and not the one on crates.io.
+      - name: Crates package
+        run: cargo package -p fiscalclock -p fiscalclock-cli --locked
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: SQL loads into SQLite and DuckDB, and Parquet into pyarrow, equal to the JSON rows
+        run: uv run --no-project --with duckdb==2.0.1 --with pyarrow==26.0.1 python -I cli/tests/load_check.py target/release/fiscalclock
 
   msrv:
     needs: changes
@@ -246,7 +271,7 @@ jobs:
         run: |
           python3 -I fuzz/seed_corpus.py
           cd fuzz
-          for target in validate_json validate_structured parse_label; do
+          for target in validate_json validate_structured parse_label cli_args; do
             cargo +"$FUZZ_NIGHTLY" fuzz run "$target" "corpus/$target" --               -max_total_time=60 -timeout=10 -rss_limit_mb=2048 -print_final_stats=1
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -327,7 +352,7 @@ jobs:
           persist-credentials: false
       - name: Licence copies in the packages match the repository's
         run: |
-          for pkg in crates/core bindings/python bindings/js; do
+          for pkg in crates/core bindings/python bindings/js cli; do
             cmp LICENSE-MIT "$pkg/LICENSE-MIT"
             cmp LICENSE-APACHE "$pkg/LICENSE-APACHE"
           done
@@ -342,7 +367,7 @@ jobs:
   # changes job decided to skip the package jobs.
   ci-passed:
     if: always()
-    needs: [changes, rust, msrv, python, js, identical-output, fuzz, coverage, dependency-review, consistency]
+    needs: [changes, rust, cli, msrv, python, js, identical-output, fuzz, coverage, dependency-review, consistency]
     runs-on: ubuntu-24.04
     steps:
       - name: Every ci job passed

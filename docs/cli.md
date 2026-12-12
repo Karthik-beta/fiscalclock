@@ -1,0 +1,125 @@
+# Command-line interface
+
+The `fiscalclock` command runs the operations of the [JSON API](../spec/api-v1.md) on a calendar definition and prints their JSON. It can also export the date dimension as CSV, Parquet or SQL `INSERT` statements, so that a calendar table can be made without writing code. [ADR-0044](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0044-command-line-interface-and-export-formats) records the design.
+
+The examples on this page read [`docs/examples/retail-4-5-4.json`](examples/retail-4-5-4.json), an illustrative definition ([`docs/examples/README.md`](examples/README.md)), and run from the repository root. `cli/tests/docs.rs` runs every command on this page and checks that it prints the output shown.
+
+## Install
+
+With Rust 1.88 or later, which the `parquet` dependency needs:
+
+```sh
+cargo install fiscalclock-cli --locked
+```
+
+From version 0.4.0, each [GitHub release](https://github.com/Karthik-beta/fiscalclock/releases) also carries a binary for Linux x86_64 and arm64 (static, no glibc needed), macOS arm64 and Windows x86_64, named `fiscalclock-cli-<version>-<platform>`, with a CycloneDX SBOM and a build provenance attestation. Check a binary before you run it:
+
+```sh
+gh attestation verify fiscalclock-cli-0.4.0-x86_64-unknown-linux-musl --repo Karthik-beta/fiscalclock
+```
+
+## Usage
+
+```text
+fiscalclock <operation> --definition <file or -> [--args <JSON>]
+```
+
+- `<operation>` is one of the operations in the [API spec](../spec/api-v1.md#operations): `validate`, `locate`, `period`, `shift`, `parent`, `children`, `years`, `format`, `parse`, `dimension`, `dimension_csv` or `explain`.
+- `--definition` names the definition file, or `-` to read it from standard input.
+- `--args` is the operation's arguments as one JSON object, `{}` when left out.
+- `fiscalclock --help` and `fiscalclock <operation> --help` list the options.
+
+The output is the core's JSON, byte for byte the same as the Rust, Python and JavaScript libraries return:
+
+```console
+$ fiscalclock locate --definition docs/examples/retail-4-5-4.json --args '{"date":"2024-02-04"}'
+{"date":"2024-02-04","year":{"level":"year","year":2024,"index":null,"start":"2024-02-04","end_exclusive":"2025-02-02","last_day":"2025-02-01","days":364,"weeks":52,"has_extra_week":false},"quarter":{"level":"quarter","year":2024,"index":1,"start":"2024-02-04","end_exclusive":"2024-05-05","last_day":"2024-05-04","days":91,"weeks":13,"has_extra_week":false},"period":{"level":"period","year":2024,"index":1,"start":"2024-02-04","end_exclusive":"2024-03-03","last_day":"2024-03-02","days":28,"weeks":4,"has_extra_week":false},"week":{"level":"week","year":2024,"index":1,"start":"2024-02-04","end_exclusive":"2024-02-11","last_day":"2024-02-10","days":7,"weeks":1,"has_extra_week":false},"day_of_year":1,"day_of_quarter":1,"day_of_period":1,"day_of_week":1}
+$ fiscalclock period --definition docs/examples/retail-4-5-4.json --args '{"level":"quarter","year":2023,"index":4}'
+{"level":"quarter","year":2023,"index":4,"start":"2023-10-29","end_exclusive":"2024-02-04","last_day":"2024-02-03","days":98,"weeks":14,"has_extra_week":true}
+$ fiscalclock parse --definition docs/examples/retail-4-5-4.json --args '{"label":"FY2023 W53"}'
+{"level":"week","year":2023,"index":53,"start":"2024-01-28","end_exclusive":"2024-02-04","last_day":"2024-02-03","days":7,"weeks":1,"has_extra_week":true}
+```
+
+The command reads only the files named on its command line. It reads no environment variable and no clock, and makes no network call.
+
+## Exit codes
+
+| Code | Meaning | Output |
+| --- | --- | --- |
+| 0 | Success. | The result, on standard output. |
+| 1 | The operation returned errors, for example an invalid definition or argument. | `{"errors":[…]}`, on standard output, so a script reads one stream. |
+| 2 | The command line is wrong, or a file cannot be read or the output written. | A message on standard error. |
+
+```console
+$ fiscalclock locate --definition docs/examples/retail-4-5-4.json --args '{"date":"2024-02-30"}'
+{"errors":[{"code":"INVALID_DATE","path":"date","message":"\"2024-02-30\" is not a YYYY-MM-DD civil date in the years 0001-9999","hint":"pass a plain date such as \"2024-02-03\", without a time or zone","details":null}]}
+```
+
+The command above exits with 1, because 30 February is not a date.
+
+## Export the date dimension
+
+`dimension` takes the range as `--start` and `--end-exclusive`, a half-open interval of at most 146,097 days, instead of `--args`. `--format` chooses the output:
+
+| `--format` | Output |
+| --- | --- |
+| `json` (default) | The rows as JSON, as the `dimension` operation returns them. |
+| `csv` | The CSV text of `dimension_csv`, byte for byte: a header row, `\n` line endings and a final newline. |
+| `parquet` | A Parquet file with one row group, in the same column order. Dates are `DATE`, integers `INT32`, booleans `BOOLEAN`, and labels nullable UTF-8 strings. |
+| `sql` | One `INSERT INTO … VALUES` statement per row, for the table that `--table` names (`fiscal_calendar` by default). `--create-table` starts with a `CREATE TABLE` statement. |
+
+The [date dimension guide](https://fiscalclock.karthik.nz/guides/date-dimension/) describes the columns.
+
+```console
+$ fiscalclock dimension --definition docs/examples/retail-4-5-4.json --start 2024-02-03 --end-exclusive 2024-02-05 --format csv
+date,calendar_id,fiscal_year,quarter,period,week,day_of_year,day_of_quarter,day_of_period,day_of_week,year_start,year_last_day,quarter_start,quarter_last_day,period_start,period_last_day,week_start,week_last_day,year_has_extra_week,period_has_extra_week,week_is_extra_week,label_nrf_year,label_nrf_quarter,label_nrf_period,label_nrf_week
+2024-02-03,efc8868a4b19eaab,2023,4,12,53,371,98,35,7,2023-01-29,2024-02-03,2023-10-29,2024-02-03,2023-12-31,2024-02-03,2024-01-28,2024-02-03,true,true,true,FY2023,FY2023 Q4,FY2023 P12,FY2023 W53
+2024-02-04,efc8868a4b19eaab,2024,1,1,1,1,1,1,1,2024-02-04,2025-02-01,2024-02-04,2024-05-04,2024-02-04,2024-03-02,2024-02-04,2024-02-10,false,false,false,FY2024,FY2024 Q1,FY2024 P01,FY2024 W01
+```
+
+Redirect binary output to a file: `fiscalclock dimension … --format parquet > days.parquet`.
+
+### SQL
+
+The SQL output uses only `CREATE TABLE` and `INSERT INTO … VALUES`, with the types `DATE`, `INTEGER`, `BOOLEAN` and `VARCHAR`, and names no database product. Column names are quoted with `"`. Text is quoted with `'`, and a `'` inside a label is doubled. Booleans are `TRUE` and `FALSE`, and a label that cannot be formatted is `NULL`.
+
+Dates are written as plain strings such as `'2024-02-04'`, which a `DATE` column converts on insert. SQLite does not accept the typed literal `DATE '2024-02-04'`, which `cli/tests/load_check.py` checks. Each pull request loads the output into SQLite and DuckDB and compares the loaded rows with the JSON rows.
+
+```console
+$ fiscalclock dimension --definition docs/examples/retail-4-5-4.json --start 2024-02-04 --end-exclusive 2024-02-05 --format sql --table retail_days --create-table
+CREATE TABLE retail_days (
+  "date" DATE,
+  "calendar_id" VARCHAR,
+  "fiscal_year" INTEGER,
+  "quarter" INTEGER,
+  "period" INTEGER,
+  "week" INTEGER,
+  "day_of_year" INTEGER,
+  "day_of_quarter" INTEGER,
+  "day_of_period" INTEGER,
+  "day_of_week" INTEGER,
+  "year_start" DATE,
+  "year_last_day" DATE,
+  "quarter_start" DATE,
+  "quarter_last_day" DATE,
+  "period_start" DATE,
+  "period_last_day" DATE,
+  "week_start" DATE,
+  "week_last_day" DATE,
+  "year_has_extra_week" BOOLEAN,
+  "period_has_extra_week" BOOLEAN,
+  "week_is_extra_week" BOOLEAN,
+  "label_nrf_year" VARCHAR,
+  "label_nrf_quarter" VARCHAR,
+  "label_nrf_period" VARCHAR,
+  "label_nrf_week" VARCHAR
+);
+INSERT INTO retail_days ("date", "calendar_id", "fiscal_year", "quarter", "period", "week", "day_of_year", "day_of_quarter", "day_of_period", "day_of_week", "year_start", "year_last_day", "quarter_start", "quarter_last_day", "period_start", "period_last_day", "week_start", "week_last_day", "year_has_extra_week", "period_has_extra_week", "week_is_extra_week", "label_nrf_year", "label_nrf_quarter", "label_nrf_period", "label_nrf_week") VALUES ('2024-02-04', 'efc8868a4b19eaab', 2024, 1, 1, 1, 1, 1, 1, 1, '2024-02-04', '2025-02-01', '2024-02-04', '2024-05-04', '2024-02-04', '2024-03-02', '2024-02-04', '2024-02-10', FALSE, FALSE, FALSE, 'FY2024', 'FY2024 Q1', 'FY2024 P01', 'FY2024 W01');
+```
+
+The table name must match `[A-Za-z_][A-Za-z0-9_]*`:
+
+```console
+$ fiscalclock dimension --definition docs/examples/retail-4-5-4.json --start 2024-02-04 --end-exclusive 2024-02-05 --format sql --table retail-days
+error: --table "retail-days" must match [A-Za-z_][A-Za-z0-9_]*
+```

@@ -17,6 +17,7 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/core/Cargo.toml"
+      - "cli/Cargo.toml"
       - "bindings/python/Cargo.toml"
       - "bindings/python/pyproject.toml"
       - "bindings/js/Cargo.toml"
@@ -75,16 +76,18 @@ jobs:
           rustup toolchain install "$RUST" --profile minimal --no-self-update
           rustup default "$RUST"
         env:
-          RUST: ${{ needs.crate.outputs.rust }}
-      - name: The crate to publish is the one that was tested and attested
+          RUST: ${{ needs.build.outputs.rust }}
+      - name: The crates to publish are the ones that were tested and attested
         run: |
-          cargo package -p fiscalclock --locked --no-verify
-          cmp target/package/fiscalclock-*.crate attested/fiscalclock-*.crate
+          cargo package -p fiscalclock -p fiscalclock-cli --locked --no-verify
+          for crate in attested/*.crate; do cmp "target/package/${crate#attested/}" "$crate"; done
+          test "$(ls attested/*.crate | wc -l)" -eq 2
       - name: Get a temporary crates.io token with trusted publishing
         id: crates-io-auth
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      # The core first: cargo publishes the packages in dependency order.
       - name: Publish to crates.io
-        run: cargo publish -p fiscalclock --locked
+        run: cargo publish -p fiscalclock -p fiscalclock-cli --locked
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.crates-io-auth.outputs.token }}
 

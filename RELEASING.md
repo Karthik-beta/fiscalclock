@@ -1,10 +1,10 @@
 # Releasing fiscalclock
 
-Only the maintainer releases. One tag publishes the same version to crates.io, PyPI and npm from one commit on `main`, then creates the GitHub release. [`.github/workflows/release.yml`](.github/workflows/release.yml) does the work. This page lists the steps, what each gate checks, and what to do when a step fails.
+Only the maintainer releases. One tag publishes the same version to crates.io (the library `fiscalclock` and the command-line interface `fiscalclock-cli`), PyPI and npm from one commit on `main`, then creates the GitHub release with the CLI's prebuilt binaries. [`.github/workflows/release.yml`](.github/workflows/release.yml) does the work. This page lists the steps, what each gate checks, and what to do when a step fails.
 
 ## 1. Prepare the release pull request
 
-1. Set the new version in the package files: the three `Cargo.toml` manifests (`crates/core`, `bindings/python`, `bindings/js`), `bindings/python/pyproject.toml`, `bindings/python/python/fiscalclock/__init__.py`, `bindings/js/package.json`, `bindings/js/package-lock.json`, `version` and `date-released` in `CITATION.cff`, and the `fiscalclock` dependency pins in the two bindings' manifests. `python -I scripts/check_versions.py` prints them first and fails until they all agree, and when `release.yml` passes it the tag, until they also agree with the tag. Leave the tool pins (the minimum supported Rust version, maturin, wasm-bindgen, pandas, yamllint, check-jsonschema, zizmor) and the website's `fiscalclock` pins alone. The script checks only that each of those groups agrees within itself, and the website pins move after the release (see "After the release").
+1. Set the new version in the package files: the four `Cargo.toml` manifests (`crates/core`, `bindings/python`, `bindings/js`, `cli`), `bindings/python/pyproject.toml`, `bindings/python/python/fiscalclock/__init__.py`, `bindings/js/package.json`, `bindings/js/package-lock.json`, `version` and `date-released` in `CITATION.cff`, and the `fiscalclock` dependency pins in the manifests of the two bindings and the CLI. `python -I scripts/check_versions.py` prints them first and fails until they all agree, and when `release.yml` passes it the tag, until they also agree with the tag. Leave the tool pins (the minimum supported Rust version, maturin, wasm-bindgen, pandas, duckdb, pyarrow, yamllint, check-jsonschema, zizmor) and the website's `fiscalclock` pins alone. The script checks only that each of those groups agrees within itself, and the website pins move after the release (see "After the release").
 2. In `CHANGELOG.md`, move the entries under "Unreleased" to a new `## [x.y.z] - YYYY-MM-DD` section below it, leave the "Unreleased" heading empty, and update the `[Unreleased]` and `[x.y.z]` links at the bottom. The release notes are this section, read by `scripts/release_notes.py`.
 3. Run `python -I scripts/check.py`, and merge the pull request when CI is green.
 
@@ -32,9 +32,9 @@ If the last check fails because CI is still running, wait for it to finish, then
 
 ## 3. What runs before publishing
 
-- The crate is packaged and verified, and the Python wheels (seven platforms, each with a stable-ABI and a free-threaded wheel), the sdist and the npm tarball are built.
+- The two crates are packaged and verified together, so `fiscalclock-cli` builds against this commit's core. The command-line interface is built for Linux x86_64 and arm64 (static, musl), macOS arm64 and Windows x86_64; each binary runs `--version`, `validate` and a `dimension` export on its own runner, and gets a CycloneDX SBOM (`fiscalclock-cli-<version>-<target>.cdx.json`). The Python wheels (seven platforms, each with a stable-ABI and a free-threaded wheel), the sdist and the npm tarball are built.
 - [cargo-semver-checks](https://github.com/obi1kenobi/cargo-semver-checks) compares the Rust crate's public API with the latest release on crates.io and fails if the change needs a larger version bump than `Cargo.toml` states. Under 0.x a breaking change needs a minor bump (for example 0.3.0 to 0.4.0). It checks only the Rust API; the Python and npm APIs and the JSON results are covered by the type checks and the conformance vectors.
-- Every wheel, the sdist and the npm tarball are built twice, the second time from an empty target folder, and the two builds must be identical byte for byte. See [Reproducing a release](#reproducing-a-release).
+- Every wheel, the sdist, the npm tarball and each CLI binary are built twice, the second time from an empty target folder, and the two builds must be identical byte for byte. See [Reproducing a release](#reproducing-a-release).
 - npm checks the tarball with `npm publish --dry-run`, using the same path that the publish step uses.
 - The smoke tests install the built files and run `scripts/smoke.py` and `scripts/smoke.mjs` on Linux x86_64 and arm64, macOS arm64 and x86_64, and Windows. The tests cover the abi3 wheels on CPython 3.10, the free-threaded wheels on CPython 3.14t, the abi3 musllinux wheels on Alpine Linux, the sdist built from source on Linux x86_64, and the npm tarball on Node.js 22.
 - Every file gets a build provenance attestation, and its Sigstore-signed bundle is attached to the GitHub release as `fiscalclock-<version>.sigstore.json`.
@@ -42,7 +42,7 @@ If the last check fails because CI is still running, wait for it to finish, then
 
 ## 4. Approve the three publish jobs
 
-Each registry has its own GitHub environment (`crates-io`, `pypi`, `npm`) that accepts only `v*` tags and waits for the maintainer's approval. All three use trusted publishing, so the repository stores no registry tokens. Before it publishes, the crates.io job installs the Rust version that packaged the crate, packages it again, and checks that the file is identical to the attested one.
+Each registry has its own GitHub environment (`crates-io`, `pypi`, `npm`) that accepts only `v*` tags and waits for the maintainer's approval. All three use trusted publishing, so the repository stores no registry tokens. Before it publishes, the crates.io job installs the Rust version that packaged the crates, packages them again, and checks that both files are identical to the attested ones. It publishes `fiscalclock` and then `fiscalclock-cli` in one `cargo publish` command.
 
 When all three have published, the `github-release` job creates the GitHub release with the changelog section and every built file.
 

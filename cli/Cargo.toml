@@ -1,0 +1,29 @@
+[package]
+name = "fiscalclock-cli"
+# Always the core's version (ADR-0044); scripts/check_versions.py checks it.
+version = "0.3.0"
+edition = "2024"
+# The parquet crate needs Rust 1.88 (its Cargo.toml).
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Karthik-beta/fiscalclock"
+homepage = "https://fiscalclock.karthik.nz"
+description = "Command-line interface for fiscalclock: run any operation on a fiscal calendar definition and export its date dimension as CSV, Parquet or SQL"
+readme = "README.md"
+include = ["src/**/*.rs", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
+keywords = ["fiscal", "calendar", "cli", "csv", "parquet"]
+categories = ["command-line-utilities", "date-and-time", "finance"]
+
+[[bin]]
+name = "fiscalclock"
+path = "src/main.rs"
+
+[dependencies]
+fiscalclock = { path = "../crates/core", version = "=0.3.0" }
+# Without default features clap reads no environment variable (no colour
+# detection) and pulls in no terminal crates.
+clap = { version = "4.6.10", default-features = false, features = ["std", "help", "usage", "error-context"] }
+# Without default features: no Arrow and no compression codecs, only the
+# low-level column writer.
+parquet = { version = "60.2.0", default-features = false }
+serde_json = "1.0.157"
