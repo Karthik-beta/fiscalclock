@@ -42,6 +42,9 @@ def fragments(folder=FRAGMENTS):
             problems.append(f"{path.name}: name it <slug>.<section>.md, the section one of {', '.join(SECTIONS)}")
         elif not text.startswith("- "):
             problems.append(f"{path.name}: write one or more Markdown list items, each starting with '- '")
+        elif re.search(r"\]\((?!https://)", text):
+            # The text moves from changelog.d/ to the repository root at release.
+            problems.append(f"{path.name}: write every link as a full https:// URL; a relative link breaks when the entry moves into CHANGELOG.md")
         else:
             found.append((path, match[1], text))
     if problems:
