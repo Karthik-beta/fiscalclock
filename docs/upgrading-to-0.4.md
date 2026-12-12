@@ -87,5 +87,5 @@ The `*_json` methods are unchanged: they still return the core's JSON as text.
 
 - Code that reads rows by column name needs no change.
 - A CSV loader with a fixed column list, or code that reads columns by position, must add the eleven columns. The label columns move eleven places to the right.
-- In Rust, `DimensionRow` gains a public field for each new column that is not already in `Location`. Code that builds a `DimensionRow` itself, or destructures one without `..`, must add them.
+- In Rust, `DimensionRow` gains a public field for each new column that is not already in `Location`. Code that builds a `DimensionRow` itself, or takes one apart with a pattern that has no `..`, must add them.
 - No value in an existing column changes.
