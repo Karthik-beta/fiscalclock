@@ -1,0 +1,1 @@
+- Release candidates: a tag such as `v0.4.0-rc.1` publishes to npm under the `next` dist-tag and creates a GitHub pre-release, and `scripts/check_versions.py` accepts Python's `0.4.0rc1` spelling. [RELEASING.md](https://github.com/Karthik-beta/fiscalclock/blob/main/RELEASING.md#release-candidates) gives the steps.
