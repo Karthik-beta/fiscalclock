@@ -593,14 +593,18 @@ fn dimension_rows_and_csv() {
     );
     let text: String = serde_json::from_str(&csv).unwrap();
     let lines: Vec<&str> = text.split('\n').collect();
+    // 2024-02-03 ends NRF FY2023, a 53-week year: period 3 of Q4, week 14 of
+    // the quarter and 5 of the period. FY2023 is the 2023rd supported year
+    // (the first starts 0001-02-04), so 2022 earlier years have 8088 quarters
+    // and 24264 periods; 105502 earlier weeks is 2022 * 52 plus 358 extra weeks.
     assert_eq!(
         lines[0],
-        "date,calendar_id,fiscal_year,quarter,period,week,day_of_year,day_of_quarter,day_of_period,day_of_week,year_start,year_last_day,quarter_start,quarter_last_day,period_start,period_last_day,week_start,week_last_day,year_has_extra_week,period_has_extra_week,week_is_extra_week,label_alt_year,label_alt_week,label_fy_year,label_fy_quarter,label_fy_period,label_fy_week"
+        "date,calendar_id,fiscal_year,quarter,period,week,day_of_year,day_of_quarter,day_of_period,day_of_week,year_start,year_last_day,quarter_start,quarter_last_day,period_start,period_last_day,week_start,week_last_day,year_has_extra_week,period_has_extra_week,week_is_extra_week,period_of_quarter,week_of_quarter,week_of_period,year_seq,quarter_seq,period_seq,week_seq,days_in_year,days_in_quarter,days_in_period,weeks_in_year,label_alt_year,label_alt_week,label_fy_year,label_fy_quarter,label_fy_period,label_fy_week"
     );
     assert_eq!(
         lines[1],
         format!(
-            "2024-02-03,{},2023,4,12,53,371,98,35,7,2023-01-29,2024-02-03,2023-10-29,2024-02-03,2023-12-31,2024-02-03,2024-01-28,2024-02-03,true,true,true,\"Retail, 2023\",\"\"\"W\"\"53-2023\",FY2023,Q4 FY2023,P12 FY2023,W53 FY2023",
+            "2024-02-03,{},2023,4,12,53,371,98,35,7,2023-01-29,2024-02-03,2023-10-29,2024-02-03,2023-12-31,2024-02-03,2024-01-28,2024-02-03,true,true,true,3,14,5,2023,8092,24276,105555,371,98,35,53,\"Retail, 2023\",\"\"\"W\"\"53-2023\",FY2023,Q4 FY2023,P12 FY2023,W53 FY2023",
             c.calendar_id()
         )
     );

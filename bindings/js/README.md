@@ -68,6 +68,9 @@ Method and getter names are camelCase. The objects they return keep the core's s
 | `parse(label)` | The `Period` that `label` names. |
 | `dimension(start, endExclusive)` | An array of row objects, one per day, with dates as ISO strings. |
 | `dimensionCsv(start, endExclusive)` | The same rows as CSV text. |
+| `overlapping(level, start, endExclusive)` | The `Period`s at `level` that share a day with `[start, endExclusive)`, in order. |
+| `toDate(level, date)` | A `ToDate`: the `Period` at `level` containing `date`, its `start`, the day after `date` as `end_exclusive`, and `days`. |
+| `trailing(level, date, n)` | The `n` `Period`s at `level` ending with the one containing `date`, oldest first. |
 | `explain(date)` | `{ date, calendar_id, steps }`: the rules applied to locate `date`, step by step. |
 | `callJson(op, args)` | The core's JSON text for operation `op` with the JSON text `args`. |
 | `calendarId` | A string: the first 16 hex digits of the SHA-256 of `canonicalJson`. |

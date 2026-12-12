@@ -82,7 +82,11 @@ Paths for common errors:
 | `OUT_OF_RANGE` from `locate` and `explain` | `date` |
 | `OUT_OF_RANGE` from `dimension` | `start` if its fiscal year is out of range, otherwise `end_exclusive` when the fiscal year of the range's last day (`end_exclusive` minus one day) is out of range. An empty range returns `[]` without this check. |
 | `INVALID_ARGUMENT` from `dimension` (`start` after `end_exclusive`, or more than 146,097 days) | `end_exclusive` |
-| `LEVEL_NOT_NESTED` and an invalid `level` from `children` | `level` |
+| `INVALID_ARGUMENT` and `OUT_OF_RANGE` from `overlapping` | As for `dimension`, after `level` is checked |
+| `OUT_OF_RANGE` from `to_date` and `trailing` for a date whose fiscal year is outside the supported range | `date` |
+| `INVALID_ARGUMENT` from `trailing` for an `n` that is not an integer from 1 to 10,000 | `n` (checked before `date` is located) |
+| `OUT_OF_RANGE` from `trailing` when its first period would be before the first supported fiscal year | `n` |
+| `LEVEL_NOT_NESTED` and an invalid `level` from `children`, and an invalid `level` from `overlapping`, `to_date` and `trailing` | `level` |
 | `INVALID_ARGUMENT` from `years` (`from` after `to`, or more than 10,000 years) | `to` |
 | `OUT_OF_RANGE` from `years` | `from` if that fiscal year is out of range, otherwise `to`. A number is out of range when it is below the first or above the last supported year number; a skipped number between them is not. |
 | `PERIOD_NOT_FOUND` from `period` for a negative index or one too large to represent | `index` |
@@ -113,6 +117,9 @@ A failed operation returns `{"errors":[Error, …]}`. Validation reports every e
 | `parse` | `label` | Period, or `AMBIGUOUS_LABEL`, or `LABEL_NOT_RECOGNISED` |
 | `dimension` | `start`, `end_exclusive` (`start` ≤ `end_exclusive`, at most 146,097 days, which is 400 years) | Array of rows, see below; an empty range gives `[]` |
 | `dimension_csv` | `start`, `end_exclusive` | The same rows as CSV text |
+| `overlapping` | `level`, `start`, `end_exclusive` (`start` ≤ `end_exclusive`, at most 146,097 days) | Array of the Periods at `level` whose `[start, end_exclusive)` shares at least one day with the range, in order. An empty range gives `[]`. Special periods hold no days, so they are never included. |
+| `to_date` | `level`, `date` | `{"period":Period,"start":"…","end_exclusive":"…","days":n}`: the Period at `level` containing `date`, its `start`, the day after `date`, and the number of days from `start` up to and including `date`. |
+| `trailing` | `level`, `date`, `n` (integer, 1 ≤ `n` ≤ 10,000) | Array of `n` Periods at `level`, oldest first. The last contains `date`, and each is the `shift` by 1 of the one before, so special periods are skipped. |
 | `explain` | `date` | `{"date":"…","calendar_id":"…","steps":[{"level":"…","rule":"…","result":"…"},…]}`. The `rule` and `result` strings are English for people to read. Their wording is not part of the API and may change in any release. |
 
 Argument keys that an operation does not use are ignored, so a binding may pass a whole Period where coordinates are expected.
@@ -143,7 +150,7 @@ A definition with `subdivision.special_periods` *s* ([`definition-v1.md`](defini
 
 ### Calendars whose rule changes
 
-A definition with `exceptions` has a sequence of fiscal years in which the year rule changes, possibly through a transition year ([Timeline](definition-v1.md#timeline)). Every output keeps the shape described in this document. Every definition that fiscalclock 0.1.0 accepts keeps its meaning, canonical form and `calendar_id`, and every successful output is byte-identical. Definitions that 0.1.0 rejected may now be valid (`exceptions`, `{yy_end}`), and some messages and hints changed (reserved features now name 0.3).
+A definition with `exceptions` has a sequence of fiscal years in which the year rule changes, possibly through a transition year ([Timeline](definition-v1.md#timeline)). Every output keeps the shape described in this document. Every definition that fiscalclock 0.1.0 accepts keeps its meaning, canonical form and `calendar_id`. Every successful output is byte-identical to 0.1.0's, except `dimension` and `dimension_csv`, which gain the columns that 0.4 adds ([ADR-0042](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0042-dimension-columns-for-0-4)); the values of their earlier columns are unchanged. Definitions that 0.1.0 rejected may now be valid (`exceptions`, `{yy_end}`), and some messages and hints changed (reserved features now name 0.3).
 
 - Each fiscal year has its own subdivision: a regime's year uses its regime's `subdivision`, and a transition uses its transition's `subdivision`. The number of quarters, periods and weeks, and so the valid indexes, can differ from one fiscal year to the next. Weeks follow the single rule in [`week`](definition-v1.md#week) in every fiscal year.
 - `shift` steps through the sequence of fiscal years, and through each fiscal year's own quarters, periods or weeks. `shift` of a year by `n` moves `n` fiscal years along the sequence, not by `n` in the year number. A result outside the supported range is `OUT_OF_RANGE` at `n`, as for any calendar.
@@ -173,7 +180,7 @@ A definition with `exceptions` has a sequence of fiscal years in which the year 
 
 One row per day in `[start, end_exclusive)`. Columns, in order:
 
-`date, calendar_id, fiscal_year, quarter, period, week, day_of_year, day_of_quarter, day_of_period, day_of_week, year_start, year_last_day, quarter_start, quarter_last_day, period_start, period_last_day, week_start, week_last_day, year_has_extra_week, period_has_extra_week, week_is_extra_week`
+`date, calendar_id, fiscal_year, quarter, period, week, day_of_year, day_of_quarter, day_of_period, day_of_week, year_start, year_last_day, quarter_start, quarter_last_day, period_start, period_last_day, week_start, week_last_day, year_has_extra_week, period_has_extra_week, week_is_extra_week, period_of_quarter, week_of_quarter, week_of_period, year_seq, quarter_seq, period_seq, week_seq, days_in_year, days_in_quarter, days_in_period, weeks_in_year`
 
 | Column | JSON type | Meaning |
 | --- | --- | --- |
@@ -186,6 +193,12 @@ One row per day in `[start, end_exclusive)`. Columns, in order:
 | `year_last_day`, `quarter_last_day`, `period_last_day`, `week_last_day` | string | Their `last_day`, `YYYY-MM-DD`. |
 | `year_has_extra_week`, `period_has_extra_week` | boolean | `has_extra_week` of the day's year and period. |
 | `week_is_extra_week` | boolean | `has_extra_week` of the day's week: true when the day is in the extra week. |
+| `period_of_quarter` | integer | The 1-based position of the day's period among the regular periods of its quarter. |
+| `week_of_quarter`, `week_of_period` | integer | 1 plus the number of days *d* with *P*`.start` < *d* ≤ the day on which *d* is `week.starts_on`, where *P* is the day's quarter or period. A quarter or period that starts mid-week therefore begins with a partial week 1. |
+| `year_seq` | integer | The 1-based position of the day's fiscal year among the calendar's supported fiscal years, in date order. |
+| `quarter_seq`, `period_seq`, `week_seq` | integer | The number of quarters, regular periods or weeks in every earlier supported fiscal year, plus the `index` of the day's quarter, period or week. Special periods are not counted. For any quarter, period or week *p* and integer *k*, the value for `shift(p, k)` is the value for *p* plus *k*. |
+| `days_in_year`, `days_in_quarter`, `days_in_period` | integer | `days` of the day's year, quarter and period. |
+| `weeks_in_year` | integer | The number of weeks in the day's fiscal year: the `index` of its last week. |
 
 The fixed columns are never `null`. They are followed by one `label_<scheme>_<level>` column for every template, ordered by scheme name and then by level (`year`, `quarter`, `period`, `week`). A label that cannot be formatted, such as a `{yyyy}` year number outside 1–9999 or a year that no era labels, is `null` in JSON and an empty field in CSV.
 

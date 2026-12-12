@@ -1,0 +1,213 @@
+{
+  "name": "range-operations-range-edges",
+  "description": "Range operations at the edges of the supported range of the NRF calendar: trailing that would need a year or week before the first supported fiscal year (OUT_OF_RANGE at n, including n = 10,000 years), overlapping ranges that reach past either end (OUT_OF_RANGE at start or end_exclusive), and to_date before the first and on the last supported day.",
+  "source": {
+    "kind": "oracle",
+    "citation": "Independent implementation of the spec in conformance/generators/fiscal_oracle.py, written with Python datetime and no fiscalclock code",
+    "url": null,
+    "checked_by": "fiscal_oracle.py: Calendar.overlapping, to_date and trailing; ordinal arithmetic beyond the datetime range"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "week_based",
+      "anchor": {
+        "edge": "end",
+        "month": 1,
+        "day": "last",
+        "rule": "nearest"
+      }
+    },
+    "week": {
+      "starts_on": "sunday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "week_pattern",
+      "periods": [
+        4,
+        5,
+        4,
+        4,
+        5,
+        4,
+        4,
+        5,
+        4,
+        4,
+        5,
+        4
+      ],
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "extra_week": {
+        "period": 12
+      }
+    },
+    "naming": {
+      "default": "nrf",
+      "schemes": {
+        "nrf": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}",
+            "quarter": "FY{yyyy} Q{q}",
+            "period": "FY{yyyy} P{pp}",
+            "week": "FY{yyyy} W{ww}"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "efc8868a4b19eaab",
+        "canonical": "{\"naming\":{\"default\":\"nrf\",\"schemes\":{\"nrf\":{\"century_pivot\":null,\"offset\":0,\"templates\":{\"period\":\"FY{yyyy} P{pp}\",\"quarter\":\"FY{yyyy} Q{q}\",\"week\":\"FY{yyyy} W{ww}\",\"year\":\"FY{yyyy}\"},\"year_number\":\"start\"}}},\"spec_version\":1,\"subdivision\":{\"extra_week\":{\"period\":12},\"periods\":[4,5,4,4,5,4,4,5,4,4,5,4],\"quarters\":[3,3,3,3],\"type\":\"week_pattern\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"sunday\"},\"year\":{\"anchor\":{\"day\":\"last\",\"edge\":\"end\",\"month\":1,\"rule\":\"nearest\"},\"type\":\"week_based\"}}"
+      }
+    },
+    {
+      "op": "trailing",
+      "args": {
+        "level": "year",
+        "date": "0001-02-04",
+        "n": 1
+      },
+      "expect": [
+        {
+          "level": "year",
+          "year": 1,
+          "index": null,
+          "start": "0001-02-04",
+          "end_exclusive": "0002-02-03",
+          "last_day": "0002-02-02",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        }
+      ]
+    },
+    {
+      "op": "trailing",
+      "args": {
+        "level": "year",
+        "date": "0001-02-04",
+        "n": 2
+      },
+      "expect_error": {
+        "code": "OUT_OF_RANGE",
+        "path": "n"
+      }
+    },
+    {
+      "op": "trailing",
+      "args": {
+        "level": "week",
+        "date": "0001-02-11",
+        "n": 3
+      },
+      "expect_error": {
+        "code": "OUT_OF_RANGE",
+        "path": "n"
+      }
+    },
+    {
+      "op": "trailing",
+      "args": {
+        "level": "year",
+        "date": "9998-02-01",
+        "n": 10000
+      },
+      "expect_error": {
+        "code": "OUT_OF_RANGE",
+        "path": "n"
+      }
+    },
+    {
+      "op": "overlapping",
+      "args": {
+        "level": "week",
+        "start": "0001-02-03",
+        "end_exclusive": "0001-02-05"
+      },
+      "expect_error": {
+        "code": "OUT_OF_RANGE",
+        "path": "start"
+      }
+    },
+    {
+      "op": "overlapping",
+      "args": {
+        "level": "week",
+        "start": "9999-01-30",
+        "end_exclusive": "9999-02-01"
+      },
+      "expect_error": {
+        "code": "OUT_OF_RANGE",
+        "path": "end_exclusive"
+      }
+    },
+    {
+      "op": "overlapping",
+      "args": {
+        "level": "year",
+        "start": "9999-01-28",
+        "end_exclusive": "9999-01-31"
+      },
+      "expect": [
+        {
+          "level": "year",
+          "year": 9998,
+          "index": null,
+          "start": "9998-02-01",
+          "end_exclusive": "9999-01-31",
+          "last_day": "9999-01-30",
+          "days": 364,
+          "weeks": 52,
+          "has_extra_week": false
+        }
+      ]
+    },
+    {
+      "op": "to_date",
+      "args": {
+        "level": "year",
+        "date": "0001-02-03"
+      },
+      "expect_error": {
+        "code": "OUT_OF_RANGE",
+        "path": "date"
+      }
+    },
+    {
+      "op": "to_date",
+      "args": {
+        "level": "week",
+        "date": "9999-01-30"
+      },
+      "expect": {
+        "period": {
+          "level": "week",
+          "year": 9998,
+          "index": 52,
+          "start": "9999-01-24",
+          "end_exclusive": "9999-01-31",
+          "last_day": "9999-01-30",
+          "days": 7,
+          "weeks": 1,
+          "has_extra_week": false
+        },
+        "start": "9999-01-24",
+        "end_exclusive": "9999-01-31",
+        "days": 7
+      }
+    }
+  ]
+}

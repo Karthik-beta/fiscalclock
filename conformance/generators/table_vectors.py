@@ -338,3 +338,7 @@ def calendar_id_vectors() -> list[dict]:
 
 def build() -> list[dict]:
     return [nepal_vector(), erp_vector(), week_based_vector(), table_then_rule_vector(), rule_then_table_vector(), narrowed_numbering_vector(), *calendar_id_vectors()]
+
+
+# The vector folders this module writes, read by generate.py.
+OUTPUTS = {"oracle": build}
