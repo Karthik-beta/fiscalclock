@@ -48,23 +48,15 @@ impl FiscalCalendar {
         Ok((p, (fy, p.index.unwrap_or(1))))
     }
 
-    /// The period one step after (`forward`) or before a position, as
-    /// `shift(p, ±1)` gives it, without its range checks: special periods are
-    /// past `count`, so they are skipped. `None` outside the supported range.
-    fn step<'a>(
-        &'a self,
-        level: Level,
-        (fy, i): Position<'a>,
-        forward: bool,
-    ) -> Option<Position<'a>> {
-        if forward && i < fy.count(level) {
-            Some((fy, i + 1))
-        } else if !forward && i > 1 {
+    /// The position before this one, as `shift(p, -1)` gives it, without its
+    /// range checks: special periods are past `count`, so they are skipped.
+    /// `None` before the first supported fiscal year.
+    fn previous<'a>(&'a self, level: Level, (fy, i): Position<'a>) -> Option<Position<'a>> {
+        if i > 1 {
             Some((fy, i - 1))
         } else {
-            let key = if forward { fy.key.0 + 1 } else { fy.key.0 - 1 };
-            let next = self.timeline.year(Key(key))?;
-            Some((next, if forward { 1 } else { next.count(level) }))
+            let before = self.timeline.year(Key(fy.key.0 - 1))?;
+            Some((before, before.count(level)))
         }
     }
 
@@ -91,23 +83,22 @@ impl FiscalCalendar {
         if self.dimension_span(start, end_exclusive)? == 0 {
             return Ok(Vec::new());
         }
-        let (fy, location) = self.locate_in(start, "start")?;
-        let mut p = at(&location, level);
-        let mut pos = (fy, p.index.unwrap_or(1));
         let mut out = Vec::new();
-        loop {
-            let end = p.end_exclusive;
+        let mut date = start;
+        while date < end_exclusive {
+            // Every date from here on is at or before the range's last day.
+            let path = if date == start {
+                "start"
+            } else {
+                "end_exclusive"
+            };
+            let p = at(&self.locate_at(date, path)?, level);
+            // Special periods hold no days, so locating by date skips them;
+            // `max` keeps the loop finite whatever `p` is.
+            date = p.end_exclusive.max(date.add(1));
             out.push(p);
-            if end >= end_exclusive {
-                return Ok(out);
-            }
-            // The range's last day is in a supported fiscal year, so the next
-            // period exists.
-            pos = self
-                .step(level, pos, true)
-                .ok_or_else(|| out_of_range("end_exclusive", "the next period".into()))?;
-            p = self.period_at(level, pos);
         }
+        Ok(out)
     }
 
     /// The period at `level` containing `date`, and its part from its first
@@ -150,7 +141,7 @@ impl FiscalCalendar {
         out.push(last);
         for _ in 1..n {
             pos = self
-                .step(level, pos, false)
+                .previous(level, pos)
                 .ok_or_else(|| out_of_range("n", format!("the {n} periods up to {date}")))?;
             out.push(self.period_at(level, pos));
         }
