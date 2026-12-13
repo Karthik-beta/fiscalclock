@@ -71,6 +71,8 @@ WASM_BINDGEN = pinned("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"
 MSRV = pinned("crates/core/Cargo.toml", r'^rust-version = "([^"]+)"')
 FUZZ_NIGHTLY = "+" + pinned(".github/workflows/ci.yml", r"FUZZ_NIGHTLY: (\S+)")
 PANDAS = pinned("conformance/generators/pandas_vectors.py", r'^PANDAS_VERSION = "([^"]+)"')
+DUCKDB = pinned("cli/tests/load_check.py", r'^DUCKDB_VERSION = "([^"]+)"')
+PYARROW = pinned("cli/tests/load_check.py", r'^PYARROW_VERSION = "([^"]+)"')
 JSONSCHEMA = pinned("scripts/check_definition_schema.py", r'^JSONSCHEMA_VERSION = "([^"]+)"')
 
 
@@ -144,11 +146,18 @@ GROUPS = {
         Step("doc", ["cargo", "doc", "--no-deps", "-p", "fiscalclock"], env={"RUSTDOCFLAGS": "-D warnings"}),
         Step("wasm_build", ["cargo", "build", "-p", "fiscalclock", "--target", "wasm32-unknown-unknown", "--release"]),
         Step("package", ["cargo", "package", "-p", "fiscalclock", "--locked"]),
-        Step("msrv", ["cargo", f"+{MSRV}", "check", "-p", "fiscalclock", "--locked"]),
+        Step("msrv", ["cargo", f"+{MSRV}", "check", "-p", "fiscalclock", "-p", "fiscalclock-cli", "--locked"]),
         Step("msrv_conformance", ["cargo", f"+{MSRV}", "test", "--release", "-p", "fiscalclock", "--locked",
                                   "--test", "conformance"]),
         Step("deny", ["cargo", "deny", "--locked", "check"]),
         Step("bench", ["cargo", "run", "--release", "--locked", "-p", "fiscalclock-bench"]),
+    ],
+    "cli": [
+        Step("cli_test", ["cargo", "test", "--release", "-p", "fiscalclock-cli", "--locked"]),
+        Step("cli_package", ["cargo", "package", "-p", "fiscalclock", "-p", "fiscalclock-cli", "--locked"]),
+        Step("cli_load", ["uv", "run", "--no-project", "--with", f"duckdb=={DUCKDB}", "--with", f"pyarrow=={PYARROW}",
+                          "python", "-I", "cli/tests/load_check.py",
+                          Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release" / "fiscalclock"]),
     ],
     "python": [
         Step("py_venv", [sys.executable, "-m", "venv", VENV]),
@@ -217,7 +226,7 @@ GROUPS = {
         *(
             Step(f"fuzz_{target}", ["cargo", FUZZ_NIGHTLY, "fuzz", "run", target, f"corpus/{target}", "--",
                                     "-max_total_time=60", "-timeout=10", "-rss_limit_mb=2048"], cwd="fuzz")
-            for target in ("validate_json", "validate_structured", "parse_label", "parent_dimension")
+            for target in ("validate_json", "validate_structured", "parse_label", "parent_dimension", "cli_args")
         ),
     ],
     "docs": [
