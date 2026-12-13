@@ -1,0 +1,1 @@
+- `fiscalclock dimension --format sql` now stops with exit 2 when a label contains a backslash. In MySQL and MariaDB, unless `NO_BACKSLASH_ESCAPES` is set, a backslash in a label could end the SQL string early, so a crafted definition could add its own SQL statements to the export (`GHSA-v24f-wvfx-9523`).

@@ -343,9 +343,17 @@ impl Table {
     /// literal (`cli/tests/load_check.py` shows this).
     fn sql(&self, table: &str, create: bool) -> Result<String, String> {
         // SQLite's loaders end a string at NUL, so the row would not load as written.
-        if let Some(name) = self.text_with_nul() {
+        if let Some(name) = self.text_with('\0') {
             return Err(format!(
                 "column {name} has a NUL character, which SQL text cannot hold; use --format csv, json or parquet"
+            ));
+        }
+        // MySQL and MariaDB read `\` in a string as an escape unless NO_BACKSLASH_ESCAPES
+        // is set, so `\'` would end the string early. Doubling it would change the
+        // value in SQLite, DuckDB and PostgreSQL, so refuse it instead.
+        if let Some(name) = self.text_with('\\') {
+            return Err(format!(
+                "column {name} has a backslash, which some SQL databases read as an escape; use --format csv, json or parquet"
             ));
         }
         let mut out = String::new();
@@ -394,10 +402,11 @@ impl Table {
         Ok(out)
     }
 
-    fn text_with_nul(&self) -> Option<&str> {
+    /// The first column with a text cell that contains `c`.
+    fn text_with(&self, c: char) -> Option<&str> {
         self.rows.iter().find_map(|row| {
             row.iter().zip(&self.columns).find_map(|(cell, (name, _))| {
-                matches!(cell, Cell::Text(s) if s.contains('\0')).then_some(name.as_str())
+                matches!(cell, Cell::Text(s) if s.contains(c)).then_some(name.as_str())
             })
         })
     }
@@ -408,7 +417,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sql_quotes_the_table_and_rejects_nul() {
+    fn sql_quotes_the_table_and_rejects_nul_and_backslash() {
         let table = |text: &str| Table {
             columns: vec![(String::from("label_x"), Kind::Label)],
             rows: vec![vec![Cell::Text(String::from(text))]],
@@ -421,6 +430,12 @@ mod tests {
             err.starts_with("column label_x has a NUL character"),
             "{err}"
         );
+        // In MySQL `'\''` is a quote and the end of the string, so the rest of
+        // the label would run as SQL.
+        let err = table("W01\\'); DROP TABLE t; -- ")
+            .sql("t", false)
+            .unwrap_err();
+        assert!(err.starts_with("column label_x has a backslash"), "{err}");
     }
 
     #[test]

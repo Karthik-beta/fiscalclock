@@ -72,7 +72,7 @@ def compile_release(changelog, entries, version, day):
         sys.exit("nothing to release: no entries under Unreleased and no fragments")
     released = f"## [Unreleased]\n\n## [{version}] - {day}\n\n" + "\n".join(parts) + "\n"
     text = head + released + older
-    link = re.search(rf"^\[Unreleased\]: {re.escape(REPO)}/compare/(v[^.\s]+\.[^.\s]+\.[^.\s]+)\.\.\.HEAD$", text, re.M)
+    link = re.search(rf"^\[Unreleased\]: {re.escape(REPO)}/compare/(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\.\.\.HEAD$", text, re.M)
     if not link:
         sys.exit("CHANGELOG.md: no '[Unreleased]: .../compare/vX.Y.Z...HEAD' link")
     previous = link[1]
@@ -92,6 +92,10 @@ def self_test():
     assert "## [Unreleased]\n\n## [0.2.0] - 2026-02-01\n\n### Added\n\n- new thing.\n\n" in out, out
     assert "### Changed\n\n- old change.\n- second change.\n\n## [0.1.0]" in out, out
     assert f"[Unreleased]: {REPO}/compare/v0.2.0...HEAD\n[0.2.0]: {REPO}/compare/v0.1.0...v0.2.0\n" in out, out
+    # A pre-release tag in the Unreleased link, as after 0.4.0-rc.2.
+    pre = sample.replace("compare/v0.1.0...HEAD", "compare/v0.2.0-rc.1...HEAD")
+    out = compile_release(pre, [("fixed", "- a fix.")], "0.2.0", "2026-02-01")
+    assert f"[0.2.0]: {REPO}/compare/v0.2.0-rc.1...v0.2.0\n" in out, out
 
 
 def main():

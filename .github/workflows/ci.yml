@@ -461,8 +461,9 @@ jobs:
 
   # Test coverage of the core, which the OpenSSF Best Practices Gold answers
   # cite. Branch coverage needs nightly Rust, so this uses the fuzz job's dated
-  # nightly. The floors are the coverage on 9 Dec 2026 (95.20% of lines, 87.85%
-  # of branches) rounded down; raise them when coverage rises.
+  # nightly. The floors are the coverage of the 0.4.0-rc.2 release commit on
+  # 13 Dec 2026 (99.09% of lines, 95.34% of branches) rounded down; raise them
+  # when coverage rises.
   coverage:
     needs: changes
     if: needs.changes.outputs.packages == 'true'
@@ -471,8 +472,8 @@ jobs:
       contents: read
       id-token: write # Codecov upload with GitHub OIDC; no stored token
     env:
-      MIN_LINES: "95"
-      MIN_BRANCHES: "87"
+      MIN_LINES: "99"
+      MIN_BRANCHES: "95"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
