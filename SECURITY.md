@@ -6,7 +6,7 @@ fiscalclock computes dates from data. A security problem here could be a crash o
 
 ## Supported versions
 
-Security fixes go into the latest minor release only. As of 6 Dec 2026 the latest release is 0.3.0, released on 6 Dec 2026, so 0.2.0 and 0.1.0 receive no further fixes (see the [changelog](CHANGELOG.md)).
+Security fixes go into the latest minor release only. As of 13 Dec 2026 the latest release is 0.3.0, released on 6 Dec 2026, so 0.2.0 and 0.1.0 receive no further fixes (see the [changelog](CHANGELOG.md)). The release candidate 0.4.0-rc.2 is published for testing; once 0.4.0 is released, 0.3.0 receives no further fixes either.
 
 | Version | Supported |
 | --- | --- |

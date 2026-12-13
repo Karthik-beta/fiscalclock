@@ -12,7 +12,7 @@ The package has no built-in calendars. Every calendar is a definition you supply
 
 All computation happens in the fiscalclock Rust core, compiled into this package. The Python layer only converts values, so results are identical to the Rust crate and the npm package.
 
-Status as of 15 Nov 2026: 0.2.0 adds definitions whose year rule changes, with transition periods (see the [changelog](https://github.com/Karthik-beta/fiscalclock/blob/main/CHANGELOG.md)). The definition format and API are version 1 drafts and may change before 1.0.
+Every release and what it changed is in the [changelog](https://github.com/Karthik-beta/fiscalclock/blob/main/CHANGELOG.md), and the [releases page](https://github.com/Karthik-beta/fiscalclock/releases) lists the latest release and any release candidate. The definition format and API are version 1 drafts and may change before 1.0.
 
 ## Install
 
@@ -20,7 +20,7 @@ Status as of 15 Nov 2026: 0.2.0 adds definitions whose year rule changes, with t
 pip install fiscalclock
 ```
 
-As of 4 Nov 2026, the [0.1.0 files on PyPI](https://pypi.org/project/fiscalclock/0.1.0/#files) include wheels for CPython 3.10 and later (one stable-ABI `cp310-abi3` wheel per platform) and for free-threaded CPython 3.14 (`cp314t`).
+Each release on PyPI has wheels for CPython 3.10 and later (one stable-ABI `cp310-abi3` wheel per platform) and for free-threaded CPython 3.14 (`cp314t`), as the release workflow ([`build.yml`](https://github.com/Karthik-beta/fiscalclock/blob/main/.github/workflows/build.yml)) builds them.
 
 ## Example
 
