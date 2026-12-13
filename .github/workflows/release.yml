@@ -9,7 +9,8 @@ name: release
 
 on:
   push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    # A filter matches the whole tag name, so release candidates need their own.
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"]
   pull_request:
     paths:
       - ".github/workflows/release.yml"
