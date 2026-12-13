@@ -24,7 +24,7 @@ gh attestation verify fiscalclock-cli-0.4.0-x86_64-unknown-linux-musl --repo Kar
 fiscalclock <operation> --definition <file or -> [--args <JSON>]
 ```
 
-- `<operation>` is one of the operations in the [API spec](../spec/api-v1.md#operations): `validate`, `locate`, `period`, `shift`, `parent`, `children`, `years`, `format`, `parse`, `dimension`, `dimension_csv` or `explain`.
+- `<operation>` is one of the operations in the [API spec](../spec/api-v1.md#operations): `validate`, `locate`, `period`, `shift`, `parent`, `children`, `years`, `format`, `parse`, `dimension`, `dimension_csv`, `overlapping`, `to_date`, `trailing` or `explain`.
 - `--definition` names the definition file, or `-` to read it from standard input.
 - `--args` is the operation's arguments as one JSON object, `{}` when left out.
 - `fiscalclock --help` and `fiscalclock <operation> --help` list the options.

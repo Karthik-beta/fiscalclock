@@ -15,7 +15,7 @@ use fiscalclock::{Date, FIXED_COLUMNS, FiscalCalendar, json};
 use serde_json::{Map, Value};
 
 /// The operations of `spec/api-v1.md`, in its order.
-pub const OPERATIONS: [&str; 12] = [
+pub const OPERATIONS: [&str; 15] = [
     "validate",
     "locate",
     "period",
@@ -27,6 +27,9 @@ pub const OPERATIONS: [&str; 12] = [
     "parse",
     "dimension",
     "dimension_csv",
+    "overlapping",
+    "to_date",
+    "trailing",
     "explain",
 ];
 
