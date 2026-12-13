@@ -72,9 +72,9 @@ The [date dimension guide](https://fiscalclock.karthik.nz/guides/date-dimension/
 
 ```console
 $ fiscalclock dimension --definition docs/examples/retail-4-5-4.json --start 2024-02-03 --end-exclusive 2024-02-05 --format csv
-date,calendar_id,fiscal_year,quarter,period,week,day_of_year,day_of_quarter,day_of_period,day_of_week,year_start,year_last_day,quarter_start,quarter_last_day,period_start,period_last_day,week_start,week_last_day,year_has_extra_week,period_has_extra_week,week_is_extra_week,label_nrf_year,label_nrf_quarter,label_nrf_period,label_nrf_week
-2024-02-03,efc8868a4b19eaab,2023,4,12,53,371,98,35,7,2023-01-29,2024-02-03,2023-10-29,2024-02-03,2023-12-31,2024-02-03,2024-01-28,2024-02-03,true,true,true,FY2023,FY2023 Q4,FY2023 P12,FY2023 W53
-2024-02-04,efc8868a4b19eaab,2024,1,1,1,1,1,1,1,2024-02-04,2025-02-01,2024-02-04,2024-05-04,2024-02-04,2024-03-02,2024-02-04,2024-02-10,false,false,false,FY2024,FY2024 Q1,FY2024 P01,FY2024 W01
+date,calendar_id,fiscal_year,quarter,period,week,day_of_year,day_of_quarter,day_of_period,day_of_week,year_start,year_last_day,quarter_start,quarter_last_day,period_start,period_last_day,week_start,week_last_day,year_has_extra_week,period_has_extra_week,week_is_extra_week,period_of_quarter,week_of_quarter,week_of_period,year_seq,quarter_seq,period_seq,week_seq,days_in_year,days_in_quarter,days_in_period,weeks_in_year,label_nrf_year,label_nrf_quarter,label_nrf_period,label_nrf_week
+2024-02-03,efc8868a4b19eaab,2023,4,12,53,371,98,35,7,2023-01-29,2024-02-03,2023-10-29,2024-02-03,2023-12-31,2024-02-03,2024-01-28,2024-02-03,true,true,true,3,14,5,2023,8092,24276,105555,371,98,35,53,FY2023,FY2023 Q4,FY2023 P12,FY2023 W53
+2024-02-04,efc8868a4b19eaab,2024,1,1,1,1,1,1,1,2024-02-04,2025-02-01,2024-02-04,2024-05-04,2024-02-04,2024-03-02,2024-02-04,2024-02-10,false,false,false,1,1,1,2024,8093,24277,105556,364,91,28,52,FY2024,FY2024 Q1,FY2024 P01,FY2024 W01
 ```
 
 Redirect binary output to a file: `fiscalclock dimension … --format parquet > days.parquet`.
@@ -109,12 +109,23 @@ CREATE TABLE retail_days (
   "year_has_extra_week" BOOLEAN,
   "period_has_extra_week" BOOLEAN,
   "week_is_extra_week" BOOLEAN,
+  "period_of_quarter" INTEGER,
+  "week_of_quarter" INTEGER,
+  "week_of_period" INTEGER,
+  "year_seq" INTEGER,
+  "quarter_seq" INTEGER,
+  "period_seq" INTEGER,
+  "week_seq" INTEGER,
+  "days_in_year" INTEGER,
+  "days_in_quarter" INTEGER,
+  "days_in_period" INTEGER,
+  "weeks_in_year" INTEGER,
   "label_nrf_year" VARCHAR,
   "label_nrf_quarter" VARCHAR,
   "label_nrf_period" VARCHAR,
   "label_nrf_week" VARCHAR
 );
-INSERT INTO retail_days ("date", "calendar_id", "fiscal_year", "quarter", "period", "week", "day_of_year", "day_of_quarter", "day_of_period", "day_of_week", "year_start", "year_last_day", "quarter_start", "quarter_last_day", "period_start", "period_last_day", "week_start", "week_last_day", "year_has_extra_week", "period_has_extra_week", "week_is_extra_week", "label_nrf_year", "label_nrf_quarter", "label_nrf_period", "label_nrf_week") VALUES ('2024-02-04', 'efc8868a4b19eaab', 2024, 1, 1, 1, 1, 1, 1, 1, '2024-02-04', '2025-02-01', '2024-02-04', '2024-05-04', '2024-02-04', '2024-03-02', '2024-02-04', '2024-02-10', FALSE, FALSE, FALSE, 'FY2024', 'FY2024 Q1', 'FY2024 P01', 'FY2024 W01');
+INSERT INTO retail_days ("date", "calendar_id", "fiscal_year", "quarter", "period", "week", "day_of_year", "day_of_quarter", "day_of_period", "day_of_week", "year_start", "year_last_day", "quarter_start", "quarter_last_day", "period_start", "period_last_day", "week_start", "week_last_day", "year_has_extra_week", "period_has_extra_week", "week_is_extra_week", "period_of_quarter", "week_of_quarter", "week_of_period", "year_seq", "quarter_seq", "period_seq", "week_seq", "days_in_year", "days_in_quarter", "days_in_period", "weeks_in_year", "label_nrf_year", "label_nrf_quarter", "label_nrf_period", "label_nrf_week") VALUES ('2024-02-04', 'efc8868a4b19eaab', 2024, 1, 1, 1, 1, 1, 1, 1, '2024-02-04', '2025-02-01', '2024-02-04', '2024-05-04', '2024-02-04', '2024-03-02', '2024-02-04', '2024-02-10', FALSE, FALSE, FALSE, 1, 1, 1, 2024, 8093, 24277, 105556, 364, 91, 28, 52, 'FY2024', 'FY2024 Q1', 'FY2024 P01', 'FY2024 W01');
 ```
 
 The table name must match `[A-Za-z_][A-Za-z0-9_]*`:
