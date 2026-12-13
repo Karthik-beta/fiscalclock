@@ -56,3 +56,4 @@ cyclonedx
 glibc
 esac
 prerelease
+pkgid
