@@ -47,9 +47,9 @@ dependencies = [
 
 [[package]]
 name = "fiscalclock"
-version = "0.3.0"
+version = "0.4.0-rc.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a12aea0ce9d5935132888c3f6ab8eb27c2ae408c0f3af37a32ba4f0040d72dc8"
+checksum = "ff5f84cb1c90d4bf46487fd6ed4582f587d12db750128814b10b8d3e34e9a5d5"
 dependencies = [
  "serde",
  "serde_json",

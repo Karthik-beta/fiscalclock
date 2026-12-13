@@ -16,6 +16,12 @@ import halfOpenJs from "../../../../examples/js/half_open.mjs?raw";
 import halfOpenJsOut from "../../../../examples/js/half_open.out?raw";
 import halfOpenRs from "../../../../examples/rust/src/bin/half_open.rs?raw";
 import halfOpenRsOut from "../../../../examples/rust/src/bin/half_open.out?raw";
+import rangeOpsPy from "../../../../examples/python/range_operations.py?raw";
+import rangeOpsPyOut from "../../../../examples/python/range_operations.out?raw";
+import rangeOpsJs from "../../../../examples/js/range_operations.mjs?raw";
+import rangeOpsJsOut from "../../../../examples/js/range_operations.out?raw";
+import rangeOpsRs from "../../../../examples/rust/src/bin/range_operations.rs?raw";
+import rangeOpsRsOut from "../../../../examples/rust/src/bin/range_operations.out?raw";
 
 Three rules decide how dates go in and out of fiscalclock. Each one is a design rule of the project ([`AGENTS.md`](https://github.com/Karthik-beta/fiscalclock/blob/main/AGENTS.md#design-rules)).
 
@@ -66,6 +72,31 @@ With exclusive ends, one period's `end_exclusive` is the next period's `start`, 
   <TabItem label="Rust">
     <Code code={halfOpenRs} lang="rust" title="half_open.rs" />
     <Code code={halfOpenRsOut} lang="txt" title="Output" />
+  </TabItem>
+</Tabs>
+
+## Ranges of periods
+
+Three operations answer the questions that reports ask about a range ([API spec](/reference/spec/api-v1/#operations)). They are new in 0.4.
+
+- `overlapping(level, start, end_exclusive)` returns the periods at `level` that share at least one day with the half-open range, in order.
+- `to_date(level, date)` (`toDate` in JavaScript) returns the period containing `date`, its `start`, the day after `date` as `end_exclusive`, and `days`, the number of days from `start` up to and including `date`. It is the range for a period-to-date figure.
+- `trailing(level, date, n)` returns `n` periods at `level`, oldest first, the last being the one that contains `date`. `n` is an integer from 1 to 10,000.
+
+The example asks the [example retail 4-5-4 definition](/start-here/quick-start/) which quarters the range 1 Dec 2023 to 29 Feb 2024 touches, how far into its quarter 15 Mar 2024 is, and which three periods end with the one containing that date:
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    <Code code={rangeOpsPy} lang="python" title="range_operations.py" />
+    <Code code={rangeOpsPyOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="JavaScript">
+    <Code code={rangeOpsJs} lang="js" title="range_operations.mjs" />
+    <Code code={rangeOpsJsOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="Rust">
+    <Code code={rangeOpsRs} lang="rust" title="range_operations.rs" />
+    <Code code={rangeOpsRsOut} lang="txt" title="Output" />
   </TabItem>
 </Tabs>
 
