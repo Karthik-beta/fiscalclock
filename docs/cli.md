@@ -6,7 +6,7 @@ The examples on this page read [`docs/examples/retail-4-5-4.json`](examples/reta
 
 ## Install
 
-With Rust 1.88 or later, which the `parquet` dependency needs:
+With Rust 1.85 or later:
 
 ```sh
 cargo install fiscalclock-cli --locked
@@ -65,7 +65,7 @@ The command above exits with 1, because 30 February is not a date.
 | --- | --- |
 | `json` (default) | The rows as JSON, as the `dimension` operation returns them. |
 | `csv` | The CSV text of `dimension_csv`, byte for byte: a header row, `\n` line endings and a final newline. |
-| `parquet` | A Parquet file with one row group, in the same column order. Dates are `DATE`, integers `INT32`, booleans `BOOLEAN`, and labels nullable UTF-8 strings. |
+| `parquet` | A Parquet file with one row group (none for an empty range), uncompressed, in the same column order. Dates are `DATE`, integers `INT32`, booleans `BOOLEAN`, and labels nullable UTF-8 strings. |
 | `sql` | One `INSERT INTO … VALUES` statement per row, for the table that `--table` names (`fiscal_calendar` by default). `--create-table` starts with a `CREATE TABLE` statement. |
 
 The [date dimension guide](https://fiscalclock.karthik.nz/guides/date-dimension/) describes the columns.

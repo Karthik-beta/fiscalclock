@@ -36,6 +36,7 @@ PINS = {
         ("crates/core/Cargo.toml", CARGO_MSRV),
         ("bindings/python/Cargo.toml", CARGO_MSRV),
         ("bindings/js/Cargo.toml", CARGO_MSRV),
+        ("cli/Cargo.toml", CARGO_MSRV),
         (".github/workflows/ci.yml", r'MSRV: "(\d+\.\d+)"'),
         ("AGENTS.md", r"cargo \+(\d+\.\d+) (?:check|test)"),
         ("README.md", RUST_AND_LATER),

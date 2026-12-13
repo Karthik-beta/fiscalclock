@@ -8,11 +8,12 @@
 //! tests and the fuzz target call it without a process or a file.
 
 use std::ffi::OsString;
-use std::sync::Arc;
 
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use fiscalclock::{Date, FIXED_COLUMNS, FiscalCalendar, json};
 use serde_json::{Map, Value};
+
+mod parquet;
 
 /// The operations of `spec/api-v1.md`, in its order.
 pub const OPERATIONS: [&str; 15] = [
@@ -194,9 +195,9 @@ where
     if format == "json" || out.starts_with(ERRORS) {
         return result(out.into_bytes());
     }
-    let table_out = Table::new(&calendar, &out).and_then(|t| {
+    let table_out = Table::new(&calendar, &out).map(|t| {
         if format == "sql" {
-            Ok(t.sql(table, m.get_flag("create_table")).into_bytes())
+            t.sql(table, m.get_flag("create_table")).into_bytes()
         } else {
             t.parquet()
         }
@@ -384,90 +385,6 @@ impl Table {
             ));
         }
         out
-    }
-
-    /// One row group, in the column order of `dimension` (ADR-0044).
-    fn parquet(&self) -> Result<Vec<u8>, String> {
-        use parquet::data_type::{BoolType, ByteArray, ByteArrayType, Int32Type};
-        use parquet::file::properties::WriterProperties;
-        use parquet::file::writer::SerializedFileWriter;
-        use parquet::schema::parser::parse_message_type;
-
-        let fields: Vec<String> = self
-            .columns
-            .iter()
-            .map(|(name, kind)| match kind {
-                Kind::Date => format!("REQUIRED INT32 {name} (DATE);"),
-                Kind::Int => format!("REQUIRED INT32 {name};"),
-                Kind::Bool => format!("REQUIRED BOOLEAN {name};"),
-                Kind::Text => format!("REQUIRED BYTE_ARRAY {name} (STRING);"),
-                Kind::Label => format!("OPTIONAL BYTE_ARRAY {name} (STRING);"),
-            })
-            .collect();
-        let err = |e: parquet::errors::ParquetError| format!("cannot write Parquet: {e}");
-        let schema = Arc::new(
-            parse_message_type(&format!("message schema {{ {} }}", fields.join(" ")))
-                .map_err(err)?,
-        );
-        let mut buf = Vec::new();
-        let mut writer = SerializedFileWriter::new(
-            &mut buf,
-            schema,
-            Arc::new(WriterProperties::builder().build()),
-        )
-        .map_err(err)?;
-        // Parquet's DATE is days since 1970-01-01.
-        let epoch = Date::from_ymd(1970, 1, 1).ok_or("no epoch")?;
-        let mut group = writer.next_row_group().map_err(err)?;
-        for (i, (_, kind)) in self.columns.iter().enumerate() {
-            let Some(mut column) = group.next_column().map_err(err)? else {
-                return Err(String::from("cannot write Parquet: too few columns"));
-            };
-            let cells = self.rows.iter().map(|r| &r[i]);
-            match kind {
-                Kind::Date | Kind::Int => {
-                    let v: Vec<i32> = cells
-                        .map(|c| match c {
-                            Cell::Date(d) => epoch.days_until(*d),
-                            Cell::Int(n) => *n,
-                            _ => 0,
-                        })
-                        .collect();
-                    column
-                        .typed::<Int32Type>()
-                        .write_batch(&v, None, None)
-                        .map_err(err)?;
-                }
-                Kind::Bool => {
-                    let v: Vec<bool> = cells.map(|c| matches!(c, Cell::Bool(true))).collect();
-                    column
-                        .typed::<BoolType>()
-                        .write_batch(&v, None, None)
-                        .map_err(err)?;
-                }
-                Kind::Text | Kind::Label => {
-                    let mut values = Vec::new();
-                    let mut levels = Vec::new();
-                    for c in cells {
-                        if let Cell::Text(s) = c {
-                            values.push(ByteArray::from(s.as_str()));
-                            levels.push(1);
-                        } else {
-                            levels.push(0);
-                        }
-                    }
-                    let def = (*kind == Kind::Label).then_some(levels.as_slice());
-                    column
-                        .typed::<ByteArrayType>()
-                        .write_batch(&values, def, None)
-                        .map_err(err)?;
-                }
-            }
-            column.close().map_err(err)?;
-        }
-        group.close().map_err(err)?;
-        writer.close().map_err(err)?;
-        Ok(buf)
     }
 }
 

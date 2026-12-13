@@ -132,7 +132,7 @@ cargo test -p fiscalclock-schema --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p fiscalclock
 cargo build -p fiscalclock --target wasm32-unknown-unknown --release
 cargo package -p fiscalclock --locked
-cargo +1.85 check -p fiscalclock --locked
+cargo +1.85 check -p fiscalclock -p fiscalclock-cli --locked
 cargo +1.85 test --release -p fiscalclock --locked --test conformance
 cargo deny --locked check
 cargo run --release --locked -p fiscalclock-bench
@@ -152,7 +152,7 @@ python -m mypy --strict bindings/python/typecheck/usage.py
 python -m mypy --strict --python-version 3.10 bindings/python/typecheck/usage.py
 ```
 
-Command-line interface (Rust 1.88 or later, which its `parquet` dependency needs; the load check needs [uv](https://docs.astral.sh/uv/)):
+Command-line interface (the load check needs [uv](https://docs.astral.sh/uv/)):
 
 ```sh
 cargo test --release -p fiscalclock-cli --locked

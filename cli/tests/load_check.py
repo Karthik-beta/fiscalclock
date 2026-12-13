@@ -5,11 +5,14 @@ with its JSON rows (ADR-0044):
 
 - the SQL output, with ``--create-table``, into SQLite (Python's sqlite3) and
   DuckDB, whose loaded rows must equal the JSON rows;
-- the Parquet output, read back with pyarrow, which must equal them too, in one
-  row group with the types ADR-0044 fixes.
+- the Parquet output, which the CLI writes itself, read back with pyarrow and
+  with DuckDB: every value must equal the JSON rows and the CSV output, in one
+  row group (none for an empty range), and every column must have the type
+  ADR-0044 fixes (dates DATE, integers INT32, booleans, strings).
 
-It runs every conformance vector's ``dimension`` case that succeeds, and a
-definition whose labels contain ``'``. It also shows that SQLite rejects the
+It runs every conformance vector's ``dimension`` case that succeeds, a
+definition whose labels contain ``'``, and an empty range, a single day and a
+53-week year of ``docs/examples/retail-4-5-4.json``. It also shows that SQLite rejects the
 ``DATE 'YYYY-MM-DD'`` literal, the reason the SQL output writes dates as
 plain strings.
 
@@ -18,7 +21,9 @@ Run, from the repository root, after ``cargo build -p fiscalclock-cli``::
     uv run --no-project --with duckdb==2.0.1 --with pyarrow==26.0.1 python -I cli/tests/load_check.py target/debug/fiscalclock
 """
 
+import csv
 import datetime
+import io
 import json
 import sqlite3
 import subprocess
@@ -59,6 +64,28 @@ def cli(binary, definition, *args):
     return ran.stdout
 
 
+def kind(name):
+    """A column's type from its name, the rule in cli/src/lib.rs."""
+    if name == "calendar_id" or name.startswith("label_"):
+        return "VARCHAR"
+    if name == "date" or name.endswith(("_start", "_last_day")):
+        return "DATE"
+    if name.endswith("extra_week"):
+        return "BOOLEAN"
+    return "INTEGER"
+
+
+ARROW = {"VARCHAR": pa.string(), "DATE": pa.date32(), "BOOLEAN": pa.bool_(), "INTEGER": pa.int32()}
+
+
+def as_csv(value):
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return plain(value) if isinstance(value, datetime.date) else str(value)
+
+
 def plain(value):
     return value.isoformat() if isinstance(value, datetime.date) else value
 
@@ -94,17 +121,35 @@ def check(binary, name, definition, start, end):
     names = [c[0] for c in result.description]
     compare("DuckDB", name, want, [dict(zip(names, r)) for r in result.fetchall()])
 
-    table = pq.ParquetFile(pa.BufferReader(cli(binary, definition, *dates, "--format", "parquet")))
-    if table.num_row_groups != 1:
-        sys.exit(f"Parquet, {name}: {table.num_row_groups} row groups")
+    parquet = cli(binary, definition, *dates, "--format", "parquet")
+    table = pq.ParquetFile(pa.BufferReader(parquet))
+    if table.num_row_groups != (1 if want else 0):
+        sys.exit(f"Parquet, {name}: {table.num_row_groups} row groups for {len(want)} rows")
     arrow = table.read()
-    kinds = {pa.date32(), pa.int32(), pa.bool_(), pa.string()}
-    if not {f.type for f in arrow.schema} <= kinds:
-        sys.exit(f"Parquet, {name}: unexpected types {arrow.schema}")
-    labels = [f.name for f in arrow.schema if f.nullable]
-    if not all(n.startswith("label_") for n in labels):
-        sys.exit(f"Parquet, {name}: nullable fixed columns {labels}")
-    compare("Parquet", name, want, arrow.to_pylist())
+    for field in arrow.schema:
+        if field.type != ARROW[kind(field.name)] or field.nullable != field.name.startswith("label_"):
+            sys.exit(f"Parquet, {name}: column {field.name} is {field.type}, nullable {field.nullable}")
+    rows = arrow.to_pylist()
+    compare("Parquet (pyarrow)", name, want, rows)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "days.parquet"
+        path.write_bytes(parquet)
+        result = duck.execute("SELECT * FROM read_parquet(?)", [str(path)])
+        names = [c[0] for c in result.description]
+        got = [dict(zip(names, r)) for r in result.fetchall()]
+        types = duck.execute("DESCRIBE SELECT * FROM read_parquet(?)", [str(path)]).fetchall()
+    if names != [f.name for f in arrow.schema] or any(t[1] != kind(t[0]) for t in types):
+        sys.exit(f"Parquet (DuckDB), {name}: columns {types}")
+    compare("Parquet (DuckDB)", name, want, got)
+
+    text = cli(binary, definition, *dates, "--format", "csv").decode("utf-8")
+    lines = list(csv.reader(io.StringIO(text)))
+    if lines[0] != [f.name for f in arrow.schema]:
+        sys.exit(f"CSV, {name}: header {lines[0]}")
+    for number, (line, row) in enumerate(zip(lines[1:], rows, strict=True)):
+        if line != [as_csv(v) for v in row.values()]:
+            sys.exit(f"CSV, {name}, row {number}:\n  csv:     {line}\n  parquet: {row}")
     return len(want)
 
 
@@ -120,7 +165,15 @@ def main():
     except sqlite3.OperationalError:
         pass
     total = check(binary, "quotes", QUOTES, "2024-03-25", "2026-04-08")
-    cases = 1
+    retail = json.loads((ROOT / "docs" / "examples" / "retail-4-5-4.json").read_text(encoding="utf-8"))
+    # An empty range, one day, and FY2023, a 53-week year.
+    edges = [("2024-02-04", "2024-02-04", 0), ("2024-02-04", "2024-02-05", 1), ("2023-01-29", "2024-02-04", 371)]
+    for start, end, days in edges:
+        rows = check(binary, f"retail-4-5-4 {start}..{end}", retail, start, end)
+        if rows != days:
+            sys.exit(f"retail-4-5-4 {start}..{end}: {rows} rows, expected {days}")
+        total += rows
+    cases = 1 + len(edges)
     for path in sorted((ROOT / "conformance" / "vectors").rglob("*.json")):
         vector = json.loads(path.read_text(encoding="utf-8"))
         for case in vector["cases"]:
@@ -128,7 +181,7 @@ def main():
                 args = case["args"]
                 total += check(binary, path.stem, vector["definition"], args["start"], args["end_exclusive"])
                 cases += 1
-    print(f"{cases} ranges, {total} rows: SQLite, DuckDB and Parquet match the JSON rows")
+    print(f"{cases} ranges, {total} rows: SQLite, DuckDB, Parquet (pyarrow and DuckDB) and CSV match the JSON rows")
 
 
 if __name__ == "__main__":

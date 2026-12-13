@@ -114,7 +114,8 @@ jobs:
           if-no-files-found: error
 
   # The command-line interface (ADR-0044): its tests, its crate, and its SQL
-  # and Parquet output loaded into SQLite, DuckDB and pyarrow.
+  # and Parquet output loaded into SQLite, DuckDB and pyarrow. It runs on every
+  # change under cli/, so every change to the CLI's own Parquet writer.
   cli:
     needs: changes
     if: needs.changes.outputs.packages == 'true'
@@ -135,7 +136,7 @@ jobs:
       - name: Crates package
         run: cargo package -p fiscalclock -p fiscalclock-cli --locked
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: SQL loads into SQLite and DuckDB, and Parquet into pyarrow, equal to the JSON rows
+      - name: SQL loads into SQLite and DuckDB, and Parquet into pyarrow and DuckDB, equal to the JSON and CSV rows
         run: uv run --no-project --with duckdb==2.0.1 --with pyarrow==26.0.1 python -I cli/tests/load_check.py target/release/fiscalclock
 
   msrv:
@@ -151,9 +152,9 @@ jobs:
           rustup toolchain install "$MSRV" --profile minimal --no-self-update
           rustup default "$MSRV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Core builds and passes conformance on the minimum supported Rust version
+      - name: Core and CLI build, and the core passes conformance, on the minimum supported Rust version
         run: |
-          cargo check -p fiscalclock --locked
+          cargo check -p fiscalclock -p fiscalclock-cli --locked
           cargo test --release -p fiscalclock --locked --test conformance
 
   # cargo-semver-checks compares the core's public API with the pull request's

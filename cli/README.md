@@ -8,7 +8,7 @@ fiscalclock locate --definition calendar.json --args '{"date":"2024-02-04"}'
 fiscalclock dimension --definition calendar.json --start 2024-02-04 --end-exclusive 2025-02-02 --format csv > days.csv
 ```
 
-It needs Rust 1.88 or later, which its `parquet` dependency needs. Each GitHub release from 0.4.0 also carries prebuilt binaries for Linux x86_64 and arm64, macOS arm64 and Windows x86_64. Its version always equals the version of the `fiscalclock` crate it is built with.
+It needs Rust 1.85 or later. Each GitHub release from 0.4.0 also carries prebuilt binaries for Linux x86_64 and arm64, macOS arm64 and Windows x86_64. Its version always equals the version of the `fiscalclock` crate it is built with.
 
 The [guide to the command-line interface](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/cli.md) covers the options, exit codes and export formats, with tested examples.
 
