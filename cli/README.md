@@ -10,7 +10,7 @@ fiscalclock dimension --definition calendar.json --start 2024-02-04 --end-exclus
 
 It needs Rust 1.85 or later. Each GitHub release from 0.4.0 also carries prebuilt binaries for Linux x86_64 and arm64, macOS arm64 and Windows x86_64. Its version always equals the version of the `fiscalclock` crate it is built with.
 
-The [guide to the command-line interface](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/cli.md) covers the options, exit codes and export formats, with tested examples.
+The guide `docs/cli.md`, in the repository's [documentation folder](https://github.com/Karthik-beta/fiscalclock/tree/main/docs), covers the options, exit codes and export formats, with tested examples.
 
 This folder will also hold the Model Context Protocol (MCP) server, planned for version 0.5, which will run through the npm and PyPI packages so that agents need no separate install ([Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap)).
 
