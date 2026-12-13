@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "fiscalclock"
-version = "0.4.0rc1"
+version = "0.4.0rc2"
 description = "Fiscal calendar engine: compute any fiscal calendar from a JSON definition"
 readme = "README.md"
 requires-python = ">=3.10"
