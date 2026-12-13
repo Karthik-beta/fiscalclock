@@ -139,11 +139,10 @@ fn previous_release_vectors() {
     let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let root = base.join("target/previous-vectors");
     let changelog = fs::read_to_string(base.join("CHANGELOG.md")).unwrap();
-    let mut newest = changelog
-        .split("\n## [")
-        .nth(1)
-        .expect("a section in CHANGELOG.md")
-        .to_string();
+    // "Unreleased" and the newest release: the list moves from one to the
+    // other when a release gathers the changelog.
+    let mut newest: String = changelog.split("\n## [").skip(1).take(2).collect();
+    assert!(!newest.is_empty(), "a section in CHANGELOG.md");
     for entry in fs::read_dir(base.join("changelog.d")).unwrap() {
         let path = entry.unwrap().path();
         if path.file_name().unwrap() != "README.md" {
