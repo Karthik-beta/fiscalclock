@@ -245,13 +245,13 @@ fn sql_doubles_quotes_and_quotes_column_names() {
     assert_eq!(out.code, 0, "{}", out.stderr);
     let sql = text(&out);
     assert!(
-        sql.starts_with("CREATE TABLE t (\n  \"date\" DATE,\n  \"calendar_id\" VARCHAR,\n"),
+        sql.starts_with("CREATE TABLE \"t\" (\n  \"date\" DATE,\n  \"calendar_id\" VARCHAR,\n"),
         "{sql}"
     );
     assert!(sql.contains("'FY''26', 'Q1 FY''26');\n"), "{sql}");
-    assert_eq!(sql.matches("INSERT INTO t (").count(), 1);
+    assert_eq!(sql.matches("INSERT INTO \"t\" (").count(), 1);
     let without = cli(DEFINITION, &[&args[..], &["--format", "sql"]].concat());
-    assert!(text(&without).starts_with("INSERT INTO fiscal_calendar ("));
+    assert!(text(&without).starts_with("INSERT INTO \"fiscal_calendar\" ("));
 }
 
 #[test]

@@ -195,11 +195,12 @@ where
     if format == "json" || out.starts_with(ERRORS) {
         return result(out.into_bytes());
     }
-    let table_out = Table::new(&calendar, &out).map(|t| {
+    let table_out = Table::new(&calendar, &out).and_then(|t| {
         if format == "sql" {
-            t.sql(table, m.get_flag("create_table")).into_bytes()
+            t.sql(table, m.get_flag("create_table"))
+                .map(String::into_bytes)
         } else {
-            t.parquet()
+            Ok(t.parquet())
         }
     });
     match table_out {
@@ -340,7 +341,13 @@ impl Table {
     /// Portable SQL (ADR-0044, Option B). Dates are plain string literals,
     /// which a DATE column converts on insert: SQLite has no `DATE '…'`
     /// literal (`cli/tests/load_check.py` shows this).
-    fn sql(&self, table: &str, create: bool) -> String {
+    fn sql(&self, table: &str, create: bool) -> Result<String, String> {
+        // SQLite's loaders end a string at NUL, so the row would not load as written.
+        if let Some(name) = self.text_with_nul() {
+            return Err(format!(
+                "column {name} has a NUL character, which SQL text cannot hold; use --format csv, json or parquet"
+            ));
+        }
         let mut out = String::new();
         let names: Vec<String> = self
             .columns
@@ -363,7 +370,7 @@ impl Table {
                 })
                 .collect();
             out.push_str(&format!(
-                "CREATE TABLE {table} (\n{}\n);\n",
+                "CREATE TABLE \"{table}\" (\n{}\n);\n",
                 defs.join(",\n")
             ));
         }
@@ -379,18 +386,42 @@ impl Table {
                 })
                 .collect();
             out.push_str(&format!(
-                "INSERT INTO {table} ({}) VALUES ({});\n",
+                "INSERT INTO \"{table}\" ({}) VALUES ({});\n",
                 names.join(", "),
                 values.join(", ")
             ));
         }
-        out
+        Ok(out)
+    }
+
+    fn text_with_nul(&self) -> Option<&str> {
+        self.rows.iter().find_map(|row| {
+            row.iter().zip(&self.columns).find_map(|(cell, (name, _))| {
+                matches!(cell, Cell::Text(s) if s.contains('\0')).then_some(name.as_str())
+            })
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sql_quotes_the_table_and_rejects_nul() {
+        let table = |text: &str| Table {
+            columns: vec![(String::from("label_x"), Kind::Label)],
+            rows: vec![vec![Cell::Text(String::from(text))]],
+        };
+        let sql = table("it's").sql("select", true).unwrap();
+        assert!(sql.starts_with("CREATE TABLE \"select\" (\n  \"label_x\" VARCHAR\n);\n"));
+        assert!(sql.ends_with("INSERT INTO \"select\" (\"label_x\") VALUES ('it''s');\n"));
+        let err = table("a\0b").sql("t", false).unwrap_err();
+        assert!(
+            err.starts_with("column label_x has a NUL character"),
+            "{err}"
+        );
+    }
 
     #[test]
     fn table_names() {

@@ -156,7 +156,8 @@ GROUPS = {
         Step("cli_test", ["cargo", "test", "--release", "-p", "fiscalclock-cli", "--locked"]),
         Step("cli_package", ["cargo", "package", "-p", "fiscalclock", "-p", "fiscalclock-cli", "--locked"]),
         Step("cli_load", ["uv", "run", "--no-project", "--with", f"duckdb=={DUCKDB}", "--with", f"pyarrow=={PYARROW}",
-                          "python", "-I", "cli/tests/load_check.py", ROOT / "target" / "release" / "fiscalclock"]),
+                          "python", "-I", "cli/tests/load_check.py",
+                          Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release" / "fiscalclock"]),
     ],
     "python": [
         Step("py_venv", [sys.executable, "-m", "venv", VENV]),
