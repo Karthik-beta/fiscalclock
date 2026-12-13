@@ -112,7 +112,7 @@ def pin_versions(pin, places):
         if not versions:
             sys.exit(f"{pin}: {path} no longer matches {pattern!r}; update PINS in scripts/check_versions.py")
         for number, version in enumerate(versions, 1):
-            found[f"{path} ({number})" if len(versions) > 1 else path] = version
+            found[f"{path} ({number})" if len(versions) > 1 else path] = from_pep440(version)
     return found
 
 
