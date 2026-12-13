@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import * as fiscalclock from "fiscalclock";
+import type { ErrorCode } from "fiscalclock";
 import { LOAD_FAILED, lookup, renderLoadFailure, renderLookup, type Lookup } from "../../src/lib/lookup.ts";
 
 const cited = (file: string) =>
@@ -66,7 +67,7 @@ test("error text is escaped before it goes into the page", () => {
   const html = renderLookup({
     ok: false,
     date: '<img src=x onerror="alert(1)">',
-    errors: [{ code: "A<B", path: "", message: 'says "<b>&</b>"', hint: "<i>try again</i>", details: null }],
+    errors: [{ code: "A<B" as unknown as ErrorCode, path: "", message: 'says "<b>&</b>"', hint: "<i>try again</i>", details: null }],
   });
   assert.ok(!/<(img|b|i)[ >]/.test(html), html);
   assert.ok(html.includes("No answer for &lt;img src=x onerror=&quot;alert(1)&quot;&gt;"), html);
