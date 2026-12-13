@@ -81,7 +81,7 @@ Redirect binary output to a file: `fiscalclock dimension … --format parquet > 
 
 ### SQL
 
-The SQL output uses only `CREATE TABLE` and `INSERT INTO … VALUES`, with the types `DATE`, `INTEGER`, `BOOLEAN` and `VARCHAR`, and names no database product. The table and column names are quoted with `"`, so a keyword such as `select` works as a table name. Text is quoted with `'`, and a `'` inside a label is doubled. Booleans are `TRUE` and `FALSE`, and a label that cannot be formatted is `NULL`. SQL text cannot hold a NUL character, so a label containing one stops the SQL export with exit 2.
+The SQL output uses only `CREATE TABLE` and `INSERT INTO … VALUES`, with the types `DATE`, `INTEGER`, `BOOLEAN` and `VARCHAR`, and names no database product. The table and column names are quoted with `"`, so a keyword such as `select` works as a table name. Text is quoted with `'`, and a `'` inside a label is doubled. Booleans are `TRUE` and `FALSE`, and a label that cannot be formatted is `NULL`. SQL text cannot hold a NUL character, so a label containing one stops the SQL export with exit 2. A label containing a backslash `\` stops it too, because some databases read a backslash in a string as an escape character, so the same text would load differently in different databases. Use `--format csv`, `json` or `parquet` for such labels.
 
 Dates are written as plain strings such as `'2024-02-04'`, which a `DATE` column converts on insert. SQLite does not accept the typed literal `DATE '2024-02-04'`, which `cli/tests/load_check.py` checks. Each pull request loads the output into SQLite and DuckDB and compares the loaded rows with the JSON rows.
 

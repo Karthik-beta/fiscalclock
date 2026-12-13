@@ -255,6 +255,33 @@ fn sql_doubles_quotes_and_quotes_column_names() {
 }
 
 #[test]
+fn sql_refuses_a_backslash_in_a_label() {
+    let definition = DEFINITION.replace(r#""Q{q} FY'{yy}""#, r#""Q{q} FY'{yy}\\""#);
+    let args = [
+        "dimension",
+        "--definition",
+        "def.json",
+        "--start",
+        "2025-04-01",
+        "--end-exclusive",
+        "2025-04-02",
+    ];
+    let sql = cli(&definition, &[&args[..], &["--format", "sql"]].concat());
+    assert_eq!(sql.code, 2);
+    assert!(sql.stdout.is_empty());
+    assert!(
+        sql.stderr
+            .starts_with("error: column label_fy_quarter has a backslash"),
+        "{}",
+        sql.stderr
+    );
+    // The other formats keep the label as it is.
+    let csv = cli(&definition, &[&args[..], &["--format", "csv"]].concat());
+    assert_eq!(csv.code, 0);
+    assert!(text(&csv).ends_with(",Q1 FY'26\\\n"), "{}", text(&csv));
+}
+
+#[test]
 fn empty_range_exports_header_only() {
     let args = [
         "dimension",
