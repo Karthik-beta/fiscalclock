@@ -72,7 +72,7 @@ def compile_release(changelog, entries, version, day):
         sys.exit("nothing to release: no entries under Unreleased and no fragments")
     released = f"## [Unreleased]\n\n## [{version}] - {day}\n\n" + "\n".join(parts) + "\n"
     text = head + released + older
-    link = re.search(rf"^\[Unreleased\]: {re.escape(REPO)}/compare/(v[^.\s]+\.[^.\s]+\.[^.\s]+)\.\.\.HEAD$", text, re.M)
+    link = re.search(rf"^\[Unreleased\]: {re.escape(REPO)}/compare/(v\d+\.\d+\.\d+(?:-rc\.\d+)?)\.\.\.HEAD$", text, re.M)
     if not link:
         sys.exit("CHANGELOG.md: no '[Unreleased]: .../compare/vX.Y.Z...HEAD' link")
     previous = link[1]
@@ -92,6 +92,9 @@ def self_test():
     assert "## [Unreleased]\n\n## [0.2.0] - 2026-02-01\n\n### Added\n\n- new thing.\n\n" in out, out
     assert "### Changed\n\n- old change.\n- second change.\n\n## [0.1.0]" in out, out
     assert f"[Unreleased]: {REPO}/compare/v0.2.0...HEAD\n[0.2.0]: {REPO}/compare/v0.1.0...v0.2.0\n" in out, out
+    # A release candidate's tag has a fourth dot, and the final release follows it.
+    out = compile_release(out.replace("v0.2.0...HEAD", "v0.3.0-rc.1...HEAD"), [("fixed", "- a fix.")], "0.3.0", "2026-03-01")
+    assert f"[Unreleased]: {REPO}/compare/v0.3.0...HEAD\n[0.3.0]: {REPO}/compare/v0.3.0-rc.1...v0.3.0\n" in out, out
 
 
 def main():
