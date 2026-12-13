@@ -12,12 +12,12 @@ Everything else in 0.4 is new and listed in the [changelog](../CHANGELOG.md).
 Release candidates are pre-releases, which package managers skip unless asked:
 
 ```sh
-pip install --pre "fiscalclock==0.4.0rc1"
+pip install --pre "fiscalclock==0.4.0rc2"
 npm install fiscalclock@next
-cargo add fiscalclock@=0.4.0-rc.1
+cargo add fiscalclock@=0.4.0-rc.2
 ```
 
-PyPI spells the version `0.4.0rc1` ([PEP 440](https://peps.python.org/pep-0440/#pre-releases)); crates.io and npm spell it `0.4.0-rc.1` ([SemVer](https://semver.org/spec/v2.0.0.html#spec-item-9)). Cargo selects a pre-release only when the requirement names one ([Cargo book](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#pre-releases)).
+PyPI spells the version `0.4.0rc2` ([PEP 440](https://peps.python.org/pep-0440/#pre-releases)); crates.io and npm spell it `0.4.0-rc.2` ([SemVer](https://semver.org/spec/v2.0.0.html#spec-item-9)). Cargo selects a pre-release only when the requirement names one ([Cargo book](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#pre-releases)).
 
 ## Types in Python
 
