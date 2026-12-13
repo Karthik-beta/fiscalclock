@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Parameshwara
     given-names: Karthik
-version: "0.3.0"
+version: "0.4.0-rc.1"
 date-released: "2026-12-06"
 repository-code: "https://github.com/Karthik-beta/fiscalclock"
 url: "https://fiscalclock.karthik.nz"
