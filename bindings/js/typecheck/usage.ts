@@ -17,6 +17,7 @@ import {
   type Location,
   type Period,
   type PeriodRef,
+  type ToDate,
   type ValidateResult,
 } from "fiscalclock";
 
@@ -46,6 +47,7 @@ export function namedResults(cal: FiscalCalendar): void {
   const rows: DimensionRow[] = cal.dimension("2025-03-01", "2025-03-08");
   const fiscalYear: number = rows[0].fiscal_year;
   const weekIsExtra: boolean = rows[0].week_is_extra_week;
+  const weekSeq: number = rows[0].week_seq;
   const label: string | null = rows[0]["label_fy_year"];
   console.log(fiscalYear, weekIsExtra, label);
   // @ts-expect-error Misspelt fixed column.
@@ -54,6 +56,18 @@ export function namedResults(cal: FiscalCalendar): void {
   const asText: string = rows[0].fiscal_year;
   // @ts-expect-error A label column is a string or null.
   const labelNumber: number = rows[0].label_fy_year;
+
+  const covered: Period[] = cal.overlapping("week", "2025-03-01", "2025-04-01");
+  const soFar: ToDate = cal.toDate("quarter", "2025-03-01");
+  const lastFour: Period[] = cal.trailing("quarter", "2025-03-01", 4);
+  console.log(covered, soFar.days, soFar.period.index, lastFour);
+  // @ts-expect-error "month" is not a level.
+  cal.trailing("month", "2025-03-01", 4);
+  // @ts-expect-error n is a number.
+  cal.trailing("week", "2025-03-01", "4");
+  // @ts-expect-error days is a number.
+  const daysText: string = soFar.days;
+  console.log(daysText);
 
   const explained: Explanation = cal.explain("2025-03-01");
   const stepLevel: Level = explained.steps[0].level;

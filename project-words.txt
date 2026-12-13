@@ -54,3 +54,5 @@ printf
 sharding
 cyclonedx
 glibc
+esac
+prerelease

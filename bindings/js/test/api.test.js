@@ -39,6 +39,11 @@ test("object and text definitions give the same calendar", () => {
   assert.equal(coreVersion(), PACKAGE_VERSION);
 });
 
+test("the package exports the definition schema", () => {
+  const schema = JSON.parse(readFileSync(new URL(import.meta.resolve("fiscalclock/definition-v1.schema.json")), "utf8"));
+  assert.equal(schema.properties.spec_version.maximum, 1);
+});
+
 test("period, locate, format and parse", () => {
   const fy = cal.period("year", 2023);
   assert.deepEqual(
@@ -79,6 +84,16 @@ test("dimension and explain", () => {
   assert.deepEqual(rows.map((r) => r.fiscal_year), [2023, 2024]);
   assert.equal(cal.dimensionCsv("2024-02-03", "2024-02-05").split("\n").length, 4);
   assert.equal(cal.explain("2024-02-03").calendar_id, cal.calendarId);
+});
+
+test("overlapping, toDate and trailing", () => {
+  const weeks = cal.overlapping("week", "2024-02-03", "2024-02-05");
+  assert.deepEqual(weeks.map((w) => [w.year, w.index]), [[2023, 53], [2024, 1]]);
+  const t = cal.toDate("quarter", "2024-02-03");
+  assert.deepEqual([t.period.index, t.start, t.end_exclusive, t.days], [4, "2023-10-29", "2024-02-04", 98]);
+  assert.deepEqual(cal.trailing("quarter", "2024-02-04", 2).map((q) => [q.year, q.index]), [[2023, 4], [2024, 1]]);
+  assertError(() => cal.trailing("week", "2024-02-04", 0), "INVALID_ARGUMENT", "n");
+  assertError(() => cal.toDate("week", new Date(Date.UTC(2024, 1, 3))), "TIMESTAMP_REJECTED", "date");
 });
 
 test("invalid definitions throw with every error; validate does not throw", () => {

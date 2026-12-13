@@ -62,6 +62,9 @@ impl FiscalCalendar {
     fn parse(&self, label: &str) -> Result<Period, Error>
     fn dimension(&self, start: Date, end_exclusive: Date) -> Result<Vec<DimensionRow>, Error>
     fn dimension_csv(&self, start: Date, end_exclusive: Date) -> Result<String, Error>
+    fn overlapping(&self, level: Level, start: Date, end_exclusive: Date) -> Result<Vec<Period>, Error>
+    fn to_date(&self, level: Level, date: Date) -> Result<ToDate, Error>
+    fn trailing(&self, level: Level, date: Date, n: u32) -> Result<Vec<Period>, Error>
     fn explain(&self, date: Date) -> Result<Explanation, Error>
     fn label_columns(&self) -> Vec<String>
     fn call_json(&self, op: &str, args: &str) -> String

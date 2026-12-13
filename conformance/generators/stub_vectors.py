@@ -127,3 +127,7 @@ def four_period_week_based_vector() -> dict:
 
 def build() -> list[dict]:
     return [quarter_stub_vector(), monthly_stub_vector(), history_stub_vector(), four_period_week_based_vector()]
+
+
+# The vector folders this module writes, read by generate.py.
+OUTPUTS = {"oracle": build}

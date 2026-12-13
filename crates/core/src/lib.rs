@@ -54,6 +54,7 @@ mod error;
 mod explain;
 pub mod json;
 mod label;
+mod range;
 mod strict;
 mod timeline;
 
@@ -63,3 +64,4 @@ pub use definition::Definition;
 pub use dimension::{DimensionRow, FIXED_COLUMNS};
 pub use error::{Candidate, Details, Error, ErrorCode, Errors, RuleConflict};
 pub use explain::{Explanation, Step};
+pub use range::{MAX_TRAILING, ToDate};

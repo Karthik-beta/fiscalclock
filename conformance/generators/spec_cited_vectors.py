@@ -630,3 +630,7 @@ def cited_vectors() -> list[dict]:
         costco_vector(),
         vishay_vector(),
     ]
+
+
+# The vector folders this module writes, read by generate.py.
+OUTPUTS = {"spec": spec_vectors, "cited": cited_vectors}

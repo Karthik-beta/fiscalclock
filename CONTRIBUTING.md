@@ -68,7 +68,7 @@ A reviewer checks that:
 2. behaviour changes come with conformance vectors from a cited source or an independent generator, and no existing expected result changed without a linked issue;
 3. every factual claim follows the evidence rules below;
 4. new code has tests, adds no dependency to `crates/core` without the maintainer's agreement, adds no `unsafe` code, and handles every error with a coded error rather than a panic;
-5. documentation and `CHANGELOG.md` match the change;
+5. documentation and the changelog fragments match the change;
 6. every new source file starts with the copyright and SPDX licence lines that `scripts/check_headers.py` checks.
 
 A pull request is acceptable when CI passes, every review thread is resolved, the reviewer can explain the change, and the template's checklist is complete.
@@ -104,7 +104,7 @@ These apply to code, documentation, tests and issue text.
 - Keep each commit and pull request to one logical change.
 - Do not add AI or model attribution lines, such as "Co-Authored-By" for a tool or "Generated with …", to commits or files. Disclose AI use in the pull request or issue instead, as the next section describes.
 - Pull requests are squash-merged. The pull request title becomes the commit message, so write it as a Conventional Commit.
-- Update `CHANGELOG.md` under "Unreleased" for any user-visible change.
+- For any user-visible change, add a changelog fragment to [`changelog.d/`](changelog.d/README.md) instead of editing `CHANGELOG.md`, so pull requests do not conflict over it.
 
 ## Using AI tools
 

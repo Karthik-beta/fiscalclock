@@ -190,3 +190,67 @@ fn anchored_periods_in_a_history_entry_use_that_entry() {
     );
     anchored_period_rule(&def, "2025-03-15", "2025-01-10");
 }
+
+/// The definition of a committed conformance vector.
+fn vector_definition(name: &str) -> Value {
+    let path = format!(
+        "{}/../../conformance/vectors/oracle/{name}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    v["definition"].clone()
+}
+
+#[test]
+fn table_subdivisions_name_the_listed_boundaries() {
+    // The dates are inside each illustrative table (see the vectors' descriptions).
+    for (name, date) in [
+        ("table-year-table-subdivision", "2024-08-01"),
+        ("table-fixed-date-erp-13-periods", "2023-02-01"),
+        ("table-week-based", "2024-03-01"),
+    ] {
+        let s = steps(&vector_definition(name), date);
+        assert!(has(&s[0].0, &["subdivision.boundaries"]), "{name}: {s:?}");
+        assert!(has(&s[2].0, &["subdivision.boundaries"]), "{name}: {s:?}");
+        assert!(
+            has(&s[3].0, &["week 1 runs from the fiscal year's first day"]),
+            "{name}: {s:?}"
+        );
+    }
+    let s = steps(
+        &vector_definition("table-year-table-subdivision"),
+        "2024-08-01",
+    );
+    assert!(has(&s[0].0, &["year.boundaries"]), "{s:?}");
+    let s = steps(&vector_definition("table-week-based"), "2024-03-01");
+    assert!(
+        has(&s[0].0, &["Saturday", "nearest", "last day of January"]),
+        "{s:?}"
+    );
+    let s = steps(
+        &vector_definition("table-fixed-date-erp-13-periods"),
+        "2023-02-01",
+    );
+    assert!(has(&s[0].0, &["January"]), "{s:?}");
+}
+
+#[test]
+fn week_based_year_by_its_start_names_the_first_weekday() {
+    // The year starts on the first Monday on or after 15 April.
+    let def = week_based(
+        "monday",
+        "start",
+        4,
+        json!(15),
+        "first",
+        &P454,
+        &[3, 3, 3, 3],
+        12,
+        "start",
+    );
+    let s = steps(&def, "2025-06-01");
+    assert!(
+        has(&s[0].0, &["starts", "first", "Monday", "15 April"]),
+        "{s:?}"
+    );
+}

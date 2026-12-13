@@ -80,6 +80,12 @@ pub fn exercise(definition: &str, u: &mut Unstructured) {
         .unwrap_or(&"year");
     let index: i64 = u.int_in_range(-1..=60).unwrap_or(1);
     let label: String = u.arbitrary().unwrap_or_default();
+    let date2 = format!(
+        "{:04}-{:02}-{:02}",
+        u.int_in_range(0..=10_000).unwrap_or(2026),
+        u.int_in_range(0..=13).unwrap_or(1),
+        u.int_in_range(0..=32).unwrap_or(1)
+    );
     let period = serde_json::json!({"level": level, "year": year, "index": if level == "year" { Value::Null } else { index.into() }});
     let calls = [
         ("locate", serde_json::json!({"date": date})),
@@ -96,6 +102,15 @@ pub fn exercise(definition: &str, u: &mut Unstructured) {
         ),
         ("years", serde_json::json!({"from": year, "to": year + 3})),
         ("parse", serde_json::json!({"label": label})),
+        (
+            "overlapping",
+            serde_json::json!({"level": level, "start": date, "end_exclusive": date2}),
+        ),
+        ("to_date", serde_json::json!({"level": level, "date": date})),
+        (
+            "trailing",
+            serde_json::json!({"level": level, "date": date, "n": u.int_in_range(-1..=10_001).unwrap_or(4)}),
+        ),
     ];
     for (op, args) in calls {
         check(&cal.call_json(op, &args.to_string()));

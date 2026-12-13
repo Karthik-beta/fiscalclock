@@ -31,7 +31,7 @@
       "required": ["op", "args"],
       "additionalProperties": false,
       "properties": {
-        "op": {"enum": ["validate", "locate", "period", "shift", "parent", "children", "years", "format", "parse", "dimension", "dimension_csv", "explain"]},
+        "op": {"enum": ["validate", "locate", "period", "shift", "parent", "children", "years", "format", "parse", "dimension", "dimension_csv", "overlapping", "to_date", "trailing", "explain"]},
         "args": {"type": "object"},
         "expect": {"description": "The exact result, compared as parsed JSON."},
         "expect_subset": {"type": "object", "description": "Every key given must be present with this value. Nested objects are compared the same way, recursively."},

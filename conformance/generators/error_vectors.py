@@ -753,3 +753,7 @@ def table_error_vectors() -> list[dict]:
 
 def build() -> list[dict]:
     return invalid_definition_vectors() + naming_error_vectors() + runtime_vectors() + history_error_vectors() + table_error_vectors() + stub_error_vectors() + anchored_error_vectors() + special_error_vectors() + era_error_vectors()
+
+
+# The vector folders this module writes, read by generate.py.
+OUTPUTS = {"errors": build}

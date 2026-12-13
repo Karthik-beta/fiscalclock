@@ -1,0 +1,789 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fiscalclock calendar definition, spec version 1",
+  "description": "A fiscalclock calendar definition, spec version 1\n(https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md).\nA definition that passes this schema can still fail `validate`: the rules\nbetween fields are checked only by the library.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "Ignored by the library and left out of the canonical form.",
+      "type": "string"
+    },
+    "exceptions": {
+      "description": "Changes of the year rule on given dates. Absent or null: the\ntop-level rule applies to every fiscal year.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Exceptions"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "naming": {
+      "$ref": "#/$defs/Naming"
+    },
+    "spec_version": {
+      "description": "Must be 1.",
+      "type": "integer",
+      "maximum": 1,
+      "minimum": 1
+    },
+    "subdivision": {
+      "$ref": "#/$defs/Subdivision"
+    },
+    "week": {
+      "$ref": "#/$defs/Week"
+    },
+    "year": {
+      "$ref": "#/$defs/Year"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "spec_version",
+    "year",
+    "week",
+    "subdivision",
+    "naming"
+  ],
+  "$defs": {
+    "Absorb": {
+      "type": "string",
+      "enum": [
+        "first_and_last"
+      ]
+    },
+    "AnchorDay": {
+      "description": "A day of the month from 1 to 28, or \"last\".",
+      "anyOf": [
+        {
+          "type": "integer",
+          "maximum": 28,
+          "minimum": 1
+        },
+        {
+          "$ref": "#/$defs/LastDay"
+        }
+      ]
+    },
+    "Change": {
+      "description": "A year rule in force from `from`, optionally after a transition year.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Date"
+        },
+        "subdivision": {
+          "$ref": "#/$defs/Subdivision"
+        },
+        "transition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Transition"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "year": {
+          "$ref": "#/$defs/Year"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "year",
+        "subdivision"
+      ]
+    },
+    "Date": {
+      "description": "A date written YYYY-MM-DD.",
+      "type": "string",
+      "format": "date",
+      "maxLength": 10,
+      "minLength": 10,
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    },
+    "DayAnchor": {
+      "type": "object",
+      "properties": {
+        "day": {
+          "$ref": "#/$defs/AnchorDay"
+        },
+        "rule": {
+          "$ref": "#/$defs/Rule"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "day",
+        "rule"
+      ]
+    },
+    "Edge": {
+      "type": "string",
+      "enum": [
+        "end",
+        "start"
+      ]
+    },
+    "Era": {
+      "type": "object",
+      "properties": {
+        "first_year": {
+          "type": "integer",
+          "maximum": 1000010000,
+          "minimum": -1000010000
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "year_one": {
+          "description": "A year number, offset included, within ±1,000,010,000.",
+          "type": "integer",
+          "maximum": 1000010000,
+          "minimum": -1000010000
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "year_one",
+        "first_year"
+      ]
+    },
+    "Eras": {
+      "description": "An era table for the {era} and {era_year} placeholders.",
+      "type": "object",
+      "properties": {
+        "list": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Era"
+          },
+          "minItems": 1
+        },
+        "year_one": {
+          "description": "What {era_year} writes for year 1 of an era.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "year_one",
+        "list"
+      ]
+    },
+    "Exceptions": {
+      "type": "object",
+      "properties": {
+        "history": {
+          "description": "The changes of rule, in date order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Change"
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "history"
+      ]
+    },
+    "ExtraWeek": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "description": "The period that gains the 53rd week as its last week.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "period"
+      ]
+    },
+    "LastDay": {
+      "type": "string",
+      "enum": [
+        "last"
+      ]
+    },
+    "MonthDay": {
+      "type": "object",
+      "properties": {
+        "day": {
+          "type": "integer",
+          "maximum": 31,
+          "minimum": 1
+        },
+        "month": {
+          "type": "integer",
+          "maximum": 12,
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "month",
+        "day"
+      ]
+    },
+    "Naming": {
+      "description": "How years and periods are numbered and labelled.",
+      "type": "object",
+      "properties": {
+        "default": {
+          "description": "The name of a scheme in `schemes`.",
+          "type": "string"
+        },
+        "schemes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Scheme"
+          },
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "default",
+        "schemes"
+      ]
+    },
+    "NoSpecialPeriods": {
+      "description": "Only `null`, which means absent: special periods are not allowed here.",
+      "type": "null"
+    },
+    "Numbering": {
+      "type": "string",
+      "enum": [
+        "contains_start"
+      ]
+    },
+    "Positives": {
+      "description": "Positive integers, such as the number of periods in each quarter.",
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "maximum": 4294967295,
+        "minimum": 1
+      }
+    },
+    "Rule": {
+      "description": "Which qualifying weekday the anchor picks: on or before the target date,\non or after it, or the closest.",
+      "type": "string",
+      "enum": [
+        "last",
+        "first",
+        "nearest"
+      ]
+    },
+    "Scheme": {
+      "type": "object",
+      "properties": {
+        "century_pivot": {
+          "description": "Resolves two-digit years; needed when a template has {yy} without {yyyy}.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "maximum": 9999,
+          "minimum": 100
+        },
+        "eras": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Eras"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "offset": {
+          "description": "Added to the year number.",
+          "type": "integer",
+          "default": 0,
+          "maximum": 1000000000,
+          "minimum": -1000000000
+        },
+        "templates": {
+          "$ref": "#/$defs/Templates"
+        },
+        "year_number": {
+          "$ref": "#/$defs/YearNumber"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "year_number",
+        "templates"
+      ]
+    },
+    "ShortMonth": {
+      "type": "string",
+      "enum": [
+        "clamp",
+        "next"
+      ]
+    },
+    "SpecialPeriods": {
+      "description": "The number of special periods after the last regular period.",
+      "type": "integer",
+      "maximum": 4,
+      "minimum": 1
+    },
+    "Stub": {
+      "description": "The week grid of a stub year.",
+      "type": "object",
+      "properties": {
+        "absorb": {
+          "$ref": "#/$defs/Absorb"
+        },
+        "anchor": {
+          "$ref": "#/$defs/StubAnchor"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "anchor",
+        "absorb"
+      ]
+    },
+    "StubAnchor": {
+      "type": "object",
+      "properties": {
+        "day": {
+          "$ref": "#/$defs/AnchorDay"
+        },
+        "month": {
+          "type": "integer",
+          "maximum": 12,
+          "minimum": 1
+        },
+        "rule": {
+          "$ref": "#/$defs/Rule"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "month",
+        "day",
+        "rule"
+      ]
+    },
+    "Subdivision": {
+      "description": "How the year is split into quarters and periods.",
+      "oneOf": [
+        {
+          "description": "Fiscal months, inside a fixed_date year.",
+          "type": "object",
+          "properties": {
+            "month_start_day": {
+              "type": "integer",
+              "maximum": 31,
+              "minimum": 1
+            },
+            "quarters": {
+              "$ref": "#/$defs/Positives"
+            },
+            "special_periods": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SpecialPeriods"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "calendar_months"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "month_start_day",
+            "quarters"
+          ]
+        },
+        {
+          "description": "Runs of whole weeks.",
+          "type": "object",
+          "properties": {
+            "extra_week": {
+              "description": "Required in a week_based year.",
+              "$ref": "#/$defs/ExtraWeek"
+            },
+            "periods": {
+              "description": "Weeks in each period: 4, 12 or 13 entries.",
+              "$ref": "#/$defs/Positives",
+              "anyOf": [
+                {
+                  "maxItems": 4,
+                  "minItems": 4
+                },
+                {
+                  "maxItems": 13,
+                  "minItems": 12
+                }
+              ]
+            },
+            "quarters": {
+              "$ref": "#/$defs/Positives"
+            },
+            "special_periods": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SpecialPeriods"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "stub": {
+              "description": "Required in a fixed_date year.",
+              "$ref": "#/$defs/Stub"
+            },
+            "type": {
+              "type": "string",
+              "const": "week_pattern"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "periods",
+            "quarters"
+          ]
+        },
+        {
+          "description": "Periods that end where an anchor rule puts them, inside a week_based year.",
+          "type": "object",
+          "properties": {
+            "anchor": {
+              "$ref": "#/$defs/DayAnchor"
+            },
+            "months": {
+              "description": "The calendar month of each period's target date: 4 or 12 entries.",
+              "type": "array",
+              "anyOf": [
+                {
+                  "maxItems": 4,
+                  "minItems": 4
+                },
+                {
+                  "maxItems": 12,
+                  "minItems": 12
+                }
+              ],
+              "items": {
+                "type": "integer",
+                "maximum": 12,
+                "minimum": 1
+              }
+            },
+            "quarters": {
+              "$ref": "#/$defs/Positives"
+            },
+            "special_periods": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SpecialPeriods"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "anchored"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "months",
+            "anchor",
+            "quarters"
+          ]
+        },
+        {
+          "description": "The periods are listed.",
+          "type": "object",
+          "properties": {
+            "boundaries": {
+              "description": "The first day of each period, then the day after the last one.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Date"
+              },
+              "minItems": 2
+            },
+            "quarters": {
+              "$ref": "#/$defs/Positives"
+            },
+            "special_periods": {
+              "$ref": "#/$defs/NoSpecialPeriods"
+            },
+            "type": {
+              "type": "string",
+              "const": "table"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "boundaries",
+            "quarters"
+          ]
+        }
+      ]
+    },
+    "Templates": {
+      "description": "Label templates by level; at least one.",
+      "type": "object",
+      "properties": {
+        "period": {
+          "type": "string"
+        },
+        "quarter": {
+          "type": "string"
+        },
+        "week": {
+          "type": "string"
+        },
+        "year": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "Transition": {
+      "description": "One fiscal year from `start` to the day before its entry's `from`.",
+      "type": "object",
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/Date"
+        },
+        "subdivision": {
+          "$ref": "#/$defs/TransitionSubdivision"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "start",
+        "subdivision"
+      ]
+    },
+    "TransitionSubdivision": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "month_start_day": {
+              "type": "integer",
+              "maximum": 28,
+              "minimum": 1
+            },
+            "quarters": {
+              "$ref": "#/$defs/Positives"
+            },
+            "special_periods": {
+              "$ref": "#/$defs/NoSpecialPeriods"
+            },
+            "type": {
+              "type": "string",
+              "const": "calendar_months"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "month_start_day",
+            "quarters"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "periods": {
+              "$ref": "#/$defs/Positives",
+              "minItems": 1
+            },
+            "quarters": {
+              "$ref": "#/$defs/Positives"
+            },
+            "special_periods": {
+              "$ref": "#/$defs/NoSpecialPeriods"
+            },
+            "type": {
+              "type": "string",
+              "const": "week_pattern"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "periods",
+            "quarters"
+          ]
+        }
+      ]
+    },
+    "Week": {
+      "description": "How weeks run, for the whole calendar.",
+      "type": "object",
+      "properties": {
+        "numbering": {
+          "$ref": "#/$defs/Numbering"
+        },
+        "starts_on": {
+          "$ref": "#/$defs/Weekday"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "starts_on",
+        "numbering"
+      ]
+    },
+    "Weekday": {
+      "type": "string",
+      "enum": [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday"
+      ]
+    },
+    "Year": {
+      "description": "How the year is bounded.",
+      "oneOf": [
+        {
+          "description": "Every fiscal year starts on the same month and day.",
+          "type": "object",
+          "properties": {
+            "short_month": {
+              "description": "Required when `start.day` is 29 or more, invalid otherwise.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ShortMonth"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "start": {
+              "$ref": "#/$defs/MonthDay"
+            },
+            "type": {
+              "type": "string",
+              "const": "fixed_date"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "start"
+          ]
+        },
+        {
+          "description": "Every fiscal year is whole weeks, bounded by an anchor rule.",
+          "type": "object",
+          "properties": {
+            "anchor": {
+              "$ref": "#/$defs/YearAnchor"
+            },
+            "type": {
+              "type": "string",
+              "const": "week_based"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "anchor"
+          ]
+        },
+        {
+          "description": "The fiscal years are listed.",
+          "type": "object",
+          "properties": {
+            "boundaries": {
+              "description": "The first day of each fiscal year, then the day after the last one.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Date"
+              },
+              "minItems": 2
+            },
+            "type": {
+              "type": "string",
+              "const": "table"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "boundaries"
+          ]
+        }
+      ]
+    },
+    "YearAnchor": {
+      "type": "object",
+      "properties": {
+        "day": {
+          "$ref": "#/$defs/AnchorDay"
+        },
+        "edge": {
+          "description": "Whether the rule fixes the year's last day or its first day.",
+          "$ref": "#/$defs/Edge"
+        },
+        "month": {
+          "type": "integer",
+          "maximum": 12,
+          "minimum": 1
+        },
+        "rule": {
+          "$ref": "#/$defs/Rule"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "edge",
+        "month",
+        "day",
+        "rule"
+      ]
+    },
+    "YearNumber": {
+      "description": "Number a fiscal year by the calendar year of its first day, of its last\nday, or that holds more than half of its days.",
+      "type": "string",
+      "enum": [
+        "start",
+        "end",
+        "majority"
+      ]
+    }
+  }
+}

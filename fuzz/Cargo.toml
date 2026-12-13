@@ -40,6 +40,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "parent_dimension"
+path = "fuzz_targets/parent_dimension.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "cli_args"
 path = "fuzz_targets/cli_args.rs"
 test = false

@@ -5,7 +5,7 @@ Only the maintainer releases. One tag publishes the same version to crates.io (t
 ## 1. Prepare the release pull request
 
 1. Set the new version in the package files: the four `Cargo.toml` manifests (`crates/core`, `bindings/python`, `bindings/js`, `cli`), `bindings/python/pyproject.toml`, `bindings/python/python/fiscalclock/__init__.py`, `bindings/js/package.json`, `bindings/js/package-lock.json`, `version` and `date-released` in `CITATION.cff`, and the `fiscalclock` dependency pins in the manifests of the two bindings and the CLI. `python -I scripts/check_versions.py` prints them first and fails until they all agree, and when `release.yml` passes it the tag, until they also agree with the tag. Leave the tool pins (the minimum supported Rust version, maturin, wasm-bindgen, pandas, duckdb, pyarrow, yamllint, check-jsonschema, zizmor) and the website's `fiscalclock` pins alone. The script checks only that each of those groups agrees within itself, and the website pins move after the release (see "After the release").
-2. In `CHANGELOG.md`, move the entries under "Unreleased" to a new `## [x.y.z] - YYYY-MM-DD` section below it, leave the "Unreleased" heading empty, and update the `[Unreleased]` and `[x.y.z]` links at the bottom. The release notes are this section, read by `scripts/release_notes.py`.
+2. Run `python -I scripts/changelog.py release x.y.z YYYY-MM-DD`. It moves the entries under "Unreleased" in `CHANGELOG.md` and every fragment in [`changelog.d/`](changelog.d/README.md) into a new `## [x.y.z] - YYYY-MM-DD` section, leaves the "Unreleased" heading empty, updates the `[Unreleased]` and `[x.y.z]` links at the bottom, and deletes the fragments. Read the section it wrote before committing. The release notes are this section, read by `scripts/release_notes.py`.
 3. Run `python -I scripts/check.py`, and merge the pull request when CI is green.
 
 A pull request that changes how the packages are built (the manifests, `Cargo.lock`, `scripts/smoke.*`, `release.yml` or `build.yml`) also runs the release workflow as a dry run. It builds every wheel, the sdist, the crate and the npm tarball, and runs the smoke tests on them.
@@ -46,6 +46,18 @@ Each registry has its own GitHub environment (`crates-io`, `pypi`, `npm`) that a
 
 When all three have published, the `github-release` job creates the GitHub release with the changelog section and every built file.
 
+## Release candidates
+
+A minor release starts with a release candidate, which users install only when they ask for it. 0.4.0 is the first ([issue #181](https://github.com/Karthik-beta/fiscalclock/issues/181)).
+
+1. **Version.** Follow steps 1 to 4 with the version `0.4.0-rc.1` (the next candidate is `-rc.2`). Python writes it `0.4.0rc1` in `bindings/python/pyproject.toml` and `__init__.py` ([PEP 440](https://peps.python.org/pep-0440/#pre-releases)); everywhere else it is `0.4.0-rc.1` ([SemVer](https://semver.org/spec/v2.0.0.html#spec-item-9)). `scripts/check_versions.py` reads the Python spelling as the SemVer one, and maturin writes the wheel files as `0.4.0rc1`.
+2. **Changelog.** The pull request runs `python -I scripts/changelog.py release 0.4.0-rc.1 YYYY-MM-DD`, which writes the `## [0.4.0-rc.1]` section that becomes the release notes. A later candidate does the same with its own version, so its section holds only what changed since.
+3. **What the tag does differently.** A tag with a hyphen publishes to npm under the `next` dist-tag instead of `latest`, so `npm install fiscalclock` still installs the last release; `npm install fiscalclock@next` installs the candidate. The GitHub release is marked as a pre-release and not as the latest release. crates.io and PyPI need nothing extra: Cargo and pip skip pre-releases unless the requirement names one or `--pre` is given ([Cargo book](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#pre-releases), [pip](https://pip.pypa.io/en/stable/cli/pip_install/#pre-release-versions)).
+4. **Before the final release.** Install the candidate from all three registries and run the checks in issue #181: the smoke tests through each user path, `gh attestation verify --signer-workflow Karthik-beta/fiscalclock/.github/workflows/build.yml` on every file, and the registries' provenance pages. Leave at least 7 days before the final tag for the fuzzing hours and the mutation run on the candidate.
+5. **Final release.** A pull request sets the version to `0.4.0` and joins the candidates' changelog sections, and any fragments added since, into one `## [0.4.0]` section. Tag it as in step 2.
+
+The website keeps running the last release until the final release (see "After the release").
+
 ## If a publish job fails
 
 As of 4 Nov 2026, none of the three registries accepts a version again once it has been published or used, so do not delete the tag and push it again:
@@ -66,6 +78,19 @@ The release builds are reproducible: building the same commit again with the sam
 - **What makes them reproducible.** The wheels take their date from the commit (`SOURCE_DATE_EPOCH`), which fixes the timestamp in the SBOM that maturin writes into each wheel; maturin already gives every file in a wheel the same fixed date. On Windows, the linker options `/Brepro` and `/DEBUG:NONE`, set in `build.yml`, replace the linker's timestamp with a content hash and leave out the reference to the debug-symbols file, whose identifier changes from build to build. The npm job dates its build the same way, which fixes the timestamp in the CycloneDX SBOM that `cargo-cyclonedx` writes into the tarball as `dist/fiscalclock.cdx.json`; `npm pack` gives every file a fixed date, and the crate and sdist need nothing extra.
 - **To check a published file yourself**, check out the release tag and build it the way the matching job in [`.github/workflows/build.yml`](.github/workflows/build.yml) does: the Rust version that job installed (its log shows it), the same maturin (`.github/requirements/maturin.txt`) or wasm-bindgen (`Cargo.lock`) and Node.js versions, the same build container for Linux wheels, and, for wheels, `SOURCE_DATE_EPOCH` set to `git log -1 --format=%ct`. Then compare your file with the published one, for example with `cmp`.
 - **What the check covers.** Both builds run on the same runner, in the same folder and with the same tools, so the check shows that the build has no timestamps, random values or leftovers from an earlier build. It does not show that a build in a different folder, or with a different Rust version, gives the same bytes.
+
+## npm size budget
+
+The `js` job in [`ci.yml`](.github/workflows/ci.yml) fails when the tarball that `npm pack` would publish, or the `.wasm` file in it, is larger than its budget. Each budget is the size of the same file in 0.3.0 on npm plus 25%, rounded down to whole bytes.
+
+| File | 0.3.0 on npm (bytes) | Budget (bytes) |
+| --- | ---: | ---: |
+| Packed tarball | 170,172 | 212,715 |
+| `dist/wasm/fiscalclock_wasm_bg.wasm` | 461,900 | 577,375 |
+
+Measured on 12 Dec 2026 from <https://registry.npmjs.org/fiscalclock/-/fiscalclock-0.3.0.tgz>, the tarball that `npm view fiscalclock@0.3.0 dist.tarball` names, whose SHA-1 equals that command's `dist.shasum` (`0a5dc74ee7c0130d1821b8f7e0fe92a117c81155`). The tarball size is its length in bytes, and the `.wasm` size is the one that `tar tvzf` lists for it.
+
+The check measures a build without the CycloneDX SBOM that the release job adds as `dist/fiscalclock.cdx.json`; 0.3.0 has no SBOM either. To change a budget, change `TARBALL_BUDGET` or `WASM_BUDGET` in `ci.yml` and this table in the same pull request, and say why in it.
 
 ## After the release
 

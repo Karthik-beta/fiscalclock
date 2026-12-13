@@ -9,6 +9,7 @@
 //! by construction. The 364/371-day and 400-year properties of rule-only
 //! week-based calendars do not apply here and are not tested.
 
+mod common;
 // The 0.1.0 reference functions are not used here.
 #[allow(dead_code)]
 mod reference;
@@ -114,10 +115,11 @@ fn run(cases: u32, property: impl Fn(&Built, Date, i64) -> Result<(), TestCaseEr
     } else {
         cases
     };
+    // A custom runner, so `source_file` names this file for its regression file.
     let mut runner = TestRunner::new(Config {
-        cases,
         max_shrink_iters: 256,
-        ..Config::default()
+        source_file: Some(file!()),
+        ..common::proptest_config(cases)
     });
     let strategy = (
         any::<u64>(),

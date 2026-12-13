@@ -526,6 +526,40 @@ def canonical_non_ascii_vector() -> dict:
     return vector("canonical-non-ascii", desc, oracle_source("Canonical string typed by hand in oracle_vectors.CANONICAL_NON_ASCII; fiscal_oracle.canonical agrees (asserted)"), defn, cases)
 
 
+def dimension_column_vectors() -> list[dict]:
+    """The columns added by ADR-0042 on a date-based and a week-based calendar."""
+    april = fixed_date(4, 1, "monday", naming({"fy": scheme("start", {"year": "FY{yyyy}"})}))
+    apple = apple_definition()
+    out = []
+    for label, defn, ranges, what in [
+        (
+            "dimension-columns-april-march", april,
+            [("2025-03-28", "2025-04-09"), ("2025-06-27", "2025-07-08"), ("2036-03-28", "2036-04-04")],
+            "an April to March fiscal year with weeks starting on Monday. 1 April 2025 and 1 July 2025 are Tuesdays, "
+            "so the year and its second quarter begin with a partial week 1. The year from 1 April 2035 (a Sunday) to "
+            "31 March 2036 has 366 days: a one-day week 1, 52 whole weeks and a one-day week 54",
+        ),
+        (
+            "dimension-columns-apple", apple,
+            [("2023-09-24", "2023-10-15"), ("2023-12-24", "2024-01-07")],
+            "the illustrative Apple-style 4-4-5 calendar across the end of fiscal 2023 into fiscal 2024 and across "
+            "the end of the first quarter of fiscal 2024",
+        ),
+    ]:
+        cal = Calendar(defn)
+        cases = [validate_case(defn)]
+        for start, end in ranges:
+            cases.append(case(cal, "dimension", {"start": start, "end_exclusive": end}))
+        cases.append(case(cal, "dimension_csv", {"start": ranges[0][0], "end_exclusive": ranges[0][1]}))
+        desc = (
+            f"Date dimension rows for {what}. They cover the columns ADR-0042 adds: period_of_quarter, week_of_quarter "
+            "and week_of_period (a new week on each week.starts_on), the running numbers year_seq, quarter_seq, period_seq "
+            "and week_seq (counted from the first supported fiscal year), and days_in_* and weeks_in_year."
+        )
+        out.append(vector(label, desc, oracle_source("fiscal_oracle.py; week starts counted day by day"), defn, cases))
+    return out
+
+
 def range_edge_vectors() -> list[dict]:
     out = []
     defs = [("nrf", nrf_definition()), ("jan-1", fixed_date(1, 1, "monday", naming({"cal": scheme("start", {"year": "{yyyy}"})}))), ("apple", apple_definition())]
@@ -545,5 +579,9 @@ def range_edge_vectors() -> list[dict]:
 
 def build() -> list[dict]:
     vectors = week_based_spread() + [nrf_vector(), apple_vector(), iso_vector(), dimension_vector(), ambiguous_label_vector(), label_range_vector()]
-    vectors += fixed_vectors() + calendar_id_vectors() + [canonical_non_ascii_vector()] + range_edge_vectors()
+    vectors += fixed_vectors() + calendar_id_vectors() + [canonical_non_ascii_vector()] + range_edge_vectors() + dimension_column_vectors()
     return vectors
+
+
+# The vector folders this module writes, read by generate.py.
+OUTPUTS = {"oracle": build}

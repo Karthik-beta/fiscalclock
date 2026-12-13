@@ -76,6 +76,12 @@ def run(cal: Calendar, op: str, args: dict):
         return cal.dimension(args["start"], args["end_exclusive"])
     if op == "dimension_csv":
         return cal.dimension_csv(args["start"], args["end_exclusive"])
+    if op == "overlapping":
+        return cal.overlapping(args["level"], args["start"], args["end_exclusive"])
+    if op == "to_date":
+        return cal.to_date(args["level"], args["date"])
+    if op == "trailing":
+        return cal.trailing(args["level"], args["date"], args["n"])
     raise ValueError(op)
 
 

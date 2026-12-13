@@ -107,7 +107,7 @@ fn assert_tiles(parent: &Period, children: &[Period]) -> Result<(), TestCaseErro
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 512, ..ProptestConfig::default() })]
+    #![proptest_config(common::proptest_config(512))]
 
     #[test]
     fn located_periods_nest_and_tile((definition, years) in table_definition(), pick in any::<u32>()) {

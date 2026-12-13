@@ -19,9 +19,10 @@
       "types": "./dist/index.d.ts",
       "node": "./dist/node.js",
       "default": "./dist/web.js"
-    }
+    },
+    "./definition-v1.schema.json": "./definition-v1.schema.json"
   },
-  "files": ["dist", "LICENSE-MIT", "LICENSE-APACHE", "README.md"],
+  "files": ["dist", "definition-v1.schema.json", "LICENSE-MIT", "LICENSE-APACHE", "README.md"],
   "sideEffects": ["./dist/node.js", "./dist/web.js"],
   "engines": {
     "node": ">=22"

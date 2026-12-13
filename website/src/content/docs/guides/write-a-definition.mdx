@@ -28,6 +28,19 @@ The blocks are parsed and validated separately, and no field in one block change
 
 [The quick start](/start-here/quick-start/) has a complete example definition.
 
+## Check a definition in your editor
+
+The npm and Python packages include `definition-v1.schema.json`, a JSON Schema for the format. Name it in the definition's `$schema` field, which fiscalclock ignores, and an editor that reads JSON Schema can complete field names and mark many mistakes as you type. For example, next to an npm installation:
+
+```json
+{
+  "$schema": "./node_modules/fiscalclock/definition-v1.schema.json",
+  "spec_version": 1
+}
+```
+
+The schema checks each block on its own, so a definition that passes it can still fail validation, for example when its quarters do not add up. The spec lists [what the schema does not check](/reference/spec/definition-v1/#json-schema).
+
 ## No defaults for your organisation's choices
 
 Some fields record a choice that organisations make differently, so the format gives them no default and a definition that leaves one out is rejected. Two of them are:

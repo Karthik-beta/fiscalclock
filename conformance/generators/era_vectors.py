@@ -95,3 +95,7 @@ def build() -> list[dict]:
 
 def cited() -> list[dict]:
     return [japan_vector()]
+
+
+# The vector folders this module writes, read by generate.py.
+OUTPUTS = {"oracle": build, "cited": cited}
