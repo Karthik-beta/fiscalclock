@@ -64,13 +64,22 @@ fuzz_target!(init: { fiscalclock_fuzz::definitions(); }, |data: &[u8]| {
 
     // A range from a parsable start a few days long, or two arbitrary dates.
     // Long ranges are valid up to 146,097 days, but each costs seconds in an
-    // instrumented build, so most ranges stay short.
+    // instrumented build and can pass the 10-second timeout, so they are
+    // skipped. A range over the limit, or with an end outside the calendar's
+    // years, is an error and returns at once.
     let start = date(&mut u);
     let days = u.int_in_range(-2..=800i64).unwrap_or(7);
     let end = match Date::parse_iso(&start).and_then(|d| d.checked_add_days(days)) {
         Some(end) if u.ratio(7u8, 8).unwrap_or(true) => end.to_string(),
         _ => date(&mut u),
     };
+    if let (Some(s), Some(e)) = (Date::parse_iso(&start), Date::parse_iso(&end))
+        && (3_001..=146_097).contains(&s.days_until(e))
+        && cal.locate(s).is_ok()
+        && e.checked_add_days(-1).is_some_and(|last| cal.locate(last).is_ok())
+    {
+        return;
+    }
     let args = json!({"start": start, "end_exclusive": end}).to_string();
     for op in ["dimension", "dimension_csv"] {
         let out = cal.call_json(op, &args);
