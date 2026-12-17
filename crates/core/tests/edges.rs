@@ -250,15 +250,17 @@ fn label_text_limits_count_characters_and_accept_the_limit() {
 
 #[test]
 fn a_dimension_writes_at_most_128_mib_of_label_text() {
-    // One day: 32 names "label_sNN_year" of 14 bytes, and 32 labels of 49
-    // era names of 256 bytes and the 4 digits of the era year.
+    // One day: 32 names "label_sNN_year" of 14 bytes, and 32 labels of the 4
+    // digits of the era year, 32 era names of 255 bytes and 14 more bytes.
+    // That is 32 * 8,192 bytes, so 512 days are exactly 128 MiB.
     let c = cal(&labelled(
         32,
-        &format!("{{era_year}}{}", "{era}".repeat(49)),
-        &"e".repeat(256),
+        &format!("{{era_year}}{}{}", "{era}".repeat(32), "x".repeat(14)),
+        &"e".repeat(255),
     ));
-    let per_day = 32 * (14 + 4 + 49 * 256);
-    let fits = 128 * 1024 * 1024 / per_day;
+    let per_day = 32 * (14 + 4 + 32 * 255 + 14);
+    let fits = 512;
+    assert_eq!(fits * per_day, 128 * 1024 * 1024);
     let start = d("2024-01-01");
     let end = |days: usize| start.checked_add_days(days as i64).unwrap();
     assert_eq!(c.dimension(start, end(fits)).unwrap().len(), fits);
@@ -277,4 +279,13 @@ fn errors_in_a_scheme_do_not_repeat_a_long_name() {
     d["naming"]["schemes"][&name] = Value::Object(body);
     let out = fiscalclock::json::validate(&d.to_string());
     assert!(out.len() < 4 * name.len(), "{} bytes", out.len());
+    // A name of 32 bytes is allowed, so its scheme is read.
+    let mut d = nrf();
+    let name = "s".repeat(32);
+    d["naming"]["schemes"][&name] = json!({"colour": "red"});
+    let out = fiscalclock::json::validate(&d.to_string());
+    assert!(
+        out.contains(&format!("naming.schemes.{name}.colour")),
+        "{out}"
+    );
 }
