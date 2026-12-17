@@ -58,7 +58,15 @@ jobs:
               args+=(--re "$RE")
             fi
           fi
-          cargo mutants "${args[@]}"
+          status=0
+          cargo mutants "${args[@]}" || status=$?
+          # Exit 3 means some mutants timed out. The tests did not pass on
+          # them, so they count as detected, unless one was also missed.
+          if [ "$status" -eq 3 ] && [ -f mutants.out/missed.txt ] && [ ! -s mutants.out/missed.txt ]; then
+            echo "::notice::No mutant was missed; $(wc -l < mutants.out/timeout.txt) timed out (mutants.out/timeout.txt)."
+            status=0
+          fi
+          exit "$status"
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
