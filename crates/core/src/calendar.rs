@@ -128,6 +128,9 @@ enum Numbered<'a> {
 
 const MAX_YEARS: i64 = 10_000;
 const MAX_DIMENSION_DAYS: i32 = 146_097;
+/// The most label text one `dimension` call may write, in bytes: the name and
+/// the label of every label column, over every day (ADR-0045).
+pub(crate) const MAX_LABEL_BYTES: usize = 128 * 1024 * 1024;
 
 impl FiscalCalendar {
     /// Validates a JSON definition and builds the calendar.

@@ -1,0 +1,60 @@
+{
+  "name": "definition-long-scheme-name-not-read",
+  "description": "Invalid definition (fiscalclock 0.4.0). Spec rule, paraphrased: A scheme whose name is longer than 32 characters is not read further, so its unknown and missing fields are not reported. The complete error list is asserted (code and path of each error, sorted by path, then code).",
+  "source": {
+    "kind": "errors",
+    "citation": "spec/definition-v1.md, naming, Templates and Eras (fiscalclock 0.4.0, ADR-0045)",
+    "url": "https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md#naming",
+    "checked_by": "Manual reading of the 0.4.0 text of https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md (naming, Templates, Eras), 2026-12-17"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 1,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "naming": {
+      "default": "fy",
+      "schemes": {
+        "fy": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "sssssssssssssssssssssssssssssssss": {
+          "colour": "red"
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect_error": [
+        {
+          "code": "INVALID_VALUE",
+          "path": "naming.schemes.sssssssssssssssssssssssssssssssss"
+        }
+      ]
+    }
+  ]
+}

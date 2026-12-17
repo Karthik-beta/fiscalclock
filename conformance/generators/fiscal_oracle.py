@@ -1029,6 +1029,7 @@ class Calendar:
             raise FiscalError("OUT_OF_RANGE", "end_exclusive")
         cid = calendar_id(self.definition)
         rows = []
+        label_bytes = 0
         for o in range(s, e):
             loc = self.locate(iso(o))
             y, q, p, w = loc["year"], loc["quarter"], loc["period"], loc["week"]
@@ -1078,6 +1079,10 @@ class Calendar:
                 except FiscalError as err:
                     assert err.code in ("ERA_NOT_DEFINED", "OUT_OF_RANGE")
                     row[f"label_{name}_{level}"] = None
+            # ADR-0045: the names and labels of the label columns, at most 128 MiB over all days.
+            label_bytes += sum(len((k + (v or "")).encode()) for k, v in row.items() if k.startswith("label_"))
+            if label_bytes > 134_217_728:
+                raise FiscalError("INVALID_ARGUMENT", "end_exclusive")
             rows.append(row)
         return rows
 

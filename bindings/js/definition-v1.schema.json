@@ -138,6 +138,7 @@
         },
         "name": {
           "type": "string",
+          "maxLength": 256,
           "minLength": 1
         },
         "year_one": {
@@ -168,6 +169,7 @@
         "year_one": {
           "description": "What {era_year} writes for year 1 of an era.",
           "type": "string",
+          "maxLength": 256,
           "minLength": 1
         }
       },
@@ -247,6 +249,7 @@
           "additionalProperties": {
             "$ref": "#/$defs/Scheme"
           },
+          "maxProperties": 32,
           "minProperties": 1,
           "propertyNames": {
             "pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"
@@ -558,16 +561,20 @@
       "type": "object",
       "properties": {
         "period": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 256
         },
         "quarter": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 256
         },
         "week": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 256
         },
         "year": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 256
         }
       },
       "additionalProperties": false,

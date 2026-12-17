@@ -262,6 +262,7 @@ pub struct Naming {
     default: String,
     #[schemars(extend(
         "minProperties" = 1,
+        "maxProperties" = 32,
         "propertyNames" = {"pattern": "^[a-z][a-z0-9_]{0,31}(?![\\s\\S])"}
     ))]
     schemes: BTreeMap<String, Scheme>,
@@ -302,16 +303,16 @@ pub enum YearNumber {
 #[schemars(extend("minProperties" = 1))]
 pub struct Templates {
     #[serde(default)]
-    #[schemars(with = "String")]
+    #[schemars(with = "String", length(max = 256))]
     year: Option<String>,
     #[serde(default)]
-    #[schemars(with = "String")]
+    #[schemars(with = "String", length(max = 256))]
     quarter: Option<String>,
     #[serde(default)]
-    #[schemars(with = "String")]
+    #[schemars(with = "String", length(max = 256))]
     period: Option<String>,
     #[serde(default)]
-    #[schemars(with = "String")]
+    #[schemars(with = "String", length(max = 256))]
     week: Option<String>,
 }
 
@@ -320,7 +321,7 @@ pub struct Templates {
 #[serde(deny_unknown_fields)]
 pub struct Eras {
     /// What {era_year} writes for year 1 of an era.
-    #[schemars(length(min = 1))]
+    #[schemars(length(min = 1, max = 256))]
     year_one: String,
     #[schemars(length(min = 1))]
     list: Vec<Era>,
@@ -329,7 +330,7 @@ pub struct Eras {
 #[derive(JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Era {
-    #[schemars(length(min = 1))]
+    #[schemars(length(min = 1, max = 256))]
     name: String,
     /// A year number, offset included, within ±1,000,010,000.
     #[schemars(range(min = -1_000_010_000, max = 1_000_010_000))]

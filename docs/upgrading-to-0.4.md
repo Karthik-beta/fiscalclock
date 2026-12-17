@@ -1,9 +1,10 @@
 # Upgrading from 0.3 to 0.4
 
-0.4 has two breaking changes. Neither changes a date, a period or a label that 0.3 computed:
+0.4 has three breaking changes. None changes a date, a period or a label that 0.3 computed:
 
 1. The npm and Python packages give closed and named types ([ADR-0030](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0030-type-safe-public-api-in-every-package)). Code that runs today keeps running; code that relied on the wider types may no longer type-check.
 2. `dimension` and `dimension_csv` add eleven columns ([ADR-0042](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0042-dimension-columns-for-0-4)). Code that reads columns by position must be updated.
+3. Definitions with more than 32 naming schemes, or a label template or era text of more than 256 characters, no longer validate, and one `dimension` call writes at most 128 MiB of label text ([ADR-0045](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0045-limits-on-label-text)).
 
 Everything else in 0.4 is new and listed in the [changelog](../CHANGELOG.md).
 
@@ -89,3 +90,12 @@ The `*_json` methods are unchanged: they still return the core's JSON as text.
 - A CSV loader with a fixed column list, or code that reads columns by position, must add the eleven columns. The label columns move eleven places to the right.
 - In Rust, `DimensionRow` gains a public field for each new column that is not already in `Location`. Code that builds a `DimensionRow` itself, or takes one apart with a pattern that has no `..`, must add them.
 - No value in an existing column changes.
+
+## Limits on label text
+
+Validation now rejects these with `INVALID_VALUE`:
+
+- more than 32 schemes in `naming.schemes`. Split them over several definitions; the dates do not depend on the schemes.
+- a label template, era `name` or `eras.year_one` of more than 256 characters.
+
+`dimension` and `dimension_csv` return `INVALID_ARGUMENT` when the names and labels of the label columns, added up over the range, exceed 128 MiB. Split the range and join the results.

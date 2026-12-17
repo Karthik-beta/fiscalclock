@@ -81,7 +81,7 @@ Paths for common errors:
 | `LABEL_NOT_RECOGNISED` and `AMBIGUOUS_LABEL` from `parse` | `label` |
 | `OUT_OF_RANGE` from `locate` and `explain` | `date` |
 | `OUT_OF_RANGE` from `dimension` | `start` if its fiscal year is out of range, otherwise `end_exclusive` when the fiscal year of the range's last day (`end_exclusive` minus one day) is out of range. An empty range returns `[]` without this check. |
-| `INVALID_ARGUMENT` from `dimension` (`start` after `end_exclusive`, or more than 146,097 days) | `end_exclusive` |
+| `INVALID_ARGUMENT` from `dimension` (`start` after `end_exclusive`, more than 146,097 days, or more than 128 MiB of label text) | `end_exclusive` |
 | `INVALID_ARGUMENT` and `OUT_OF_RANGE` from `overlapping` | As for `dimension`, after `level` is checked |
 | `OUT_OF_RANGE` from `to_date` and `trailing` for a date whose fiscal year is outside the supported range | `date` |
 | `INVALID_ARGUMENT` from `trailing` for an `n` that is not an integer from 1 to 10,000 | `n` (checked before `date` is located) |
@@ -115,7 +115,7 @@ A failed operation returns `{"errors":[Error, …]}`. Validation reports every e
 | `years` | `from`, `to` (fiscal year numbers, inclusive, `from` ≤ `to`, at most 10,000 years: `to` − `from` + 1 ≤ 10,000) | Array of the year Periods whose numbers lie in [`from`, `to`], in order. It is empty only when every number in the range is skipped at a change of rule. |
 | `format` | `period`, `scheme` (optional) | `{"label":"…","scheme":"…"}`, or `TEMPLATE_MISSING` when the scheme has no template for the level, or `ERA_NOT_DEFINED` when no era labels the year, or `SCHEME_NOT_FOUND` |
 | `parse` | `label` | Period, or `AMBIGUOUS_LABEL`, or `LABEL_NOT_RECOGNISED` |
-| `dimension` | `start`, `end_exclusive` (`start` ≤ `end_exclusive`, at most 146,097 days, which is 400 years) | Array of rows, see below; an empty range gives `[]` |
+| `dimension` | `start`, `end_exclusive` (`start` ≤ `end_exclusive`, at most 146,097 days, which is 400 years) | Array of rows, see below; an empty range gives `[]`. The label columns hold at most 134,217,728 bytes (128 MiB) of UTF-8 text: the column's name plus its label (nothing for `null`), added up over every label column and every day. A range with more is `INVALID_ARGUMENT`, checked after `OUT_OF_RANGE` ([ADR-0045](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0045-limits-on-label-text)) |
 | `dimension_csv` | `start`, `end_exclusive` | The same rows as CSV text |
 | `overlapping` | `level`, `start`, `end_exclusive` (`start` ≤ `end_exclusive`, at most 146,097 days) | Array of the Periods at `level` whose `[start, end_exclusive)` shares at least one day with the range, in order. An empty range gives `[]`. Special periods hold no days, so they are never included. |
 | `to_date` | `level`, `date` | `{"period":Period,"start":"…","end_exclusive":"…","days":n}`: the Period at `level` containing `date`, its `start`, the day after `date`, and the number of days from `start` up to and including `date`. |

@@ -1,0 +1,249 @@
+{
+  "name": "definition-33-schemes",
+  "description": "Invalid definition (fiscalclock 0.4.0). Spec rule, paraphrased: schemes has at most 32 schemes. The complete error list is asserted (code and path of each error, sorted by path, then code).",
+  "source": {
+    "kind": "errors",
+    "citation": "spec/definition-v1.md, naming, Templates and Eras (fiscalclock 0.4.0, ADR-0045)",
+    "url": "https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md#naming",
+    "checked_by": "Manual reading of the 0.4.0 text of https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md (naming, Templates, Eras), 2026-12-17"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 1,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "naming": {
+      "default": "fy",
+      "schemes": {
+        "fy": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s0": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s1": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s2": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s3": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s4": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s5": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s6": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s7": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s8": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s9": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s10": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s11": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s12": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s13": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s14": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s15": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s16": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s17": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s18": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s19": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s20": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s21": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s22": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s23": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s24": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s25": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s26": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s27": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s28": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s29": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s30": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        },
+        "s31": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect_error": [
+        {
+          "code": "INVALID_VALUE",
+          "path": "naming.schemes"
+        }
+      ]
+    }
+  ]
+}

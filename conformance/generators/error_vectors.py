@@ -691,6 +691,50 @@ def era_error_vectors() -> list[dict]:
     return out
 
 
+# 0.4.0: limits on label text (ADR-0045) -------------------------------------------------------------------
+LIMIT_SPEC = "spec/definition-v1.md, naming, Templates and Eras (fiscalclock 0.4.0, ADR-0045)"
+LIMIT_CHECKED = "Manual reading of the 0.4.0 text of " + SPEC_BASE + "definition-v1.md (naming, Templates, Eras), 2026-12-17"
+FY_SCHEME = scheme("start", {"year": "FY{yyyy}"})
+
+LIMIT_BLOCK = [
+    ("template-257-characters", edit(fixed, setp("naming.schemes.fy.templates.year", "{yyyy}" + "x" * 251)), {"code": "INVALID_VALUE", "path": EP + ".templates.year"}, "templates",
+     "A template has at most 256 characters"),
+    ("era-name-257-characters", edit(era_fixed, setp("naming.schemes.fy.eras.list.1.name", "令" * 257)), {"code": "INVALID_VALUE", "path": EP + ".eras.list[1].name"}, "eras",
+     "An era name has at most 256 characters"),
+    ("eras-year-one-257-characters", edit(era_fixed, setp("naming.schemes.fy.eras.year_one", "元" * 257)), {"code": "INVALID_VALUE", "path": EP + ".eras.year_one"}, "eras",
+     "eras.year_one has at most 256 characters"),
+    ("33-schemes", edit(fixed, setp("naming.schemes", {"fy": FY_SCHEME} | {f"s{i}": FY_SCHEME for i in range(32)})), {"code": "INVALID_VALUE", "path": "naming.schemes"}, "naming",
+     "schemes has at most 32 schemes"),
+    ("long-scheme-name-not-read", edit(fixed, setp("naming.schemes." + "s" * 33, {"colour": "red"})), {"code": "INVALID_VALUE", "path": "naming.schemes." + "s" * 33}, "naming",
+     "A scheme whose name is longer than 32 characters is not read further, so its unknown and missing fields are not reported"),
+]
+
+
+def limit_error_vectors() -> list[dict]:
+    out = []
+    for name, defn, expected, anchor, rule in LIMIT_BLOCK:
+        desc = (
+            f"Invalid definition (fiscalclock 0.4.0). Spec rule, paraphrased: {rule}. The complete error list is asserted "
+            "(code and path of each error, sorted by path, then code)."
+        )
+        out.append(vector(f"definition-{name}", desc, source("errors", LIMIT_SPEC, LIMIT_CHECKED, f"{DEFINITION_URL}#{anchor}"), defn, [{"op": "validate", "args": {}, "expect_error": as_list(expected)}]))
+
+    # 32 year labels of 49 era names of 256 characters each: about 400 kB a day, so 128 MiB is passed within a year.
+    eras = {"year_one": "1", "list": [{"name": "e" * 256, "year_one": 1, "first_year": 1}]}
+    wide = scheme("start", {"year": "{era_year}" + "{era}" * 49}) | {"eras": eras}
+    defn = fixed_date(1, 1, "monday", {"default": "s0", "schemes": {f"s{i}": wide for i in range(32)}})
+    cal = Calendar(defn)
+    cases = [validate_case(defn)]
+    cases += [runtime(cal, op, {"start": "2024-01-01", "end_exclusive": "2025-01-01"}, "INVALID_ARGUMENT") for op in ("dimension", "dimension_csv")]
+    desc = (
+        "A valid definition at the limits for schemes and era names, with templates of 255 characters, whose label columns for 2024 hold more than "
+        "128 MiB of text: dimension and dimension_csv are INVALID_ARGUMENT at end_exclusive. The oracle adds up the bytes."
+    )
+    src = source("errors", "spec/api-v1.md, dimension (fiscalclock 0.4.0, ADR-0045); expected values computed by conformance/generators/fiscal_oracle.py", RUNTIME_CHECKED, CATALOGUE_URL)
+    out.append(vector("runtime-dimension-label-text", desc, src, defn, cases))
+    return out
+
+
 def anchored_error_vectors() -> list[dict]:
     out = []
     for name, defn, expected, anchor, rule in ANCHORED_BLOCK:
@@ -752,7 +796,7 @@ def table_error_vectors() -> list[dict]:
 
 
 def build() -> list[dict]:
-    return invalid_definition_vectors() + naming_error_vectors() + runtime_vectors() + history_error_vectors() + table_error_vectors() + stub_error_vectors() + anchored_error_vectors() + special_error_vectors() + era_error_vectors()
+    return invalid_definition_vectors() + naming_error_vectors() + runtime_vectors() + history_error_vectors() + table_error_vectors() + stub_error_vectors() + anchored_error_vectors() + special_error_vectors() + era_error_vectors() + limit_error_vectors()
 
 
 # The vector folders this module writes, read by generate.py.
