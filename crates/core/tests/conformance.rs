@@ -126,10 +126,41 @@ fn every_conformance_vector_passes() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+// The baseline skips candidates, so changes documented by earlier candidates
+// of the same release still apply until the final release combines their notes.
+fn current_release_sections(changelog: &str) -> String {
+    let mut sections = changelog.split("\n## [").skip(1);
+    let mut notes = sections.next().expect("Unreleased section").to_owned();
+    let latest = sections.next().expect("release section");
+    notes.push_str(latest);
+    let version = latest.split_once(']').expect("release heading").0;
+    if let Some((base, _)) = version.split_once("-rc.") {
+        let prefix = format!("{base}-rc.");
+        for candidate in sections.take_while(|s| s.starts_with(&prefix)) {
+            notes.push_str(candidate);
+        }
+    }
+    notes
+}
+
+#[test]
+fn previous_vectors_use_only_the_current_release_series() {
+    let notes = "## [Unreleased]\n## [0.4.0-rc.3]\n## [0.4.0-rc.2]\n## [0.3.0]\n## [0.3.0-rc.1]";
+    let changelog = format!("Changelog\n{notes}");
+    assert_eq!(
+        current_release_sections(&changelog),
+        "Unreleased]0.4.0-rc.3]0.4.0-rc.2]"
+    );
+    assert_eq!(
+        current_release_sections(&changelog.replace("0.4.0-rc.3", "0.4.0")),
+        "Unreleased]0.4.0]"
+    );
+}
+
 /// The previous release's vectors against this core (ADR-0040, Gate E item 6).
 /// `scripts/previous_vectors.py` writes the release tag's vectors to
 /// `target/previous-vectors/`. Every case passes, except a case that the
-/// newest section of `CHANGELOG.md`, or a fragment in `changelog.d/` waiting
+/// current release sections of `CHANGELOG.md`, or a fragment in `changelog.d/` waiting
 /// for the next release, names in backticks as `file.json#index`,
 /// beside the issue that changed it. A listed case that passes is reported,
 /// not failed, because the changelog records a release and is not edited after it.
@@ -139,10 +170,7 @@ fn previous_release_vectors() {
     let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let root = base.join("target/previous-vectors");
     let changelog = fs::read_to_string(base.join("CHANGELOG.md")).unwrap();
-    // "Unreleased" and the newest release: the list moves from one to the
-    // other when a release gathers the changelog.
-    let mut newest: String = changelog.split("\n## [").skip(1).take(2).collect();
-    assert!(!newest.is_empty(), "a section in CHANGELOG.md");
+    let mut newest = current_release_sections(&changelog);
     for entry in fs::read_dir(base.join("changelog.d")).unwrap() {
         let path = entry.unwrap().path();
         if path.file_name().unwrap() != "README.md" {
@@ -189,7 +217,7 @@ fn previous_release_vectors() {
     );
     assert!(
         unlisted.is_empty(),
-        "{} case(s) differ and are not listed in the newest CHANGELOG.md section:\n{}",
+        "{} case(s) differ and are not listed in the current release sections or fragments:\n{}",
         unlisted.len(),
         unlisted.join("\n")
     );
