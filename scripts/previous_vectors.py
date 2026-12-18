@@ -3,8 +3,9 @@
 """Runs the previous release's conformance vectors against this core.
 
 ADR-0040 (Gate E item 6): every case of the newest release tag's
-``conformance/vectors/`` passes, except the cases that the newest section of
-CHANGELOG.md or a fragment in changelog.d/ lists, each beside the issue that changed it. The test that checks
+``conformance/vectors/`` passes, except the cases that the current release (including its
+earlier candidates) or Unreleased lists in CHANGELOG.md or changelog.d/,
+each beside the issue that changed it. The test that checks
 this is ``previous_release_vectors`` in ``crates/core/tests/conformance.rs``,
 which is ignored unless this script has written ``target/previous-vectors/``.
 
