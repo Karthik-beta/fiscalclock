@@ -77,7 +77,7 @@ date,calendar_id,fiscal_year,quarter,period,week,day_of_year,day_of_quarter,day_
 2024-02-04,efc8868a4b19eaab,2024,1,1,1,1,1,1,1,2024-02-04,2025-02-01,2024-02-04,2024-05-04,2024-02-04,2024-03-02,2024-02-04,2024-02-10,false,false,false,1,1,1,2024,8093,24277,105556,364,91,28,52,FY2024,FY2024 Q1,FY2024 P01,FY2024 W01
 ```
 
-Redirect binary output to a file: `fiscalclock dimension … --format parquet > days.parquet`.
+Redirect binary output to a file: `fiscalclock dimension … --format parquet > days.parquet`. The shell empties that file before the command runs, and an operation error is then written to it as JSON. To keep the last good export, write to a new file and replace the old one only when the exit code is 0.
 
 ### SQL
 

@@ -258,6 +258,14 @@ pub struct Definition {
 
 const OFFSET_LIMIT: i64 = 1_000_000_000;
 
+/// The most characters in a label template or an era text, and the most
+/// naming schemes (ADR-0045). Every label repeats these texts, so without a
+/// limit a small definition could ask for an unbounded amount of memory.
+const MAX_TEXT_CHARS: usize = 256;
+const MAX_SCHEMES: usize = 32;
+/// The most bytes in a scheme name.
+const MAX_SCHEME_NAME: usize = 32;
+
 impl Definition {
     /// Parses and validates a definition, reporting every error found.
     ///
@@ -2189,6 +2197,20 @@ impl Validator {
                     );
                     schemes = None;
                 }
+                if sm.len() > MAX_SCHEMES {
+                    self.push(
+                        Error::new(
+                            ErrorCode::InvalidValue,
+                            "naming.schemes",
+                            format!(
+                                "naming.schemes has {} schemes; at most {MAX_SCHEMES} are allowed",
+                                sm.len()
+                            ),
+                        )
+                        .hint("split the schemes over several definitions"),
+                    );
+                    schemes = None;
+                }
                 names = Some(sm.keys().map(String::as_str).collect());
                 for (name, body) in sm {
                     let parsed = self.scheme(name, body);
@@ -2233,7 +2255,7 @@ impl Validator {
         let valid_name = {
             let b = name.as_bytes();
             !b.is_empty()
-                && b.len() <= 32
+                && b.len() <= MAX_SCHEME_NAME
                 && b[0].is_ascii_lowercase()
                 && b.iter()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'_')
@@ -2247,6 +2269,11 @@ impl Validator {
                 )
                 .hint("scheme names start with a lower-case letter and use only a-z, 0-9 and _, at most 32 characters"),
             );
+        }
+        // Every error below would repeat the name in its path, so a long name
+        // with many errors would make the error list grow with their product.
+        if name.len() > MAX_SCHEME_NAME {
+            return None;
         }
         let m = self.object(v, &path)?;
         self.fields(
@@ -2313,6 +2340,10 @@ impl Validator {
                             ok = false;
                             continue;
                         };
+                        if !self.short_text(src, &lp) {
+                            ok = false;
+                            continue;
+                        }
                         match Template::compile(src, level, has_eras) {
                             Ok(t) => out[level.index()] = Some(t),
                             Err(reason) => {
@@ -2358,6 +2389,20 @@ impl Validator {
         })
     }
 
+    /// Whether `s` has at most [`MAX_TEXT_CHARS`] characters; an error at
+    /// `path` when it does not.
+    fn short_text(&mut self, s: &str, path: &str) -> bool {
+        let n = s.chars().count();
+        if n > MAX_TEXT_CHARS {
+            self.push(Error::new(
+                ErrorCode::InvalidValue,
+                path,
+                format!("the text has {n} characters; at most {MAX_TEXT_CHARS} are allowed"),
+            ));
+        }
+        n <= MAX_TEXT_CHARS
+    }
+
     /// A scheme's `eras` at `path` (ADR-0037): `year_one`, a non-empty
     /// string, and `list`, at least one era with a unique non-empty `name`,
     /// `year_one` and `first_year`, where `first_year` is at least `year_one`
@@ -2375,7 +2420,7 @@ impl Validator {
                 ));
                 return None;
             }
-            Some(s.to_owned())
+            me.short_text(s, p).then(|| s.to_owned())
         };
         let yp = join(path, "year_one");
         let year_one = self

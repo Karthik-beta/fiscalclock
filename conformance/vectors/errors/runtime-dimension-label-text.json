@@ -1,0 +1,584 @@
+{
+  "name": "runtime-dimension-label-text",
+  "description": "A valid definition at the limits for schemes and era names, with templates of 255 characters, whose label columns for 2024 hold more than 128 MiB of text: dimension and dimension_csv are INVALID_ARGUMENT at end_exclusive. The oracle adds up the bytes.",
+  "source": {
+    "kind": "errors",
+    "citation": "spec/api-v1.md, dimension (fiscalclock 0.4.0, ADR-0045); expected values computed by conformance/generators/fiscal_oracle.py",
+    "url": "https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md#error-catalogue",
+    "checked_by": "Manual reading of spec/api-v1.md, 2026-10-31; conformance/generators/fiscal_oracle.py computes each case and the generator asserts that its error code equals the one read from the spec"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 1,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "naming": {
+      "default": "s0",
+      "schemes": {
+        "s0": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s1": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s2": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s3": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s4": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s5": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s6": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s7": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s8": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s9": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s10": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s11": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s12": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s13": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s14": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s15": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s16": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s17": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s18": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s19": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s20": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s21": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s22": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s23": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s24": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s25": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s26": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s27": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s28": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s29": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s30": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        },
+        "s31": {
+          "year_number": "start",
+          "templates": {
+            "year": "{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}"
+          },
+          "eras": {
+            "year_one": "1",
+            "list": [
+              {
+                "name": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                "year_one": 1,
+                "first_year": 1
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "271f47402fc24bfa",
+        "canonical": "{\"naming\":{\"default\":\"s0\",\"schemes\":{\"s0\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s1\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s10\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s11\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s12\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s13\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s14\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s15\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s16\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s17\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s18\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s19\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s2\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s20\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s21\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s22\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s23\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s24\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s25\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s26\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s27\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s28\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s29\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s3\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s30\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s31\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s4\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s5\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s6\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s7\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s8\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"},\"s9\":{\"century_pivot\":null,\"eras\":{\"list\":[{\"first_year\":1,\"name\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"year_one\":1}],\"year_one\":\"1\"},\"offset\":0,\"templates\":{\"year\":\"{era_year}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}{era}\"},\"year_number\":\"start\"}}},\"spec_version\":1,\"subdivision\":{\"month_start_day\":1,\"quarters\":[3,3,3,3],\"type\":\"calendar_months\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"monday\"},\"year\":{\"short_month\":null,\"start\":{\"day\":1,\"month\":1},\"type\":\"fixed_date\"}}"
+      }
+    },
+    {
+      "op": "dimension",
+      "args": {
+        "start": "2024-01-01",
+        "end_exclusive": "2025-01-01"
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "end_exclusive"
+      }
+    },
+    {
+      "op": "dimension_csv",
+      "args": {
+        "start": "2024-01-01",
+        "end_exclusive": "2025-01-01"
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "end_exclusive"
+      }
+    }
+  ]
+}

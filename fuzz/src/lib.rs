@@ -34,7 +34,11 @@ fn collect(dir: &Path, out: &mut Vec<Value>) {
     for p in entries {
         if p.is_dir() {
             collect(&p, out);
-        } else if p.extension().is_some_and(|e| e == "json") {
+        } else if p.extension().is_some_and(|e| e == "json")
+            // Its dimension is over 100 MB, which an instrumented build cannot
+            // write and read back within the 10-second timeout.
+            && p.file_stem().is_some_and(|s| s != "runtime-dimension-label-text")
+        {
             let v: Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
             if let Some(d @ Value::Object(_)) = v.get("definition") {
                 out.push(d.clone());

@@ -236,7 +236,7 @@ With *n* regular periods, special period *j* is period *n* + *j*. Its `start` an
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `default` | string | yes | Name of the scheme used for coordinates and for `format` when no scheme is given. Must be a key of `schemes`, otherwise `DEFAULT_SCHEME_MISSING`. |
-| `schemes` | object | yes | One or more named schemes. Must not be empty (`INVALID_VALUE`). Scheme names match `^[a-z][a-z0-9_]{0,31}$`, otherwise `INVALID_VALUE`. |
+| `schemes` | object | yes | One to 32 named schemes; none, or more than 32, is `INVALID_VALUE` ([ADR-0045](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0045-limits-on-label-text)). Scheme names match `^[a-z][a-z0-9_]{0,31}$`, otherwise `INVALID_VALUE`. A scheme whose name is longer than 32 bytes is not read further, so no error inside it is reported. |
 
 Each scheme:
 
@@ -250,7 +250,7 @@ Each scheme:
 
 ### Templates
 
-A template is literal text with placeholders.
+A template is literal text with placeholders, at most 256 characters (Unicode code points) as written, placeholders included. A longer one is `INVALID_VALUE` and is not checked further.
 
 | Placeholder | Value | Allowed in |
 | --- | --- | --- |
@@ -280,14 +280,14 @@ Some calendars label fiscal years by era and year within the era, such as the Ja
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `year_one` | non-empty string | yes | Text that `{era_year}` writes for year 1 of an era, for example `"元"`. Write `"1"` to use the digit. |
+| `year_one` | string of 1 to 256 characters | yes | Text that `{era_year}` writes for year 1 of an era, for example `"元"`. Write `"1"` to use the digit. |
 | `list` | array of eras, at least one | yes | The eras in order. An empty list is `INVALID_VALUE`. |
 
 Each era:
 
 | Field | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `name` | non-empty string | yes | Text that `{era}` writes. Two eras with the same name are `INVALID_VALUE` at the second's `name`. |
+| `name` | string of 1 to 256 characters | yes | Text that `{era}` writes. Two eras with the same name are `INVALID_VALUE` at the second's `name`. |
 | `year_one` | integer | yes | The scheme's year number, `offset` included, whose era year is 1. |
 | `first_year` | integer | yes | The first year number, `offset` included, that the era labels. It must be `year_one` or later, and greater than the previous era's `first_year`, otherwise `INVALID_VALUE` at `first_year`. |
 

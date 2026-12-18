@@ -527,7 +527,8 @@ fn labels_not_recognised() {
 
 #[test]
 fn parse_handles_a_template_with_many_placeholders() {
-    let repeats = 200_000;
+    // 252 characters; a template has at most 256.
+    let repeats = 36;
     let mut d = fixed_date(4, 1, None, "monday", &[3, 3, 3, 3], "start");
     d["naming"]["schemes"]["fy"]["templates"]["year"] = json!("{yyyy}-".repeat(repeats));
     let label = "2024-".repeat(repeats);

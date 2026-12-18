@@ -4,9 +4,9 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Write;
 
-use crate::calendar::{FiscalCalendar, Level, Location};
+use crate::calendar::{FiscalCalendar, Level, Location, MAX_LABEL_BYTES};
 use crate::date::{Date, Weekday};
-use crate::error::Error;
+use crate::error::{Error, ErrorCode};
 use crate::json::{write_date, write_list, write_str};
 use crate::timeline::{FiscalYear, add_counts};
 
@@ -126,10 +126,13 @@ impl FiscalCalendar {
     /// range is longer than 146,097 days. `OUT_OF_RANGE` at `start`, or at
     /// `end_exclusive` for the range's last day, when that day's fiscal year is
     /// outside the supported range. An empty range returns no rows without the
-    /// range check.
+    /// range check. `INVALID_ARGUMENT` at `end_exclusive` also when the names
+    /// and labels of the label columns, over all days, exceed 128 MiB.
     pub fn dimension(&self, start: Date, end_exclusive: Date) -> Result<Vec<DimensionRow>, Error> {
         let days = self.dimension_span(start, end_exclusive)?;
         let mut rows = Vec::with_capacity(days as usize);
+        let name_bytes: usize = self.label_columns().iter().map(String::len).sum();
+        let mut label_bytes = 0;
         // The previous row's fiscal year and the counts before it. Days are
         // consecutive, so a new fiscal year follows the previous one.
         let mut previous: Option<(FiscalYear<'_>, [u32; 4])> = None;
@@ -141,10 +144,19 @@ impl FiscalCalendar {
                 None => self.timeline.counts_before(fy.key),
             };
             previous = Some((fy, base));
-            let labels = self
+            let labels: Vec<Option<String>> = self
                 .label_slots()
                 .map(|(s, l)| self.label_for(s, l, &location, &fy))
                 .collect();
+            label_bytes += name_bytes + labels.iter().flatten().map(String::len).sum::<usize>();
+            if label_bytes > MAX_LABEL_BYTES {
+                return Err(Error::new(
+                    ErrorCode::InvalidArgument,
+                    "end_exclusive",
+                    "the label columns of this range have more than 128 MiB of text",
+                )
+                .hint("split the range into shorter ones, or use fewer schemes"));
+            }
             rows.push(self.row(&fy, location, base, labels));
         }
         Ok(rows)

@@ -206,3 +206,86 @@ fn table_and_era_lists_of_the_wrong_type() {
         [(InvalidType, "naming.schemes.fy.eras.list[0]".to_string())]
     );
 }
+
+/// A 1 January calendar with `n` schemes whose year label is `template`.
+fn labelled(n: usize, template: &str, era: &str) -> Value {
+    let scheme = json!({
+        "year_number": "start",
+        "templates": {"year": template},
+        "eras": {"year_one": "1", "list": [{"name": era, "year_one": 1, "first_year": 1}]},
+    });
+    let mut d = fixed_date(1, 1, None, "monday", &[3, 3, 3, 3], "start");
+    let schemes: serde_json::Map<_, _> = (0..n)
+        .map(|i| (format!("s{i:02}"), scheme.clone()))
+        .collect();
+    d["naming"] = json!({"default": "s00", "schemes": schemes});
+    d
+}
+
+#[test]
+fn label_text_limits_count_characters_and_accept_the_limit() {
+    // 256 characters, and more than 256 bytes.
+    let template = format!("{{yyyy}}{}", "令".repeat(250));
+    let d = labelled(32, &template, &"元".repeat(256));
+    assert!(FiscalCalendar::from_json(&d.to_string()).is_ok());
+    for (d, path) in [
+        (labelled(33, "{yyyy}", "e"), "naming.schemes"),
+        (
+            labelled(1, &format!("{template}x"), "e"),
+            "naming.schemes.s00.templates.year",
+        ),
+        (
+            labelled(1, "{yyyy}", &"元".repeat(257)),
+            "naming.schemes.s00.eras.list[0].name",
+        ),
+    ] {
+        let errors = Definition::from_json(&d.to_string())
+            .unwrap_err()
+            .into_vec();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert_eq!(errors[0].code, ErrorCode::InvalidValue);
+        assert_eq!(errors[0].path, path);
+    }
+}
+
+#[test]
+fn a_dimension_writes_at_most_128_mib_of_label_text() {
+    // One day: 32 names "label_sNN_year" of 14 bytes, and 32 labels of the 4
+    // digits of the era year, 32 era names of 255 bytes and 14 more bytes.
+    // That is 32 * 8,192 bytes, so 512 days are exactly 128 MiB.
+    let c = cal(&labelled(
+        32,
+        &format!("{{era_year}}{}{}", "{era}".repeat(32), "x".repeat(14)),
+        &"e".repeat(255),
+    ));
+    let per_day = 32 * (14 + 4 + 32 * 255 + 14);
+    let fits = 512;
+    assert_eq!(fits * per_day, 128 * 1024 * 1024);
+    let start = d("2024-01-01");
+    let end = |days: usize| start.checked_add_days(days as i64).unwrap();
+    assert_eq!(c.dimension(start, end(fits)).unwrap().len(), fits);
+    let e = c.dimension(start, end(fits + 1)).unwrap_err();
+    assert_eq!(
+        (e.code, e.path.as_str()),
+        (ErrorCode::InvalidArgument, "end_exclusive")
+    );
+}
+
+#[test]
+fn errors_in_a_scheme_do_not_repeat_a_long_name() {
+    let mut d = nrf();
+    let name = "s".repeat(5_000);
+    let body: serde_json::Map<_, _> = (0..1_000).map(|i| (format!("u{i}"), json!(0))).collect();
+    d["naming"]["schemes"][&name] = Value::Object(body);
+    let out = fiscalclock::json::validate(&d.to_string());
+    assert!(out.len() < 4 * name.len(), "{} bytes", out.len());
+    // A name of 32 bytes is allowed, so its scheme is read.
+    let mut d = nrf();
+    let name = "s".repeat(32);
+    d["naming"]["schemes"][&name] = json!({"colour": "red"});
+    let out = fiscalclock::json::validate(&d.to_string());
+    assert!(
+        out.contains(&format!("naming.schemes.{name}.colour")),
+        "{out}"
+    );
+}
