@@ -56,6 +56,8 @@ A minor release starts with a release candidate, which users install only when t
 4. **Before the final release.** Install the candidate from all three registries and run the checks in issue #181: the smoke tests through each user path, `gh attestation verify --signer-workflow Karthik-beta/fiscalclock/.github/workflows/build.yml` on every file, and the registries' provenance pages. Leave at least 7 days before the final tag for the fuzzing hours and the mutation run on the candidate.
 5. **Final release.** A pull request sets the version to `0.4.0` and joins the candidates' changelog sections, and any fragments added since, into one `## [0.4.0]` section. Tag it as in step 2.
 
+Run the [verify-release workflow](.github/workflows/verify-release.yml) with the published tag to check the build attestations, the registry files and provenance, and the package smoke tests in GitHub Actions. Run it for the candidate and again after publishing the final tag.
+
 The website keeps running the last release until the final release (see "After the release").
 
 ## If a publish job fails
