@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-25
+## [0.4.0] - 2026-12-19
 
 [Upgrading from 0.3 to 0.4](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/upgrading-to-0.4.md) explains the changes to binding types, date dimension columns, and label limits. This release also adds range operations, a JSON Schema for definitions, and a CLI that exports date dimensions as CSV, Parquet, or SQL.
 
