@@ -6,6 +6,7 @@ These scripts write every file under `conformance/vectors/`. All but `pandas_vec
 
 ```sh
 python -I conformance/generators/generate.py   # rewrite all vectors
+python -I conformance/generators/cases.py      # flatten the updated vectors into cases.jsonl
 python -I conformance/generators/check.py      # CI: regenerate into a temp dir, diff, validate the schema
 ```
 

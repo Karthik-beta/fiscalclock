@@ -47,7 +47,7 @@ The [`fuzz` workflow](../.github/workflows/fuzz.yml) is started by hand (Actions
 
 ## CPU hours so far
 
-CPU hours are wall-clock time multiplied by the number of fuzzing processes. Gate D needs 24 in total, across the targets, with nothing found.
+CPU hours are wall-clock time multiplied by the number of fuzzing processes. Gate D needs 24 in total, across the targets, with nothing found. [Gate E](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap#phase-4-v04) also requires at least 8 per target on the release candidate.
 
 | Date | Where | Target | Commit | Cores | Seconds | CPU hours | Result |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -60,9 +60,14 @@ CPU hours are wall-clock time multiplied by the number of fuzzing processes. Gat
 | 6 Dec 2026 | [`fuzz.yml` run 47606242978](https://github.com/Karthik-beta/fiscalclock/actions/runs/47606242978) | `validate_json` | `701bb73` | 4 | 7227 | 8.03 | Nothing found |
 | 6 Dec 2026 | [`fuzz.yml` run 47606242978](https://github.com/Karthik-beta/fiscalclock/actions/runs/47606242978) | `validate_structured` | `701bb73` | 4 | 7204 | 8.00 | Nothing found |
 | 6 Dec 2026 | [`fuzz.yml` run 47606242978](https://github.com/Karthik-beta/fiscalclock/actions/runs/47606242978) | `parse_label` | `701bb73` | 4 | 7240 | 8.04 | Nothing found |
+| 19 Dec 2026 | [`fuzz.yml` run 50447413622](https://github.com/Karthik-beta/fiscalclock/actions/runs/50447413622/job/155657560456) | `validate_json` | `ca3bcd8` | 4 | 7531 | 8.37 | Nothing found |
+| 19 Dec 2026 | [`fuzz.yml` run 50447413622](https://github.com/Karthik-beta/fiscalclock/actions/runs/50447413622/job/155657560229) | `validate_structured` | `ca3bcd8` | 4 | 7523 | 8.36 | Nothing found |
+| 19 Dec 2026 | [`fuzz.yml` run 50447413622](https://github.com/Karthik-beta/fiscalclock/actions/runs/50447413622/job/155657560515) | `parse_label` | `ca3bcd8` | 4 | 7547 | 8.39 | Nothing found |
+| 19 Dec 2026 | [`fuzz.yml` run 50447413622](https://github.com/Karthik-beta/fiscalclock/actions/runs/50447413622/job/155657560459) | `parent_dimension` | `ca3bcd8` | 4 | 7524 | 8.36 | Nothing found |
+| 19 Dec 2026 | [`fuzz.yml` run 50447413622](https://github.com/Karthik-beta/fiscalclock/actions/runs/50447413622/job/155657560474) | `cli_args` | `ca3bcd8` | 4 | 7502 | 8.34 | Nothing found |
 
-Total: 48.19 CPU hours as of 6 Dec 2026. Run 47606242978 alone gives 24.07 over the 0.3.0 code (commit `701bb73`, with anchored subdivisions, special periods and eras), which meets Gate D's 24.
+The table totals 90.00 CPU hours as of 19 Dec 2026, rounded after summing the unrounded values. Run 47606242978 gives 24.07 over the 0.3.0 code (commit `701bb73`, with anchored subdivisions, special periods and eras), which meets Gate D. Run 50447413622 gives 41.81 over `v0.4.0-rc.3` (`ca3bcd8`) and meets Gate E's per-target and total requirements.
 
-The seconds for runs 45326630385 and 47606242978 are libFuzzer's own fuzzing time, from the last line of each job's log (`INFO: exiting: 0 time: …s`), and the cores are its `-fork=4`. Each job's last status line reports `oom/timeout/crash: 0/0/0`. The workflow's job summary also counted about 30 seconds of build in each row; from the next run it builds before it starts timing.
+The hosted rows use libFuzzer's own fuzzing time from each job's final `INFO: exiting: 0 time: …s` line and the `-fork=4` setting. Each job's last status line reports `oom/timeout/crash: 0/0/0`. The job summaries for the November and early December runs included about 30 seconds of build time. Run 50447413622 built before it started timing.
 
 The first local runs timed out on an empty input. The cause was in the harness, not in fiscalclock: reading the 377 seed definitions on the first input took longer than the ten-second limit in the instrumented build, so the targets now read them in libFuzzer's `init` step.

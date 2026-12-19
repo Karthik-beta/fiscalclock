@@ -1,26 +1,20 @@
 // SPDX-FileCopyrightText: The fiscalclock contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Runs every shared conformance vector through the npm package and writes the
+// Replays the shared conformance stream through the npm package and writes the
 // raw output of every case to target/transcripts/js.txt. The Rust and Python
 // runners write the same transcript, and CI requires the three files to be
 // identical byte for byte.
 
 import assert from "node:assert/strict";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { callJson, validateJson } from "../dist/node.js";
 
 const root = new URL("../../../", import.meta.url);
-const vectors = new URL("conformance/vectors/", root);
+const cases = new URL("conformance/cases.jsonl", root);
 const transcriptDir = new URL("target/transcripts/", root);
-
-function vectorFiles(dir, prefix = "") {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? vectorFiles(new URL(`${e.name}/`, dir), `${prefix}${e.name}/`) : e.name.endsWith(".json") ? [`${prefix}${e.name}`] : [],
-  );
-}
 
 function kind(v) {
   return v === null ? "null" : Array.isArray(v) ? "array" : typeof v;
@@ -46,9 +40,9 @@ function errorMatches(want, got) {
   return same(want.code, got.code) && same(want.path, got.path) && (!("details" in want) || same(want.details, got.details));
 }
 
-function runCase(definition, c) {
-  if (c.op === "validate") return validateJson(definition);
-  return callJson(definition, c.op, JSON.stringify(c.args));
+function runCase(c) {
+  if (c.op === "validate") return validateJson(c.definition);
+  return callJson(c.definition, c.op, c.args);
 }
 
 function checkCase(out, c) {
@@ -61,19 +55,17 @@ function checkCase(out, c) {
   return errors.length > 0 && errorMatches(want, errors[0]);
 }
 
-test("every conformance vector passes", () => {
-  const files = vectorFiles(vectors).sort();
-  assert.ok(files.length > 0, `no vectors under ${fileURLToPath(vectors)}`);
+test("every conformance case passes", () => {
+  const records = readFileSync(cases, "utf8").split("\n");
+  if (records.at(-1) === "") records.pop();
+  assert.ok(records.length > 0, `no cases in ${fileURLToPath(cases)}`);
   const lines = [];
   const failures = [];
-  for (const rel of files) {
-    const vector = JSON.parse(readFileSync(new URL(rel, vectors), "utf8"));
-    const definition = JSON.stringify(vector.definition);
-    vector.cases.forEach((c, i) => {
-      const out = runCase(definition, c);
-      lines.push(`${rel}#${i}\t${out}\n`);
-      if (!checkCase(out, c)) failures.push(`${rel}#${i}: ${c.op} ${JSON.stringify(c.args)} -> ${out.slice(0, 600)}`);
-    });
+  for (const record of records) {
+    const c = JSON.parse(record);
+    const out = runCase(c);
+    lines.push(`${c.id}\t${out}\n`);
+    if (!checkCase(out, c)) failures.push(`${c.id}: ${c.op} ${c.args} -> ${out.slice(0, 600)}`);
   }
   mkdirSync(transcriptDir, { recursive: true });
   writeFileSync(new URL("js.txt", transcriptDir), lines.join(""));

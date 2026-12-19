@@ -1,12 +1,15 @@
 # Conformance vectors
 
-This directory holds the shared test vectors that the Rust, Python and JavaScript test suites all load, so the three packages cannot drift apart. Each vector states where its expected results come from, and no expected result is produced by the fiscalclock implementation itself.
+This directory holds the shared vectors replayed by the Rust, Python and JavaScript test suites. Each vector states where its expected results come from, and no expected result is produced by the fiscalclock implementation itself.
 
 ## Layout
 
 - `vectors/<group>/<name>.json` holds the vectors. Groups: `oracle` (generated from an independent implementation or standard library), `cited` (taken from a published calendar, filing or standard, with a citation), `spec` (worked examples from the spec), `errors` (definitions and arguments that must fail with a given code). `pandas` holds week-based year bounds from pandas' `FY5253` offset, a second generator independent of `oracle`; its files have `source.kind` `oracle`.
 - `generators/` holds standard-library Python scripts that write the `oracle` vectors. They do not import fiscalclock. CI regenerates them and fails if the output differs from the committed files. `generators/pandas_vectors.py` writes the `pandas` group and needs pandas; see [generators/README.md](generators/README.md#pandas-fy5253-vectors).
 - `schema/vector.schema.json` is the JSON Schema for a vector file.
+- `cases.jsonl` flattens every vector into one JSON object per line. Each record has its relative vector path and zero-based case index as `id`, plus `definition`, `op`, `args` and the original expectation. `definition` and `args` are JSON text so every suite passes the same bytes to the core. CI regenerates the stream and compares it with the committed file, then compares the suites' raw output transcripts byte for byte.
+
+Regenerate the stream after updating any vector with `python -I conformance/generators/cases.py`.
 
 ## Vector file
 
