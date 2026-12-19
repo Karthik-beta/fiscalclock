@@ -96,8 +96,11 @@ jobs:
           python -m pip download --index-url https://pypi.org/simple --only-binary :all: --no-deps \
             -d registry-wheel "fiscalclock==$version"
           wheel=(registry-wheel/*.whl)
-          cmp "${wheel[0]}" "release-assets/${wheel[0]#registry-wheel/}"
-          python -m pip install --no-index --no-deps "${wheel[0]}"
+          attested_wheel="release-assets/${wheel[0]#registry-wheel/}"
+          cmp "${wheel[0]}" "$attested_wheel"
+          digest=$(sha256sum "$attested_wheel" | cut -d' ' -f1)
+          printf './%s --hash=sha256:%s\n' "${wheel[0]}" "$digest" > pypi-requirements.txt
+          python -m pip install --no-index --no-deps --require-hashes -r pypi-requirements.txt
           python -I scripts/smoke.py
         env:
           VERSION: ${{ steps.release.outputs.version }}
