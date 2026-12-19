@@ -3,8 +3,8 @@
 """CI check: regenerate into a temporary directory, compare with the committed vectors, validate the schema.
 
 Usage: python -I conformance/generators/check.py
-Exit status 0 when the committed vectors equal a fresh generation and every file matches
-conformance/schema/vector.schema.json; 1 otherwise.
+Exit status 0 when the committed vectors equal a fresh generation, every file matches
+conformance/schema/vector.schema.json, and the shared stream matches the vectors; 1 otherwise.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import cases  # noqa: E402
 import generate  # noqa: E402
 import schema_check  # noqa: E402
 from vectorlib import GROUPS  # noqa: E402
@@ -52,6 +53,8 @@ def main() -> int:
                 problems.append(f"{group}/{path.name}: source.kind is not {group!r}")
             if doc.get("name") != path.stem:
                 problems.append(f"{group}/{path.name}: name does not match file name")
+    if not cases.is_current():
+        problems.append(cases.STALE)
     for p in problems:
         print(p)
     print(f"checked {count} vector files: {'OK' if not problems else f'{len(problems)} problem(s)'}")

@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: The fiscalclock contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Runs every shared conformance vector under `conformance/vectors/` through
-//! the JSON API that the bindings wrap, and writes the raw output of every
-//! case to `target/transcripts/rust.txt`. The Python and JavaScript runners
+//! Replays `conformance/cases.jsonl` through the JSON API that the bindings
+//! wrap and writes each raw output to `target/transcripts/rust.txt`.
+//! The Python and JavaScript runners
 //! write the same transcript, and CI requires the three files to be identical.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -41,12 +42,11 @@ fn error_matches(want: &Value, got: &Value) -> bool {
         && want.get("details").is_none_or(|d| *d == got["details"])
 }
 
-fn run_case(definition: &str, case: &Value) -> String {
-    let op = case["op"].as_str().unwrap();
+fn run_case(definition: &str, op: &str, args: &str) -> String {
     if op == "validate" {
         json::validate(definition)
     } else {
-        json::call(definition, op, &case["args"].to_string())
+        json::call(definition, op, args)
     }
 }
 
@@ -78,51 +78,42 @@ fn check_case(out: String, case: &Value) -> Result<(), String> {
 
 #[test]
 fn every_conformance_vector_passes() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/vectors");
-    let mut files = Vec::new();
-    vector_files(&root, &mut files);
-    files.sort();
-    assert!(!files.is_empty(), "no vectors under {}", root.display());
-    let (mut cases, mut failures, mut disputed_failing) = (0, Vec::new(), Vec::new());
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let stream = fs::read_to_string(root.join("conformance/cases.jsonl")).unwrap();
+    assert!(!stream.is_empty(), "no cases in conformance/cases.jsonl");
+    let mut failures = Vec::new();
+    let mut disputed = BTreeMap::new();
     let mut transcript = String::new();
-    for file in &files {
-        let rel = file
-            .strip_prefix(&root)
-            .unwrap()
-            .to_string_lossy()
-            .replace('\\', "/");
-        let vector: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
-        let definition = vector["definition"].to_string();
-        let mut file_failures = Vec::new();
-        for (i, case) in vector["cases"].as_array().unwrap().iter().enumerate() {
-            cases += 1;
-            let out = run_case(&definition, case);
-            transcript.push_str(&format!("{rel}#{i}\t{out}\n"));
-            if let Err(e) = check_case(out, case) {
-                file_failures.push(e);
-            }
-        }
-        let disputed = DISPUTED.iter().any(|(f, _)| *f == rel);
-        match (disputed, file_failures.is_empty()) {
-            (true, false) => disputed_failing.push(rel),
-            (true, true) => failures.push(format!(
-                "{rel}: listed as disputed but now passes; remove it from DISPUTED"
-            )),
-            (false, false) => failures.push(format!(
-                "{rel}: {} failing case(s), first: {}",
-                file_failures.len(),
-                file_failures[0]
-            )),
-            (false, true) => {}
+    for line in stream.lines() {
+        let case: Value = serde_json::from_str(line).unwrap();
+        let id = case["id"].as_str().unwrap();
+        let (file, _) = id.rsplit_once('#').unwrap();
+        let out = run_case(
+            case["definition"].as_str().unwrap(),
+            case["op"].as_str().unwrap(),
+            case["args"].as_str().unwrap(),
+        );
+        transcript.push_str(&format!("{id}\t{out}\n"));
+        let result = check_case(out, &case);
+        if let Some(&(name, _)) = DISPUTED.iter().find(|(name, _)| *name == file) {
+            *disputed.entry(name).or_insert(false) |= result.is_err();
+        } else if let Err(error) = result {
+            failures.push(format!("{id}: {error}"));
         }
     }
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/transcripts");
+    for (file, still_fails) in disputed {
+        if still_fails {
+            eprintln!("disputed and still failing: {file}");
+        } else {
+            failures.push(format!(
+                "{file}: listed as disputed but now passes; remove it from DISPUTED"
+            ));
+        }
+    }
+    let dir = root.join("target/transcripts");
     fs::create_dir_all(&dir).unwrap();
     fs::write(dir.join("rust.txt"), transcript).unwrap();
-    eprintln!(
-        "conformance: {} files, {cases} cases; disputed and still failing: {disputed_failing:?}",
-        files.len()
-    );
+    eprintln!("conformance: {} cases", stream.lines().count());
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
@@ -199,7 +190,9 @@ fn previous_release_vectors() {
         for (i, case) in vector["cases"].as_array().unwrap().iter().enumerate() {
             cases += 1;
             let id = format!("{rel}#{i}");
-            if let Err(e) = check_case(run_case(&definition, case), case) {
+            let op = case["op"].as_str().unwrap();
+            let out = run_case(&definition, op, &case["args"].to_string());
+            if let Err(e) = check_case(out, case) {
                 differ.push(id.clone());
                 if !listed.contains(&id.as_str()) {
                     unlisted.push(format!("{id}: {e}"));

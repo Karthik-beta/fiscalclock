@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: The fiscalclock contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Runs every shared conformance vector through the Python package.
+"""Replays the shared conformance stream through the Python package.
 
 It also writes the raw output of every case to ``target/transcripts/python.txt``.
 The Rust and JavaScript runners write the same transcript, and CI requires the
@@ -14,7 +14,7 @@ from pathlib import Path
 import fiscalclock
 
 ROOT = Path(__file__).resolve().parents[3]
-VECTORS = ROOT / "conformance" / "vectors"
+CASES = ROOT / "conformance" / "cases.jsonl"
 TRANSCRIPT = ROOT / "target" / "transcripts" / "python.txt"
 
 
@@ -43,11 +43,10 @@ def error_matches(want, got):
     )
 
 
-def run_case(definition, case):
+def run_case(case):
     if case["op"] == "validate":
-        return fiscalclock.validate_json(definition)
-    args = json.dumps(case["args"], ensure_ascii=False, separators=(",", ":"))
-    return fiscalclock.call_json(definition, case["op"], args)
+        return fiscalclock.validate_json(case["definition"])
+    return fiscalclock.call_json(case["definition"], case["op"], case["args"])
 
 
 def check_case(out, case):
@@ -64,24 +63,20 @@ def check_case(out, case):
 
 
 class Conformance(unittest.TestCase):
-    def test_every_vector_passes(self):
-        files = sorted(VECTORS.rglob("*.json"), key=lambda p: p.relative_to(VECTORS).as_posix())
-        self.assertTrue(files, f"no vectors under {VECTORS}")
-        lines, failures, cases = [], [], 0
-        for path in files:
-            rel = path.relative_to(VECTORS).as_posix()
-            vector = json.loads(path.read_text(encoding="utf-8"))
-            definition = json.dumps(vector["definition"], ensure_ascii=False, separators=(",", ":"))
-            for i, case in enumerate(vector["cases"]):
-                cases += 1
-                out = run_case(definition, case)
-                lines.append(f"{rel}#{i}\t{out}\n")
+    def test_every_case_passes(self):
+        lines, failures = [], []
+        with CASES.open(encoding="utf-8") as stream:
+            for line in stream:
+                case = json.loads(line)
+                out = run_case(case)
+                lines.append(f"{case['id']}\t{out}\n")
                 if not check_case(out, case):
-                    failures.append(f"{rel}#{i}: {case['op']} {json.dumps(case.get('args'))} -> {out[:600]}")
+                    failures.append(f"{case['id']}: {case['op']} {case['args']} -> {out[:600]}")
+        self.assertTrue(lines, f"no cases in {CASES}")
         TRANSCRIPT.parent.mkdir(parents=True, exist_ok=True)
         with open(TRANSCRIPT, "w", encoding="utf-8", newline="\n") as f:
             f.writelines(lines)
-        self.assertEqual(failures, [], f"{len(failures)} of {cases} cases failed")
+        self.assertEqual(failures, [], f"{len(failures)} of {len(lines)} cases failed")
 
 
 if __name__ == "__main__":
