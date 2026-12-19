@@ -461,9 +461,10 @@ jobs:
 
   # Test coverage of the core, which the OpenSSF Best Practices Gold answers
   # cite. Branch coverage needs nightly Rust, so this uses the fuzz job's dated
-  # nightly. The floors are the coverage of the 0.4.0-rc.2 release commit on
-  # 13 Dec 2026 (99.09% of lines, 95.34% of branches) rounded down; raise them
-  # when coverage rises.
+  # nightly. The line and region floors are the 0.4.0-rc.3 measurements
+  # (99.10% of lines, 98.40% of regions) rounded down, as ADR-0040 requires.
+  # Measurement: https://github.com/Karthik-beta/fiscalclock/actions/runs/50447747789
+  # Keep the 95% branch floor set from 0.4.0-rc.2 and raise floors when coverage rises.
   coverage:
     needs: changes
     if: needs.changes.outputs.packages == 'true'
@@ -473,6 +474,7 @@ jobs:
       id-token: write # Codecov upload with GitHub OIDC; no stored token
     env:
       MIN_LINES: "99"
+      MIN_REGIONS: "98"
       MIN_BRANCHES: "95"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -483,19 +485,23 @@ jobs:
       - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
           tool: cargo-llvm-cov@0.9.4
-      - name: Line and branch coverage of crates/core
-        run: cargo +"$FUZZ_NIGHTLY" llvm-cov -p fiscalclock --locked --branch --json --summary-only --output-path coverage.json
-      - name: Coverage is at or above the floors
+      - name: Check line and region coverage of crates/core
+        run: >-
+          cargo +"$FUZZ_NIGHTLY" llvm-cov -p fiscalclock --locked --branch --json --summary-only
+          --output-path coverage.json --fail-under-lines "$MIN_LINES" --fail-under-regions "$MIN_REGIONS"
+      - name: Report coverage and check the branch floor
         run: |
           python3 -I - <<'EOF'
           import json, os
-          totals = json.load(open("coverage.json"))["data"][0]["totals"]
-          lines, branches = totals["lines"]["percent"], totals["branches"]["percent"]
-          summary = f"crates/core coverage: {lines:.2f}% of lines, {branches:.2f}% of branches"
+          with open("coverage.json") as f:
+              totals = json.load(f)["data"][0]["totals"]
+          lines = totals["lines"]["percent"]
+          regions = totals["regions"]["percent"]
+          branches = totals["branches"]["percent"]
+          summary = f"crates/core coverage: {lines:.2f}% of lines, {regions:.2f}% of regions, {branches:.2f}% of branches"
           print(summary)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
               print(summary, file=f)
-          assert lines >= float(os.environ["MIN_LINES"]), f"line coverage below {os.environ['MIN_LINES']}%"
           assert branches >= float(os.environ["MIN_BRANCHES"]), f"branch coverage below {os.environ['MIN_BRANCHES']}%"
           EOF
       # The README badge shows main's coverage, so only pushes to main upload;
