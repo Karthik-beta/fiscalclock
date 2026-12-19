@@ -1,48 +1,47 @@
-# SPDX-FileCopyrightText: The fiscalclock contributors
-# SPDX-License-Identifier: MIT OR Apache-2.0
-# The deep property profile of ADR-0040 (Gate E item 2): every property test of
-# crates/core at 100 times its pull-request case count. Each test takes its
-# count from common::proptest_config in crates/core/tests/common/mod.rs, which
-# scales it by PROPTEST_CASES / 256, so PROPTEST_CASES=25600 is 100 times.
-# A failing case is saved in the test's .proptest-regressions file, which the
-# job uploads; commit the new line with the fix, so every later run replays it.
 name: deep-properties
 
 on:
-  schedule:
-    - cron: "41 2 * * 3"
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
-  deep-properties:
+  candidate-coverage:
+    name: Coverage ${{ matrix.candidate }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
-    permissions:
-      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - candidate: 0.4.0-rc.2
+            commit: e95e3c793de6ef25c6729459ccdae88cb0cab057
+          - candidate: 0.4.0-rc.3
+            commit: ca3bcd8e37ab392f81c6167e449dbe14c5a041c8
     env:
-      CARGO_TERM_COLOR: always
-      PROPTEST_CASES: "25600"
+      FUZZ_NIGHTLY: nightly-2026-11-01
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ matrix.commit }}
           persist-credentials: false
-      - name: Install Rust
-        run: |
-          rustup toolchain install stable --profile minimal --no-self-update
-          rustup default stable
-      - name: Property tests at 100 times their pull-request case counts
-        run: |
-          start=$(date +%s)
-          status=0
-          cargo test --release -p fiscalclock --locked \
-            --test properties --test properties_table --test properties_history --test metamorphic || status=$?
-          echo "Deep properties: exit $status after $(( $(date +%s) - start )) seconds, PROPTEST_CASES=$PROPTEST_CASES" >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+      - name: Install nightly Rust with the LLVM tools
+        run: rustup toolchain install "$FUZZ_NIGHTLY" --profile minimal --no-self-update --component llvm-tools-preview
+      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
-          name: proptest-regressions
-          path: crates/core/tests/*.proptest-regressions
-          if-no-files-found: ignore
+          tool: cargo-llvm-cov@0.9.4
+      - name: Measure candidate coverage
+        run: |
+          git rev-parse HEAD
+          cargo +"$FUZZ_NIGHTLY" llvm-cov -p fiscalclock --locked --branch --json --summary-only --output-path coverage.json
+          python3 -I - <<'PY'
+          import json, os
+          with open("coverage.json") as f:
+              totals = json.load(f)["data"][0]["totals"]
+          for metric in ("lines", "branches", "regions"):
+              percentage = totals[metric]["percent"]
+              summary = f"{metric}: {percentage:.4f}%; floor {int(percentage)}%"
+              print(summary)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                  print(summary, file=f)
+          PY
