@@ -8,6 +8,6 @@ edition = "2024"
 publish = false
 
 [dependencies]
-fiscalclock = "=0.4.0-rc.2"
+fiscalclock = "=0.4.0"
 
 [workspace]
