@@ -54,7 +54,8 @@ export type ErrorCode =
   | "SCHEME_NOT_FOUND"
   | "TEMPLATE_MISSING"
   | "LABEL_NOT_RECOGNISED"
-  | "AMBIGUOUS_LABEL";
+  | "AMBIGUOUS_LABEL"
+  | "INTERNAL";
 
 /** A fiscal period: the half-open interval `[start, end_exclusive)`. Dates are ISO `YYYY-MM-DD` strings. */
 export interface Period {

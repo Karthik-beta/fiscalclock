@@ -95,6 +95,8 @@ pub enum ErrorCode {
     LabelNotRecognised,
     /// More than one period matches the label.
     AmbiguousLabel,
+    /// The C ABI caught an unwinding panic.
+    Internal,
 }
 
 impl ErrorCode {
@@ -137,6 +139,7 @@ impl ErrorCode {
             ErrorCode::TemplateMissing => "TEMPLATE_MISSING",
             ErrorCode::LabelNotRecognised => "LABEL_NOT_RECOGNISED",
             ErrorCode::AmbiguousLabel => "AMBIGUOUS_LABEL",
+            ErrorCode::Internal => "INTERNAL",
         }
     }
 }

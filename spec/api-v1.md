@@ -97,6 +97,7 @@ Paths for common errors:
 | `INVALID_ARGUMENT` for a missing argument, or one of the wrong JSON type | The argument's name |
 | `INVALID_ARGUMENT` for an unknown operation name | `op` |
 | `INVALID_ARGUMENT` when the arguments are not a JSON object, or repeat a key | `""` (empty string) |
+| `INVALID_ARGUMENT` at the C ABI boundary for a NULL input pointer or invalid UTF-8 | `""` (empty string) |
 
 When validation finds a `MAJORITY_TIE` in a scheme, it does not also report `YEAR_NUMBER_COLLISION` for that scheme.
 
@@ -244,3 +245,4 @@ In JSON each row is an object with those keys in that order. CSV output follows 
 | `ERA_NOT_DEFINED` | format | The template has `{era}`, and no era of the scheme labels the period's fiscal year, because its number is before the first era's `first_year` ([Eras](definition-v1.md#eras)). |
 | `LABEL_NOT_RECOGNISED` | parse | No template matches the label. |
 | `AMBIGUOUS_LABEL` | parse | More than one period matches; candidates in `details`. |
+| `INTERNAL` | C ABI | An unwinding panic was caught at the C ABI boundary. |
