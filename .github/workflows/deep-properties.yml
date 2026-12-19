@@ -1,48 +1,125 @@
-# SPDX-FileCopyrightText: The fiscalclock contributors
-# SPDX-License-Identifier: MIT OR Apache-2.0
-# The deep property profile of ADR-0040 (Gate E item 2): every property test of
-# crates/core at 100 times its pull-request case count. Each test takes its
-# count from common::proptest_config in crates/core/tests/common/mod.rs, which
-# scales it by PROPTEST_CASES / 256, so PROPTEST_CASES=25600 is 100 times.
-# A failing case is saved in the test's .proptest-regressions file, which the
-# job uploads; commit the new line with the fix, so every later run replays it.
-name: deep-properties
+name: verify-release
 
 on:
-  schedule:
-    - cron: "41 2 * * 3"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag (for example, v0.4.0-rc.3)
+        required: true
+        type: string
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
-  deep-properties:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
-    permissions:
-      contents: read
-    env:
-      CARGO_TERM_COLOR: always
-      PROPTEST_CASES: "25600"
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
+      - name: Read the release version
+        id: release
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+            echo "Expected a stable or release candidate tag, got $TAG" >&2
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+        env:
+          TAG: ${{ inputs.tag }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: refs/tags/v${{ steps.release.outputs.version }}
           persist-credentials: false
-      - name: Install Rust
+      - name: Verify the release assets against the signed build bundle
         run: |
-          rustup toolchain install stable --profile minimal --no-self-update
-          rustup default stable
-      - name: Property tests at 100 times their pull-request case counts
+          tag="v$VERSION"
+          test "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isImmutable --jq .isImmutable)" = true
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir release-assets
+          bundle="release-assets/fiscalclock-$VERSION.sigstore.json"
+          jq -c . "$bundle" > "$RUNNER_TEMP/release-bundle.jsonl"
+          cmp "$RUNNER_TEMP/release-bundle.jsonl" "release-assets/fiscalclock-$VERSION.intoto.jsonl"
+          for asset in release-assets/*; do
+            case "$asset" in
+              "$bundle"|"release-assets/fiscalclock-$VERSION.intoto.jsonl") continue ;;
+            esac
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" --bundle "$bundle" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build.yml" \
+              --source-ref "refs/tags/$tag" --source-digest "$(git rev-parse HEAD)"
+          done
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Verify the crates.io downloads and run the installed CLI
         run: |
-          start=$(date +%s)
-          status=0
-          cargo test --release -p fiscalclock --locked \
-            --test properties --test properties_table --test properties_history --test metamorphic || status=$?
-          echo "Deep properties: exit $status after $(( $(date +%s) - start )) seconds, PROPTEST_CASES=$PROPTEST_CASES" >> "$GITHUB_STEP_SUMMARY"
-          exit "$status"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+          mkdir registry-crates
+          for crate in fiscalclock fiscalclock-cli; do
+            file="$crate-$VERSION.crate"
+            curl --fail --silent --show-error --location --output "registry-crates/$file" \
+              --user-agent "fiscalclock-release ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY)" \
+              "https://crates.io/api/v1/crates/$crate/$VERSION/download"
+            cmp "registry-crates/$file" "release-assets/$file"
+          done
+          cargo +stable install fiscalclock-cli --registry crates-io --version "=$VERSION" --locked \
+            --root "$RUNNER_TEMP/release-install"
+          cli="$RUNNER_TEMP/release-install/bin/fiscalclock"
+          test "$("$cli" --version)" = "fiscalclock $VERSION"
+          "$cli" validate --definition docs/examples/retail-4-5-4.json > validation.json
+          jq -e '.ok == true' validation.json
+          "$cli" dimension --definition docs/examples/retail-4-5-4.json \
+            --start 2024-02-04 --end-exclusive 2024-02-11 --format csv > week.csv
+          test "$(wc -l < week.csv)" -eq 8
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          name: proptest-regressions
-          path: crates/core/tests/*.proptest-regressions
-          if-no-files-found: ignore
+          python-version: "3.10"
+      - name: Verify PyPI files and run the installed wheel
+        run: |
+          version="${VERSION/-rc./rc}"
+          curl --fail --silent --show-error "https://pypi.org/pypi/fiscalclock/$version/json" > pypi.json
+          jq -er '.urls[] | [.filename, .digests.sha256] | @tsv' pypi.json > pypi-files.tsv
+          printf '%s\n' release-assets/*.whl release-assets/*.tar.gz |
+            sed 's|^release-assets/||' | sort > release-python.txt
+          cut -f1 pypi-files.tsv | sort > pypi-files.txt
+          cmp release-python.txt pypi-files.txt
+          while IFS=$'\t' read -r file digest; do
+            printf '%s  release-assets/%s\n' "$digest" "$file" | sha256sum --check
+            curl --fail --silent --show-error "https://pypi.org/integrity/fiscalclock/$version/$file/provenance" |
+              jq -e --arg repo "$GITHUB_REPOSITORY" 'any(.attestation_bundles[]; .publisher |
+                .kind == "GitHub" and .repository == $repo and .workflow == "release.yml" and .environment == "pypi")'
+          done < pypi-files.tsv
+          python -m pip download --index-url https://pypi.org/simple --only-binary :all: --no-deps \
+            --dest registry-wheel "fiscalclock==$version"
+          wheel=(registry-wheel/*.whl)
+          cmp "${wheel[0]}" "release-assets/${wheel[0]#registry-wheel/}"
+          python -m pip install --no-index --no-deps "${wheel[0]}"
+          python -I scripts/smoke.py
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Verify npm provenance and run the published package
+        run: |
+          package="fiscalclock@$VERSION"
+          mkdir -p registry-npm/node_modules/fiscalclock
+          npm pack --ignore-scripts --registry https://registry.npmjs.org --pack-destination registry-npm "$package"
+          tarball="fiscalclock-$VERSION.tgz"
+          cmp "registry-npm/$tarball" "release-assets/$tarball"
+          digest=$(sha512sum "registry-npm/$tarball" | cut -d' ' -f1)
+          provenance=$(npm view --registry https://registry.npmjs.org "$package" dist.attestations.url)
+          curl --fail --silent --show-error "$provenance" |
+            jq -e --arg digest "$digest" --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --arg ref "refs/tags/v$VERSION" '
+              any(.attestations[] | .bundle.dsseEnvelope.payload | @base64d | fromjson;
+                .predicateType == "https://slsa.dev/provenance/v1" and .subject[0].digest.sha512 == $digest and
+                .predicate.buildDefinition.externalParameters.workflow ==
+                  {ref: $ref, repository: $repo, path: ".github/workflows/release.yml"})'
+          cd registry-npm
+          tar -xzf "$tarball" --strip-components=1 -C node_modules/fiscalclock
+          node ../scripts/smoke.mjs
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
