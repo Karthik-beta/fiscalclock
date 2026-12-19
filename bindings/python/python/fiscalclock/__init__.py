@@ -87,6 +87,7 @@ ErrorCode = Literal[
     "TEMPLATE_MISSING",
     "LABEL_NOT_RECOGNISED",
     "AMBIGUOUS_LABEL",
+    "INTERNAL",
 ]
 """A stable error code from the catalogue in ``spec/api-v1.md``."""
 
