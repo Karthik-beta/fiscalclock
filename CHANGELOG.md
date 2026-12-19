@@ -6,18 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.4.0-rc.3] - 2026-12-18
+## [0.4.0] - 2026-12-25
 
-Release candidate 0.4.0-rc.3, with two security fixes since `0.4.0-rc.2`. One of them breaks definitions over the new limits. [Upgrading from 0.3 to 0.4](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/upgrading-to-0.4.md) shows the code to change. The [release checklist](https://github.com/Karthik-beta/fiscalclock/blob/main/RELEASING.md#release-candidates) requires at least seven days of testing before the final tag.
-
-### Security
-
-- **Breaking:** limits on label text, so that a small definition cannot ask for an unbounded amount of memory (`GHSA-rqww-72rq-4gqh`, [ADR-0045](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0045-limits-on-label-text)). A label template, an era `name` and `eras.year_one` have at most 256 characters, and `naming.schemes` at most 32 schemes; more is `INVALID_VALUE`. `dimension` and `dimension_csv` return `INVALID_ARGUMENT` at `end_exclusive` when the names and labels of the label columns exceed 128 MiB over the range. A scheme whose name is longer than 32 bytes is not read further, so the errors inside it are no longer reported. No result of a definition and range within the limits changes.
-- `fiscalclock dimension --format sql` now stops with exit 2 when a label contains a backslash. In MySQL and MariaDB, unless `NO_BACKSLASH_ESCAPES` is set, a backslash in a label could end the SQL string early, so a crafted definition could add its own SQL statements to the export (`GHSA-v24f-wvfx-9523`).
-
-## [0.4.0-rc.2] - 2026-12-13
-
-A release candidate for 0.4.0 (the first published: the `v0.4.0-rc.1` tag started no release, because the release workflow did not yet match candidate tags), with two breaking changes: new `dimension` columns, and closed types in the npm and Python packages. [Upgrading from 0.3 to 0.4](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/upgrading-to-0.4.md) shows the code to change. The final 0.4.0 follows at least 7 days after this candidate ([RELEASING.md](https://github.com/Karthik-beta/fiscalclock/blob/main/RELEASING.md#release-candidates)).
+[Upgrading from 0.3 to 0.4](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/upgrading-to-0.4.md) explains the changes to binding types, date dimension columns, and label limits. This release also adds range operations, a JSON Schema for definitions, and a CLI that exports date dimensions as CSV, Parquet, or SQL.
 
 ### Added
 
@@ -37,7 +28,7 @@ A release candidate for 0.4.0 (the first published: the `v0.4.0-rc.1` tag starte
 - Written versioning and support policies in [GOVERNANCE.md](https://github.com/Karthik-beta/fiscalclock/blob/main/GOVERNANCE.md#versioning-and-support): stability before 1.0, the minimum supported Rust, Python and Node.js versions, and deprecation ([#179](https://github.com/Karthik-beta/fiscalclock/issues/179)).
 - The 0.4 quality-track checks in CI that [ADR-0039](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0039-interoperability-release-and-quality-track) adds: cargo-semver-checks on pull requests that change the core, against their base commit, cargo-deny with the dependency policy in `deny.toml`, a report-only benchmark job (`bench/`), and a size budget for the npm tarball and its `.wasm` ([RELEASING.md](https://github.com/Karthik-beta/fiscalclock/blob/main/RELEASING.md#npm-size-budget), [#179](https://github.com/Karthik-beta/fiscalclock/issues/179)).
 - Release candidates: a tag such as `v0.4.0-rc.1` publishes to npm under the `next` dist-tag and creates a GitHub pre-release, and `scripts/check_versions.py` accepts Python's `0.4.0rc1` spelling. [RELEASING.md](https://github.com/Karthik-beta/fiscalclock/blob/main/RELEASING.md#release-candidates) gives the steps.
-- An upgrade guide from 0.3 to 0.4, `docs/upgrading-to-0.4.md`: the two breaking changes, with Python and TypeScript code before and after.
+- An upgrade guide from 0.3 to 0.4, `docs/upgrading-to-0.4.md`: the breaking changes, with Python and TypeScript code before and after.
 
 ### Changed
 
@@ -48,6 +39,8 @@ A release candidate for 0.4.0 (the first published: the `v0.4.0-rc.1` tag starte
 ### Security
 
 - The Rust core requires `serde_json` 1.0.157 or later, which fixes [RUSTSEC-2026-0650](https://osv.dev/RUSTSEC-2026-0650) (a crafted input could get past the parser's nesting limit and overflow the stack), [RUSTSEC-2026-0649](https://osv.dev/RUSTSEC-2026-0649) and [RUSTSEC-2026-0659](https://osv.dev/RUSTSEC-2026-0659). fiscalclock parses user-supplied JSON with `serde_json`; whether these could be reached through its own parser was not checked. The Cargo lock files of the workspace, the fuzz targets and the website examples use 1.0.157.
+- **Breaking:** limits on label text, so that a small definition cannot ask for an unbounded amount of memory (`GHSA-rqww-72rq-4gqh`, [ADR-0045](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0045-limits-on-label-text)). A label template, an era `name` and `eras.year_one` have at most 256 characters, and `naming.schemes` at most 32 schemes; more is `INVALID_VALUE`. `dimension` and `dimension_csv` return `INVALID_ARGUMENT` at `end_exclusive` when the names and labels of the label columns exceed 128 MiB over the range. A scheme whose name is longer than 32 bytes is not read further, so the errors inside it are no longer reported. No result of a definition and range within the limits changes.
+- `fiscalclock dimension --format sql` now stops with exit 2 when a label contains a backslash. In MySQL and MariaDB, unless `NO_BACKSLASH_ESCAPES` is set, a backslash in a label could end the SQL string early, so a crafted definition could add its own SQL statements to the export (`GHSA-v24f-wvfx-9523`).
 
 ## [0.3.0] - 2026-12-06
 
@@ -128,9 +121,8 @@ A release candidate for 0.4.0 (the first published: the `v0.4.0-rc.1` tag starte
 - Python package `fiscalclock` (CPython 3.10 and later, and free-threaded CPython 3.14) and npm package `fiscalclock` (Node.js 22 and later, and browsers), both returning the Rust core's JSON byte for byte.
 - Conformance vectors from independent generators and cited sources, shared by all three packages.
 
-[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.4.0-rc.3...HEAD
-[0.4.0-rc.3]: https://github.com/Karthik-beta/fiscalclock/compare/v0.4.0-rc.2...v0.4.0-rc.3
-[0.4.0-rc.2]: https://github.com/Karthik-beta/fiscalclock/compare/v0.3.0...v0.4.0-rc.2
+[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.1.0
