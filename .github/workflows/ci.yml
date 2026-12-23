@@ -35,6 +35,7 @@ jobs:
     outputs:
       packages: ${{ steps.diff.outputs.packages }}
       core: ${{ steps.diff.outputs.core }}
+      dbt: ${{ steps.diff.outputs.dbt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +48,7 @@ jobs:
           # The semver job compares with a pull request's title, so it runs
           # only on pull requests.
           core=false
+          dbt=true
           if [ "$EVENT" = pull_request ]; then
             # HEAD is the pull request merged into its base, HEAD^1 the base.
             changed=$(git diff --name-only HEAD^1 HEAD)
@@ -56,14 +58,20 @@ jobs:
             if grep -qE '^(crates/core/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
               core=true
             fi
+            # The dbt job runs a released fiscalclock, so the core is not read.
+            if ! grep -qE '^(integrations/dbt/|conformance/vectors/cited/(nrf-53-week-years|apple-10q-2023-12-30|vishay-10q-quarter-ends)\.json$|docs/examples/4-4-5\.json$|\.github/requirements/dbt\.txt$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+              dbt=false
+            fi
           fi
           {
             echo "packages=$packages"
             echo "core=$core"
+            echo "dbt=$dbt"
           } >> "$GITHUB_OUTPUT"
           {
             echo "Package jobs run: $packages"
             echo "Semver check runs: $core"
+            echo "dbt job runs: $dbt"
           } >> "$GITHUB_STEP_SUMMARY"
         env:
           EVENT: ${{ github.event_name }}
@@ -548,17 +556,38 @@ jobs:
       - name: Every source file has a copyright line and an SPDX licence identifier
         run: python3 -I scripts/check_headers.py
 
+  # The dbt package (ADR-0051): on DuckDB, its table equals `dimension`.
+  dbt:
+    needs: changes
+    if: needs.changes.outputs.dbt == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --require-hashes -r .github/requirements/dbt.txt
+      - name: The package builds, and its table equals dimension
+        run: python -I integrations/dbt/integration_tests/check.py
+
   # One stable name for a ruleset to require. A skipped job counts as passing
   # for a required check, so requiring identical-output alone would let a
   # failed python or js job through. A skipped job passes here only when the
-  # changes job decided to skip the package jobs.
+  # changes job decided to skip the package jobs, or, for dbt, the dbt job.
   ci-passed:
     if: always()
-    needs: [changes, rust, cli, msrv, semver, deny, bench, python, js, identical-output, fuzz, coverage, dependency-review, consistency]
+    needs: [changes, rust, cli, msrv, semver, deny, bench, python, js, identical-output, fuzz, coverage, dependency-review, consistency, dbt]
     runs-on: ubuntu-24.04
     steps:
       - name: Every ci job passed
         run: |
+          if [ "$DBT_RESULT" != skipped ] || [ "$DBT" != false ]; then
+            test "$DBT_RESULT" = success
+          fi
           for result in $RESULTS; do
             if [ "$result" = skipped ] && [ "$PACKAGES" = false ]; then
               continue
@@ -566,5 +595,12 @@ jobs:
             test "$result" = success
           done
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          # Every job but dbt, which has its own condition.
+          RESULTS: >-
+            ${{ needs.changes.result }} ${{ needs.rust.result }} ${{ needs.cli.result }} ${{ needs.msrv.result }}
+            ${{ needs.semver.result }} ${{ needs.deny.result }} ${{ needs.bench.result }} ${{ needs.python.result }}
+            ${{ needs.js.result }} ${{ needs.identical-output.result }} ${{ needs.fuzz.result }}
+            ${{ needs.coverage.result }} ${{ needs.dependency-review.result }} ${{ needs.consistency.result }}
+          DBT_RESULT: ${{ needs.dbt.result }}
+          DBT: ${{ needs.changes.outputs.dbt }}
           PACKAGES: ${{ needs.changes.outputs.packages }}

@@ -24,6 +24,7 @@ The source of truth for behaviour is the [PDR](https://github.com/Karthik-beta/f
 | `spec/` | The normative definition format and API contract. | Implementation notes. |
 | `conformance/` | Shared vectors loaded by every test suite, their JSON Schema, and the independent generators. | Expected values produced by running fiscalclock. |
 | `research/verification/` | Standard-library scripts that reproduce claims made in prose, and their committed output. | Library code. |
+| `integrations/dbt/` | The dbt package: a model and macros over a date dimension that fiscalclock exported, and its integration test. | Calendar arithmetic in SQL or Jinja; named calendars. |
 | `docs/` | User documentation and the cookbook of example definitions, including `docs/examples/`, the illustrative definitions the website shows and its code examples read. | Normative rules (those go in `spec/`). |
 | `website/` | The documentation site at `https://fiscalclock.karthik.nz`: its pages, the code of its examples with their expected output, and its tests. | Calendar logic; example definitions (those go in `docs/`); hand edits to the files its scripts copy or generate. |
 | `.github/` | Workflows, their zizmor config, issue and discussion forms, templates, Dependabot config. | Secrets. |
@@ -106,6 +107,7 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 | `research/`, `scripts/` | `evidence docs workflows` |
 | `spec/`, `CHANGELOG.md`, `changelog.d/` | `docs website evidence` |
 | `website/`, `docs/examples/`, `design/tokens/generated/`, `assets/brand/` | `website` |
+| `integrations/dbt/` | `docs`, and the dbt commands below |
 | Any other Markdown, MDX, YAML or TOML | `docs` |
 | `.github/` | `workflows docs` |
 
@@ -164,6 +166,13 @@ npm package (needs `wasm-bindgen-cli` at the version pinned in `bindings/js/Carg
 
 ```sh
 cd bindings/js && npm ci && npm run build && npm test && npm run typecheck
+```
+
+dbt package (in a virtual environment; the test runs a released fiscalclock):
+
+```sh
+python -m pip install --require-hashes -r .github/requirements/dbt.txt
+python -I integrations/dbt/integration_tests/check.py
 ```
 
 Each conformance run writes `target/transcripts/<language>.txt`. After running all three, `cmp target/transcripts/rust.txt target/transcripts/python.txt` and the same for `js.txt` must report no difference.

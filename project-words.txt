@@ -57,3 +57,4 @@ glibc
 esac
 prerelease
 pkgid
+varchar
