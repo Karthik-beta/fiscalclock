@@ -43,7 +43,7 @@ A crash, hang or out-of-memory input is saved in `artifacts/<target>/`. `cargo +
 
 ## Long runs
 
-The [`fuzz` workflow](../.github/workflows/fuzz.yml) is started by hand (Actions, "fuzz", "Run workflow"). It runs each target with `-fork` on every core of one runner for the chosen number of minutes. Each job's summary gives a row with the cores, the seconds and the CPU hours (seconds × cores ÷ 3600). Copy the rows into the log below. Crashes and the grown corpus are uploaded as artifacts.
+The [`fuzz` workflow](../.github/workflows/fuzz.yml) is started by hand (Actions, "fuzz", "Run workflow"). It runs each target with `-fork` on every core of one runner for the chosen number of minutes. Each job's summary gives a row with the cores, the seconds and the CPU hours (seconds × cores ÷ 3600). Copy the rows into the log below. Crashes and the grown corpus are uploaded as artifacts. The next run starts from that corpus and the seeds; once the artifact has expired ([90 days by default](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization), as of 23 Dec 2026), it starts from the seeds alone.
 
 ## CPU hours so far
 
