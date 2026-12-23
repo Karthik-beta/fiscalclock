@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Checks of the official MCP conformance tool that do not apply to this server.
+# The tool also fails when a check listed here passes.
+server:
+  # HTTP headers: the server has no HTTP transport, and the test bridge ignores them.
+  - server-stateless:sep-2575-http-server-header-mismatch-400
+  # Not testable without the tool's own diagnostic tools (test_missing_capability,
+  # test_streaming_elicitation, test_logging_tool). The server needs no client
+  # capability, sends no requests and does not log.
+  - server-stateless:sep-2575-server-rejects-undeclared-capability
+  - server-stateless:sep-2575-missing-capability-http-400
+  - server-stateless:sep-2575-http-server-no-independent-requests-on-stream
+  - server-stateless:sep-2575-server-no-log-without-loglevel
+  # The server has no prompts and no resources, and does not declare them.
+  - caching:sep-2549-prompts-list-caching-hints
+  - caching:sep-2549-resources-list-caching-hints
+  - caching:sep-2549-resources-templates-list-caching-hints

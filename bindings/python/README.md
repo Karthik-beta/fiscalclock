@@ -147,6 +147,10 @@ except FiscalclockError as error:
 # by_start 2024-02-04
 ```
 
+## MCP server
+
+From version 0.5.0 the package also has a `fiscalclock-mcp` command, an MCP server that lets an AI agent validate a calendar and look up its dates and periods: `uvx --from fiscalclock fiscalclock-mcp`. The repository's `docs/mcp.md` has the configuration for common clients.
+
 ## Dates
 
 Date arguments accept only an object whose type is exactly `datetime.date`, or an ISO `YYYY-MM-DD` string. A `datetime.datetime`, including a pandas `Timestamp`, raises `FiscalclockError` with code `TIMESTAMP_REJECTED`, because the calendar day of a timestamp depends on the time zone. Convert it to a date in the time zone you mean first.

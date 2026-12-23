@@ -31,6 +31,9 @@ classifiers = [
     "Typing :: Typed",
 ]
 
+[project.scripts]
+fiscalclock-mcp = "fiscalclock._mcp:main"
+
 [project.urls]
 Homepage = "https://github.com/Karthik-beta/fiscalclock"
 Repository = "https://github.com/Karthik-beta/fiscalclock"

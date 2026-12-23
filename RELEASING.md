@@ -4,7 +4,7 @@ Only the maintainer releases. One tag publishes the same version to crates.io (t
 
 ## 1. Prepare the release pull request
 
-1. Set the new version in the package files: the five `Cargo.toml` manifests (`crates/core`, `crates/ffi`, `bindings/python`, `bindings/js`, `cli`), `bindings/python/pyproject.toml`, `bindings/python/python/fiscalclock/__init__.py`, `bindings/js/package.json`, `bindings/js/package-lock.json`, `version` and `date-released` in `CITATION.cff`, and the `fiscalclock` dependency pins in the manifests of the C ABI, the two bindings and the CLI. `python -I scripts/check_versions.py` prints them first and fails until they all agree, and when `release.yml` passes it the tag, until they also agree with the tag. Leave the tool pins (the minimum supported Rust version, maturin, wasm-bindgen, cbindgen, pandas, duckdb, pyarrow, yamllint, check-jsonschema, zizmor) and the website's `fiscalclock` pins alone. The script checks only that each of those groups agrees within itself, and the website pins move after the release (see "After the release").
+1. Set the new version in the package files: the six `Cargo.toml` manifests (`crates/core`, `crates/ffi`, `crates/mcp`, `bindings/python`, `bindings/js`, `cli`), `bindings/python/pyproject.toml`, `bindings/python/python/fiscalclock/__init__.py`, `bindings/js/package.json`, `bindings/js/package-lock.json`, both versions in `server.json`, `version` and `date-released` in `CITATION.cff`, and the `fiscalclock` and `fiscalclock-mcp` dependency pins in the manifests of the C ABI, the MCP server, the two bindings and the CLI. `python -I scripts/check_versions.py` prints them first and fails until they all agree, and when `release.yml` passes it the tag, until they also agree with the tag. Leave the tool pins (the minimum supported Rust version, maturin, wasm-bindgen, cbindgen, pandas, duckdb, pyarrow, jsonschema, yamllint, check-jsonschema, zizmor) and the website's `fiscalclock` pins alone. The script checks only that each of those groups agrees within itself, and the website pins move after the release (see "After the release").
 2. Run `python -I scripts/changelog.py release x.y.z YYYY-MM-DD`. It moves the entries under "Unreleased" in `CHANGELOG.md` and every fragment in [`changelog.d/`](changelog.d/README.md) into a new `## [x.y.z] - YYYY-MM-DD` section, leaves the "Unreleased" heading empty, updates the `[Unreleased]` and `[x.y.z]` links at the bottom, and deletes the fragments. Read the section it wrote before committing. The release notes are this section, read by `scripts/release_notes.py`.
 3. Run `python -I scripts/check.py`, and merge the pull request when CI is green.
 
@@ -86,11 +86,11 @@ The release builds are reproducible: building the same commit again with the sam
 
 ## npm size budget
 
-The `js` job in [`ci.yml`](.github/workflows/ci.yml) fails when the tarball that `npm pack` would publish, or the `.wasm` file in it, is larger than its budget. Each budget is the size of the same file in 0.3.0 on npm plus 25%, rounded down to whole bytes.
+The `js` job in [`ci.yml`](.github/workflows/ci.yml) fails when the tarball that `npm pack` would publish, or the `.wasm` file in it, is larger than its budget. The `.wasm` budget is the size of the same file in 0.3.0 on npm plus 25%, rounded down to whole bytes. The tarball budget was that too until 0.5, which adds `describe`, `infer` and the MCP server: it is now the 220,141 bytes that CI measured with them on 23 Dec 2026, after the `.wasm` file was optimised for size, plus 5%.
 
 | File | 0.3.0 on npm (bytes) | Budget (bytes) |
 | --- | ---: | ---: |
-| Packed tarball | 170,172 | 212,715 |
+| Packed tarball | 170,172 | 231,148 |
 | `dist/wasm/fiscalclock_wasm_bg.wasm` | 461,900 | 577,375 |
 
 Measured on 12 Dec 2026 from <https://registry.npmjs.org/fiscalclock/-/fiscalclock-0.3.0.tgz>, the tarball that `npm view fiscalclock@0.3.0 dist.tarball` names, whose SHA-1 equals that command's `dist.shasum` (`0a5dc74ee7c0130d1821b8f7e0fe92a117c81155`). The tarball size is its length in bytes, and the `.wasm` size is the one that `tar tvzf` lists for it.

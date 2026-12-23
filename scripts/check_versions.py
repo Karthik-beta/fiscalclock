@@ -39,6 +39,7 @@ PINS = {
         ("cli/Cargo.toml", CARGO_MSRV),
         ("crates/ffi/Cargo.toml", CARGO_MSRV),
         ("crates/ffi/README.md", r"Rust (\d+\.\d+) or later"),
+        ("crates/mcp/Cargo.toml", CARGO_MSRV),
         (".github/workflows/ci.yml", r'MSRV: "(\d+\.\d+)"'),
         ("AGENTS.md", r"cargo \+(\d+\.\d+) (?:check|test)"),
         ("README.md", RUST_AND_LATER),
@@ -75,6 +76,12 @@ PINS = {
     "pyarrow": [
         ("cli/tests/load_check.py", r'(?:^PYARROW_VERSION = "|pyarrow==)(\d+\.\d+\.\d+)'),
         (".github/workflows/ci.yml", r"pyarrow==(\d+\.\d+\.\d+)"),
+    ],
+    "jsonschema": [
+        ("scripts/check_definition_schema.py", r'(?:^JSONSCHEMA_VERSION = "|jsonschema==)(\d+\.\d+\.\d+)'),
+        ("crates/mcp/tests/check_schemas.py", r"jsonschema==(\d+\.\d+\.\d+)"),
+        (".github/workflows/ci.yml", r"jsonschema==(\d+\.\d+\.\d+)"),
+        ("AGENTS.md", r"with jsonschema==(\d+\.\d+\.\d+)"),
     ],
     "yamllint": [
         (".github/workflows/docs.yml", r"yamllint==(\d+\.\d+\.\d+)"),
@@ -139,6 +146,7 @@ def main():
         "bindings/js/Cargo.toml": toml("bindings/js/Cargo.toml")["package"]["version"],
         "cli/Cargo.toml": toml("cli/Cargo.toml")["package"]["version"],
         "crates/ffi/Cargo.toml": toml("crates/ffi/Cargo.toml")["package"]["version"],
+        "crates/mcp/Cargo.toml": toml("crates/mcp/Cargo.toml")["package"]["version"],
         "bindings/js/package.json": json.loads((ROOT / "bindings/js/package.json").read_text(encoding="utf-8"))["version"],
         "bindings/js/package-lock.json": json.loads((ROOT / "bindings/js/package-lock.json").read_text(encoding="utf-8"))["version"],
         "CITATION.cff": re.search(r'^version: "([^"]+)"', (ROOT / "CITATION.cff").read_text(encoding="utf-8"), re.M)[1],
@@ -148,9 +156,16 @@ def main():
     if not declared:
         sys.exit('bindings/python/python/fiscalclock/__init__.py has no line of the form __version__ = "x.y.z"')
     found["bindings/python/python/fiscalclock/__init__.py"] = from_pep440(declared.group(1))
-    for path in ("bindings/python/Cargo.toml", "bindings/js/Cargo.toml", "cli/Cargo.toml", "crates/ffi/Cargo.toml"):
+    for path in ("bindings/python/Cargo.toml", "bindings/js/Cargo.toml", "cli/Cargo.toml",
+                 "crates/ffi/Cargo.toml", "crates/mcp/Cargo.toml"):
         pin = toml(path)["dependencies"]["fiscalclock"]["version"]
         found[f"{path} (fiscalclock dependency)"] = pin.removeprefix("=")
+    for path in ("bindings/python/Cargo.toml", "bindings/js/Cargo.toml"):
+        pin = toml(path)["dependencies"]["fiscalclock-mcp"]["version"]
+        found[f"{path} (fiscalclock-mcp dependency)"] = pin.removeprefix("=")
+    server = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
+    found["server.json"] = server["version"]
+    found["server.json (npm package)"] = server["packages"][0]["version"]
     if len(sys.argv) > 1:
         found["tag"] = sys.argv[1].removeprefix("v")
     for where, version in found.items():

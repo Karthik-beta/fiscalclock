@@ -22,6 +22,10 @@
     },
     "./definition-v1.schema.json": "./definition-v1.schema.json"
   },
+  "bin": {
+    "fiscalclock-mcp": "dist/mcp.js"
+  },
+  "mcpName": "io.github.Karthik-beta/fiscalclock",
   "files": ["dist", "definition-v1.schema.json", "LICENSE-MIT", "LICENSE-APACHE", "README.md"],
   "sideEffects": ["./dist/node.js", "./dist/web.js"],
   "engines": {

@@ -23,6 +23,7 @@ on:
       - "crates/ffi/build.rs"
       - "crates/ffi/package.py"
       - "crates/ffi/tests/c_suite.py"
+      - "crates/mcp/Cargo.toml"
       - "bindings/python/Cargo.toml"
       - "bindings/python/pyproject.toml"
       - "bindings/js/Cargo.toml"

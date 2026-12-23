@@ -1,4 +1,8 @@
 [workspace]
-members = ["crates/core", "crates/ffi", "crates/schema", "bindings/python", "bindings/js", "bench", "cli"]
+members = ["crates/core", "crates/ffi", "crates/mcp", "crates/schema", "bindings/python", "bindings/js", "bench", "cli"]
 default-members = ["crates/core"]
 resolver = "3"
+
+# Every npm user downloads the MCP server's code, and its speed does not matter.
+[profile.release.package.fiscalclock-mcp]
+opt-level = "z"

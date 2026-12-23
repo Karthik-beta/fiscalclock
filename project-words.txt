@@ -2,6 +2,8 @@ Brepro
 Canva
 intoto
 Karthik
+loglevel
+modelcontextprotocol
 ossf
 Parameshwara
 RUSTDOCFLAGS

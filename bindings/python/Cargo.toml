@@ -14,6 +14,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 fiscalclock = { path = "../../crates/core", version = "=0.4.0" }
+fiscalclock-mcp = { path = "../../crates/mcp", version = "=0.4.0" }
 pyo3 = "0.30"
 
 [features]

@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [validate_json, validate_structured, parse_label, parent_dimension, cli_args, describe, infer]
+        target: [validate_json, validate_structured, parse_label, parent_dimension, cli_args, describe, infer, mcp]
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     permissions:

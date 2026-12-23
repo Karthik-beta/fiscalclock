@@ -9,7 +9,9 @@ const here = fileURLToPath(new URL("..", import.meta.url));
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: here, stdio: "inherit", shell: process.platform === "win32" });
 
 rmSync(new URL("../dist", import.meta.url), { recursive: true, force: true });
-run("cargo", ["build", "-p", "fiscalclock-wasm", "--target", "wasm32-unknown-unknown", "--release"]);
+// Browsers download the .wasm file, so it is optimised as a whole, which drops unused code.
+const lto = ["--config", "profile.release.lto=true", "--config", "profile.release.codegen-units=1"];
+run("cargo", ["build", "-p", "fiscalclock-wasm", "--target", "wasm32-unknown-unknown", "--release", ...lto]);
 run("wasm-bindgen", [
   "../../target/wasm32-unknown-unknown/release/fiscalclock_wasm.wasm",
   "--target", "web",
