@@ -30,6 +30,18 @@ pub fn timestamp_rejected(path: &str) -> String {
     json::timestamp_rejected(path)
 }
 
+/// `fiscalclock_mcp::reply`, for the stdio loop in `ts/mcp.ts`.
+#[wasm_bindgen(js_name = mcpReply)]
+pub fn mcp_reply(message: &str) -> Option<String> {
+    fiscalclock_mcp::reply(message)
+}
+
+/// `fiscalclock_mcp::MAX_MESSAGE_BYTES`.
+#[wasm_bindgen(js_name = mcpMaxMessageBytes)]
+pub fn mcp_max_message_bytes() -> usize {
+    fiscalclock_mcp::MAX_MESSAGE_BYTES
+}
+
 /// The version of the Rust core compiled into this module.
 #[wasm_bindgen(js_name = coreVersion)]
 pub fn core_version() -> String {

@@ -16,11 +16,12 @@ The source of truth for behaviour is the [PDR](https://github.com/Karthik-beta/f
 | --- | --- | --- |
 | `crates/core/` | The Rust core crate `fiscalclock`: definition parsing and validation, all calendar arithmetic, labels, the JSON API used by every binding. | Language-specific type conversion; I/O; named calendars. |
 | `crates/schema/` | The unpublished crate whose Rust types generate `spec/definition-v1.schema.json` and its copies in the packages. | A dependency of `crates/core`; validation logic. |
+| `crates/mcp/` | The MCP server as a pure function from one message to one reply, its tool table and its tests ([ADR-0048](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0048-mcp-server)). Not published: both bindings compile it in, and each has only the stdio loop (`_mcp.py`, `ts/mcp.ts`). | I/O; calendar logic or validation; a tool that does more than call the core's JSON API. |
 | `bindings/python/` | The PyO3 extension and pure-Python wrapper: conversion between Python types and the core's JSON API. | Calendar arithmetic or validation logic. |
 | `bindings/js/` | The wasm-bindgen wrapper and TypeScript layer: conversion between JS types and the core's JSON API. | Calendar arithmetic or validation logic. |
 | `bench/` | The report-only benchmark of the core's JSON API that CI runs: a workspace member that depends only on the core. | Thresholds; a dependency of `crates/core`. |
 | `fuzz/` | The cargo-fuzz targets for the definition and label parsers, outside the Cargo workspace, and their CPU-hour log. | Expected values; a dependency of `crates/core`. |
-| `cli/` | The command-line interface, crate `fiscalclock-cli` ([ADR-0044](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0044-command-line-interface-and-export-formats)), and later the MCP server (planned for v0.5). | Logic that is not also reachable through the core's JSON API. |
+| `cli/` | The command-line interface, crate `fiscalclock-cli` ([ADR-0044](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0044-command-line-interface-and-export-formats)). | Logic that is not also reachable through the core's JSON API. |
 | `spec/` | The normative definition format and API contract. | Implementation notes. |
 | `conformance/` | Shared vectors loaded by every test suite, their JSON Schema, and the independent generators. | Expected values produced by running fiscalclock. |
 | `research/verification/` | Standard-library scripts that reproduce claims made in prose, and their committed output. | Library code. |
@@ -95,14 +96,15 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 
 | You changed | Groups to run |
 | --- | --- |
-| `crates/core/`, `Cargo.lock` | `rust cli python js transcripts fuzz` |
+| `crates/core/`, `Cargo.lock` | `rust cli mcp python js transcripts fuzz` |
 | `crates/schema/` | `rust python js evidence` |
+| `crates/mcp/` | `rust mcp python js transcripts fuzz` |
 | `cli/` | `rust cli fuzz` |
 | `fuzz/` | `fuzz` |
 | `bench/`, `deny.toml` | `rust` |
-| `conformance/` | `rust cli python js transcripts evidence website` |
-| `bindings/python/` | `python transcripts` |
-| `bindings/js/` | `js transcripts` |
+| `conformance/` | `rust cli mcp python js transcripts evidence website` |
+| `bindings/python/` | `rust mcp python transcripts` |
+| `bindings/js/` | `rust mcp js transcripts` |
 | `research/`, `scripts/` | `evidence docs workflows` |
 | `spec/`, `CHANGELOG.md`, `changelog.d/` | `docs website evidence` |
 | `website/`, `docs/examples/`, `design/tokens/generated/`, `assets/brand/` | `website` |
@@ -132,7 +134,7 @@ cargo test -p fiscalclock-schema --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p fiscalclock
 cargo build -p fiscalclock --target wasm32-unknown-unknown --release
 cargo package -p fiscalclock --locked
-cargo +1.85 check -p fiscalclock -p fiscalclock-cli --locked
+cargo +1.85 check -p fiscalclock -p fiscalclock-cli -p fiscalclock-mcp --locked
 cargo +1.85 test --release -p fiscalclock --locked --test conformance
 cargo deny --locked check
 cargo run --release --locked -p fiscalclock-bench
@@ -160,13 +162,22 @@ cargo package -p fiscalclock -p fiscalclock-cli --locked
 uv run --no-project --with duckdb==2.0.1 --with pyarrow==26.0.1 python -I cli/tests/load_check.py target/release/fiscalclock
 ```
 
+MCP server (the schema check needs [uv](https://docs.astral.sh/uv/)):
+
+```sh
+cargo test -p fiscalclock-mcp --locked
+uv run --no-project --with jsonschema==4.26.0 python -I crates/mcp/tests/check_schemas.py
+```
+
+CI also runs the official MCP conformance tool on the installed Python command; [`run.sh`](crates/mcp/tests/conformance/run.sh) says how.
+
 npm package (needs `wasm-bindgen-cli` at the version pinned in `bindings/js/Cargo.toml`):
 
 ```sh
 cd bindings/js && npm ci && npm run build && npm test && npm run typecheck
 ```
 
-Each conformance run writes `target/transcripts/<language>.txt`. After running all three, `cmp target/transcripts/rust.txt target/transcripts/python.txt` and the same for `js.txt` must report no difference.
+Each conformance run writes `target/transcripts/<language>.txt`. After running all three, `cmp target/transcripts/rust.txt target/transcripts/python.txt` and the same for `js.txt` must report no difference. The MCP server's tests write `mcp-<language>.txt` in the same folder, to compare in the same way.
 
 Evidence, vectors and versions:
 

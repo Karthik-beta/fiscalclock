@@ -123,6 +123,10 @@ try {
 }
 ```
 
+## MCP server
+
+From version 0.5.0 the package also has a `fiscalclock-mcp` command, an MCP server that lets an AI agent validate a calendar and look up its dates and periods: `npx -y -p fiscalclock fiscalclock-mcp`. The repository's `docs/mcp.md` has the configuration for common clients.
+
 ## Dates
 
 Date arguments accept an ISO `YYYY-MM-DD` string or a `Temporal.PlainDate`. A JavaScript `Date`, and a Temporal `PlainDateTime`, `ZonedDateTime` or `Instant`, throws `FiscalclockError` with code `TIMESTAMP_REJECTED`, because the calendar day of a timestamp depends on the time zone. Convert it to a date in the time zone you mean first.

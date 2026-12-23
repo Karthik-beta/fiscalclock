@@ -8,7 +8,7 @@ last 20 lines of a failing log are printed. The python group builds the wheel in
 its own virtual environment at target/check/venv, with the maturin version that
 .github/workflows/ci.yml pins. Lint commands take their file lists from
 git ls-files, so untracked copies are never linted. The transcripts group
-compares the files the rust, python and js groups write in the same run, so
+compares the files the rust, mcp, python and js groups write in the same run, so
 name those groups too.
 
 Standard library only, and needs Python 3.11 or later. Run with
@@ -123,15 +123,15 @@ def verify_claims(log):
     return ran.returncode == 0 and not diff
 
 
-def transcripts_match(log, language):
-    paths = {name: TRANSCRIPTS / f"{name}.txt" for name in ("rust", language)}
+def transcripts_match(log, language, prefix=""):
+    paths = {name: TRANSCRIPTS / f"{prefix}{name}.txt" for name in ("rust", language)}
     for name, path in paths.items():
         if not path.exists() or path.stat().st_mtime < STARTED:
             print(f"{path.relative_to(ROOT).as_posix()} was not written by this run; "
-                  f"run: python -I scripts/check.py rust {language} transcripts", file=log)
+                  f"run: python -I scripts/check.py rust mcp {language} transcripts", file=log)
             return False
     same = filecmp.cmp(paths["rust"], paths[language], shallow=False)
-    print(f"rust.txt and {language}.txt {'match' if same else 'differ'}", file=log)
+    print(f"{prefix}rust.txt and {prefix}{language}.txt {'match' if same else 'differ'}", file=log)
     return same
 
 
@@ -146,7 +146,8 @@ GROUPS = {
         Step("doc", ["cargo", "doc", "--no-deps", "-p", "fiscalclock"], env={"RUSTDOCFLAGS": "-D warnings"}),
         Step("wasm_build", ["cargo", "build", "-p", "fiscalclock", "--target", "wasm32-unknown-unknown", "--release"]),
         Step("package", ["cargo", "package", "-p", "fiscalclock", "--locked"]),
-        Step("msrv", ["cargo", f"+{MSRV}", "check", "-p", "fiscalclock", "-p", "fiscalclock-cli", "--locked"]),
+        Step("msrv", ["cargo", f"+{MSRV}", "check", "-p", "fiscalclock", "-p", "fiscalclock-cli",
+                      "-p", "fiscalclock-mcp", "--locked"]),
         Step("msrv_conformance", ["cargo", f"+{MSRV}", "test", "--release", "-p", "fiscalclock", "--locked",
                                   "--test", "conformance"]),
         Step("deny", ["cargo", "deny", "--locked", "check"]),
@@ -158,6 +159,11 @@ GROUPS = {
         Step("cli_load", ["uv", "run", "--no-project", "--with", f"duckdb=={DUCKDB}", "--with", f"pyarrow=={PYARROW}",
                           "python", "-I", "cli/tests/load_check.py",
                           Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release" / "fiscalclock"]),
+    ],
+    "mcp": [
+        Step("mcp_test", ["cargo", "test", "-p", "fiscalclock-mcp", "--locked"]),
+        Step("mcp_schemas", ["uv", "run", "--no-project", "--with", f"jsonschema=={JSONSCHEMA}",
+                             "python", "-I", "crates/mcp/tests/check_schemas.py"]),
     ],
     "python": [
         Step("py_venv", [sys.executable, "-m", "venv", VENV]),
@@ -192,6 +198,10 @@ GROUPS = {
              "target/transcripts/rust.txt equals target/transcripts/python.txt"),
         Step("transcript_js", functools.partial(transcripts_match, language="js"),
              "target/transcripts/rust.txt equals target/transcripts/js.txt"),
+        Step("transcript_mcp_python", functools.partial(transcripts_match, language="python", prefix="mcp-"),
+             "target/transcripts/mcp-rust.txt equals target/transcripts/mcp-python.txt"),
+        Step("transcript_mcp_js", functools.partial(transcripts_match, language="js", prefix="mcp-"),
+             "target/transcripts/mcp-rust.txt equals target/transcripts/mcp-js.txt"),
     ],
     "evidence": [
         Step("verify_claims", verify_claims, "verify_claims.py output equals expected_output.txt"),
@@ -226,7 +236,7 @@ GROUPS = {
         *(
             Step(f"fuzz_{target}", ["cargo", FUZZ_NIGHTLY, "fuzz", "run", target, f"corpus/{target}", "--",
                                     "-max_total_time=60", "-timeout=10", "-rss_limit_mb=2048"], cwd="fuzz")
-            for target in ("validate_json", "validate_structured", "parse_label", "parent_dimension", "cli_args")
+            for target in ("validate_json", "validate_structured", "parse_label", "parent_dimension", "cli_args", "mcp")
         ),
     ],
     "docs": [

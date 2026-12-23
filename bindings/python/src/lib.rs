@@ -30,6 +30,12 @@ fn timestamp_rejected(path: &str) -> String {
     json::timestamp_rejected(path)
 }
 
+/// `fiscalclock_mcp::reply`, for the stdio loop in `_mcp.py`.
+#[pyfunction]
+fn mcp_reply(py: Python<'_>, message: &str) -> Option<String> {
+    py.detach(|| fiscalclock_mcp::reply(message))
+}
+
 /// A validated calendar, so repeated calls skip validation.
 #[pyclass(frozen, module = "fiscalclock._fiscalclock")]
 struct Calendar(FiscalCalendar);
@@ -65,6 +71,8 @@ fn _fiscalclock(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(validate, m)?)?;
     m.add_function(wrap_pyfunction!(call, m)?)?;
     m.add_function(wrap_pyfunction!(timestamp_rejected, m)?)?;
+    m.add_function(wrap_pyfunction!(mcp_reply, m)?)?;
+    m.add("MCP_MAX_MESSAGE_BYTES", fiscalclock_mcp::MAX_MESSAGE_BYTES)?;
     m.add_class::<Calendar>()?;
     m.add("__core_version__", env!("CARGO_PKG_VERSION"))?;
     Ok(())

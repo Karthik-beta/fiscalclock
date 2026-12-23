@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Karthik-beta/fiscalclock",
+  "title": "fiscalclock",
+  "description": "Fiscal years, quarters, periods and weeks from a calendar definition that you supply",
+  "version": "0.4.0",
+  "repository": {
+    "url": "https://github.com/Karthik-beta/fiscalclock",
+    "source": "github"
+  },
+  "websiteUrl": "https://fiscalclock.karthik.nz",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "fiscalclock",
+      "version": "0.4.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

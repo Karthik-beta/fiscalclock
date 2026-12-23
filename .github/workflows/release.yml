@@ -19,6 +19,7 @@ on:
       - "Cargo.lock"
       - "crates/core/Cargo.toml"
       - "cli/Cargo.toml"
+      - "crates/mcp/Cargo.toml"
       - "bindings/python/Cargo.toml"
       - "bindings/python/pyproject.toml"
       - "bindings/js/Cargo.toml"
