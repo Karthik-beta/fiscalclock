@@ -1,0 +1,1 @@
+- The MCP server has two more tools: `describe_calendar`, which states a definition in plain English with the dates of a range of fiscal years, and `infer_calendar`, which finds the definitions that fit known year and quarter ends.

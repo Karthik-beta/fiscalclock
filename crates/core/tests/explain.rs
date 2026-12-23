@@ -254,3 +254,95 @@ fn week_based_year_by_its_start_names_the_first_weekday() {
         "{s:?}"
     );
 }
+
+#[test]
+fn describe_states_each_rule() {
+    let text = cal(&nrf()).describe();
+    assert!(
+        has(
+            &text,
+            &[
+                "The fiscal year ends on the Saturday nearest the last day of January.",
+                "12 periods of 4, 5, 4, 4, 5, 4, 4, 5, 4, 4, 5 and 4 weeks",
+                "period 12 has one more week",
+                "quarters have 3, 3, 3 and 3 periods",
+                "Weeks start on Sunday",
+                "calendar year of its first day",
+                // Fiscal 2024 of the NRF calendar.
+                "from 2024-02-04 to 2025-02-01, the year is \"FY2024\", its first quarter is \"Q1 FY2024\"",
+            ]
+        ),
+        "{text}"
+    );
+    // It has one naming scheme and no special periods, so neither is mentioned.
+    assert!(
+        !text.contains("(the default)") && !text.contains("special periods"),
+        "{text}"
+    );
+
+    let mut fixed = fixed_date(4, 1, None, "monday", &[3, 3, 3, 3], "start");
+    fixed["subdivision"]["special_periods"] = json!(4);
+    let mut second = fixed["naming"]["schemes"]["fy"].clone();
+    second["offset"] = json!(1);
+    fixed["naming"]["schemes"]["other"] = second;
+    let text = cal(&fixed).describe();
+    assert!(
+        has(
+            &text,
+            &[
+                "starts on 1 April",
+                "12 monthly periods",
+                "4 special periods",
+                "\"fy\" (the default)",
+                "\"other\" numbers",
+                "first day plus 1",
+            ]
+        ),
+        "{text}"
+    );
+
+    for (name, parts) in [
+        (
+            "anchored-broadcast",
+            vec!["the last Sunday on or before the last day of February"],
+        ),
+        (
+            "table-year-table-subdivision",
+            vec!["listed", "2024-07-16", "12 periods"],
+        ),
+        (
+            "history-jul-to-apr-9-month-transition",
+            vec![
+                "Until 2024-06-30, the fiscal year starts on 1 July",
+                "2024-07-01 to 2025-03-31 is one transition fiscal year of 9 monthly periods",
+                "From 2025-04-01, the fiscal year starts on 1 April",
+            ],
+        ),
+        (
+            "history-fixed-to-week-based-week-pattern-transition",
+            vec!["is one transition fiscal year of", "weeks, in quarters of"],
+        ),
+    ] {
+        let text = cal(&vector_definition(name)).describe();
+        assert!(has(&text, &parts), "{name}: {text}");
+    }
+
+    let mut stub = fixed_date(1, 1, None, "sunday", &[3, 3, 3, 3], "start");
+    stub["subdivision"] = json!({
+        "type": "week_pattern",
+        "periods": [13, 13, 13, 13],
+        "quarters": [1, 1, 1, 1],
+        "stub": {"anchor": {"month": 4, "day": 1, "rule": "nearest"}, "absorb": "first_and_last"}
+    });
+    let text = cal(&stub).describe();
+    assert!(
+        has(
+            &text,
+            &[
+                "period 1 ends on the Saturday nearest 1 April",
+                "periods 1 and 4 absorb"
+            ]
+        ),
+        "{text}"
+    );
+}

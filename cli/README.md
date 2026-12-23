@@ -12,7 +12,7 @@ It needs Rust 1.85 or later. Each GitHub release from 0.4.0 also carries prebuil
 
 The guide `docs/cli.md`, in the repository's [documentation folder](https://github.com/Karthik-beta/fiscalclock/tree/main/docs), covers the options, exit codes and export formats, with tested examples.
 
-This folder will also hold the Model Context Protocol (MCP) server, planned for version 0.5, which will run through the npm and PyPI packages so that agents need no separate install ([Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap)).
+The Model Context Protocol (MCP) server for AI agents is not part of this crate. From version 0.5.0 it ships in the npm and PyPI packages, as [ADR-0013](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0013-mcp-server-in-npm-and-pypi-packages) decides.
 
 ## Licence
 

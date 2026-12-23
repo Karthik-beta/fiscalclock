@@ -24,9 +24,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [validate_json, validate_structured, parse_label, parent_dimension, cli_args]
+        target: [validate_json, validate_structured, parse_label, parent_dimension, cli_args, describe, infer, mcp]
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    permissions:
+      contents: read
+      actions: read # downloads the last run's corpus
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,6 +38,27 @@ jobs:
         run: |
           rustup toolchain install "$FUZZ_NIGHTLY" --profile minimal --no-self-update
           cargo +"$FUZZ_NIGHTLY" install cargo-fuzz --version "$CARGO_FUZZ_VERSION" --locked
+      # ADR-0040: the corpus carries over from the last run, through that
+      # run's artifact. Not actions/cache: it drops entries unused for 7 days,
+      # and these runs are weeks apart. An expired artifact starts from seeds.
+      # shortcut: the corpus is never minimised; add `cargo fuzz cmin` if
+      # loading it takes a noticeable part of a run.
+      # Release candidates are fuzzed at their tags, so any ref counts, but not a
+      # fork's run.
+      - name: Restore the corpus of the last run
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=fuzz-$TARGET&per_page=100" --jq '
+            [.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty')
+          if [ -n "$run" ]; then
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "fuzz-$TARGET" --dir "$RUNNER_TEMP/previous"
+            if [ -d "$RUNNER_TEMP/previous/corpus/$TARGET" ]; then
+              mkdir -p fuzz/corpus
+              cp -r "$RUNNER_TEMP/previous/corpus/$TARGET" fuzz/corpus/
+            fi
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ matrix.target }}
       - name: Fuzz on every core
         run: |
           test "$MINUTES" -ge 1 && test "$MINUTES" -le 330

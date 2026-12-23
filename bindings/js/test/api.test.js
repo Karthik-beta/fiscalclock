@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 
-import { FiscalCalendar, FiscalclockError, callJson, coreVersion, validate, validateJson } from "../dist/node.js";
+import { FiscalCalendar, FiscalclockError, callJson, coreVersion, infer, inferJson, validate, validateJson } from "../dist/node.js";
 
 const PACKAGE_VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
@@ -94,6 +94,20 @@ test("overlapping, toDate and trailing", () => {
   assert.deepEqual(cal.trailing("quarter", "2024-02-04", 2).map((q) => [q.year, q.index]), [[2023, 4], [2024, 1]]);
   assertError(() => cal.trailing("week", "2024-02-04", 0), "INVALID_ARGUMENT", "n");
   assertError(() => cal.toDate("week", new Date(Date.UTC(2024, 1, 3))), "TIMESTAMP_REJECTED", "date");
+});
+
+test("describe and infer", () => {
+  assert.equal(cal.describe().calendar_id, cal.calendarId);
+  assert.match(cal.describe().description, /January/);
+  const out = infer(["2023-01-28", "2024-02-03"]);
+  assert.deepEqual(out.candidates.map((c) => c.definition.year), [NRF.year]);
+  assert.deepEqual(out.candidates[0].undetermined, ["naming", "subdivision"]);
+  new FiscalCalendar(out.candidates[0].definition);
+  assert.deepEqual(JSON.parse(inferJson('{"year_ends":["2023-01-28","2024-02-03"]}')), out);
+  assertError(() => infer([]), "INVALID_ARGUMENT", "year_ends");
+  assertError(() => infer("2023-01-28"), "INVALID_ARGUMENT", "year_ends");
+  assertError(() => infer(["2023-01-28"], ["2023-02-30"]), "INVALID_DATE", "quarter_ends[0]");
+  assertError(() => infer(["2023-01-28", new Date(Date.UTC(2024, 1, 3))]), "TIMESTAMP_REJECTED", "year_ends[1]");
 });
 
 test("invalid definitions throw with every error; validate does not throw", () => {

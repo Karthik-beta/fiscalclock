@@ -482,13 +482,13 @@ Numbered by `"start"`, the three years are consecutive, so no number is skipped.
 
 ## JSON Schema
 
-[`definition-v1.schema.json`](definition-v1.schema.json) is a JSON Schema (draft 2020-12) for this format, so that an editor or an agent can check a definition before calling the library ([ADR-0009](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0009-json-schema-from-rust-types)). It is generated from Rust types in [`crates/schema/`](../crates/schema/), a crate that is not published, and CI fails when the committed file differs from the generated one. The npm package exports it as `fiscalclock/definition-v1.schema.json`, and the Python package holds it as `definition-v1.schema.json` inside the `fiscalclock` package, readable with `importlib.resources.files("fiscalclock")`. It is not yet published at a URL of its own.
+[`definition-v1.schema.json`](definition-v1.schema.json) is a JSON Schema (draft 2020-12) for this format, so that an editor or an agent can check a definition before calling the library ([ADR-0009](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0009-json-schema-from-rust-types)). It is generated from Rust types in [`crates/schema/`](../crates/schema/), a crate that is not published, and CI fails when the committed file differs from the generated one. The npm package exports it as `fiscalclock/definition-v1.schema.json`, and the Python package holds it as `definition-v1.schema.json` inside the `fiscalclock` package, readable with `importlib.resources.files("fiscalclock")`. The website publishes the same file, byte for byte, at its `$id`, <https://fiscalclock.karthik.nz/schema/definition-v1.schema.json>, with the media type `application/schema+json` and CORS open to every origin. The `v1` in the URL is the `spec_version`. The file there follows the `main` branch, so it can be newer than the copy in an installed package.
 
-A definition names its schema in `$schema`, which the library ignores. For example, next to an npm installation:
+A definition names its schema in `$schema`, which the library ignores. For example:
 
 ```json
 {
-  "$schema": "./node_modules/fiscalclock/definition-v1.schema.json",
+  "$schema": "https://fiscalclock.karthik.nz/schema/definition-v1.schema.json",
   "spec_version": 1,
   "year": {"type": "fixed_date", "start": {"month": 4, "day": 1}},
   "week": {"starts_on": "monday", "numbering": "contains_start"},

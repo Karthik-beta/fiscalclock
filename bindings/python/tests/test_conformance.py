@@ -46,6 +46,8 @@ def error_matches(want, got):
 def run_case(case):
     if case["op"] == "validate":
         return fiscalclock.validate_json(case["definition"])
+    if case["op"] == "infer":
+        return fiscalclock.infer_json(case["args"])
     return fiscalclock.call_json(case["definition"], case["op"], case["args"])
 
 

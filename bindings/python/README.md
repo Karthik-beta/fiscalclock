@@ -72,6 +72,7 @@ assert cal.parse("Q4 FY2023") == here.quarter
 | `to_date(level, date)` | A `ToDate`: the `Period` at `level` containing `date`, its `start`, the day after `date` as `end_exclusive`, and `days`. |
 | `trailing(level, date, n)` | The `n` `Period`s at `level` ending with the one containing `date`, oldest first. |
 | `explain(date)` | A `dict` with the rules applied to locate `date`, step by step. |
+| `describe()` | A `dict` with `calendar_id` and `description`: the whole definition as one paragraph of English, for a person to confirm. |
 | `call_json(op, args)` | The core's JSON text for operation `op` with the JSON text `args`. |
 | `calendar_id` | A `str`: the first 16 hex digits of the SHA-256 of `canonical_json`. |
 | `canonical_json` | A `str`: the canonical form of the definition. |
@@ -87,6 +88,11 @@ The module also has three functions that take a definition on each call:
 - `validate_json(definition)` takes definition text and returns the core's JSON text.
 - `call_json(definition, op, args)` takes definition text, an operation name and argument text, and returns the core's JSON text.
 
+Two functions take no definition:
+
+- `infer(year_ends, quarter_ends=())` returns `{"candidates": [...]}`, every definition of the [covered shapes](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md#infer) that gives all of those last days. Each candidate's `undetermined` lists the fields that the dates cannot decide, whose values are placeholders.
+- `infer_json(args)` is `infer` on argument text, and returns the core's JSON text.
+
 The JSON text from `call_json` and `validate_json` is exactly what the core produces, byte for byte the same as in Rust and JavaScript:
 
 ```python
@@ -99,6 +105,22 @@ print(call_json(json.dumps(definition), "format", args))
 # {"label":"Q4 FY2023","scheme":"fy"}
 # {"label":"Q4 FY2023","scheme":"fy"}
 ```
+
+## Coming from fiscalyear
+
+`fiscalclock.compat.fiscalyear` has the classes of the [fiscalyear](https://github.com/adamjstewart/fiscalyear) package, computed by fiscalclock. There is no global setup: you make a calendar and use its classes.
+
+```python
+from fiscalclock.compat import fiscalyear
+
+fy = fiscalyear.calendar("previous", 10, 1)  # start_year, start_month, start_day
+quarter = fy.FiscalYear(2017).q3
+assert str(quarter) == "FY2017 Q3"
+assert quarter.start == dt.date(2017, 4, 1)
+assert quarter.end == dt.date(2017, 6, 30)
+```
+
+There are no times of day, no `FiscalDateTime` and no `today()`, `now()` or `current()`. [ADR-0049](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0049-fiscalyear-compatibility-module) lists every difference.
 
 ## Errors
 
@@ -124,6 +146,10 @@ except FiscalclockError as error:
 # by_end 2023-01-29
 # by_start 2024-02-04
 ```
+
+## MCP server
+
+From version 0.5.0 the package also has a `fiscalclock-mcp` command, an MCP server that lets an AI agent validate a calendar and look up its dates and periods: `uvx --from fiscalclock fiscalclock-mcp`. The repository's `docs/mcp.md` has the configuration for common clients.
 
 ## Dates
 

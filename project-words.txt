@@ -2,6 +2,8 @@ Brepro
 Canva
 intoto
 Karthik
+loglevel
+modelcontextprotocol
 ossf
 Parameshwara
 RUSTDOCFLAGS
@@ -57,3 +59,11 @@ glibc
 esac
 prerelease
 pkgid
+cfgs
+Kani
+sboms
+OLDPWD
+cbindgen
+libfiscalclock
+staticlib
+stdint

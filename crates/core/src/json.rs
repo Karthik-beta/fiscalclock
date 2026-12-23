@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The JSON API that every binding wraps.
 //!
-//! [`validate`], [`call`] and [`FiscalCalendar::call_json`] take and return JSON
-//! text exactly as documented in `spec/api-v1.md`: keys in the documented
+//! [`validate`], [`call`], [`infer`] and [`FiscalCalendar::call_json`] take and
+//! return JSON text exactly as documented in `spec/api-v1.md`: keys in the documented
 //! order, no insignificant whitespace, and either the operation's result or
 //! `{"errors":[...]}`. [`errors_json`] and [`timestamp_rejected`] build that
 //! error form for failures a binding detects itself. Because every language
@@ -12,6 +12,7 @@
 
 use alloc::format;
 use alloc::string::String;
+use alloc::vec::Vec;
 use core::fmt::Write;
 
 use serde_json::{Map, Value};
@@ -65,6 +66,29 @@ pub fn call(definition: &str, op: &str, args: &str) -> String {
     }
 }
 
+/// Finds the definitions that fit known dates: `{"candidates":[…]}` or errors.
+///
+/// `args` is a JSON object with `year_ends` and, optionally, `quarter_ends`,
+/// the last days of known fiscal years and quarters. The definitions tried and
+/// the result are specified in `spec/api-v1.md`. Every candidate fits every
+/// date; `undetermined` lists the fields that the dates cannot decide.
+///
+/// ```
+/// let out = fiscalclock::json::infer(r#"{"year_ends": ["2024-03-31", "2025-03-31"]}"#);
+/// assert!(out.contains(r#""start":{"day":1,"month":4}"#));
+/// assert!(out.contains(r#""undetermined":["naming","subdivision","week.starts_on"]"#));
+/// ```
+pub fn infer(args: &str) -> String {
+    let run = || {
+        let a = parse_args(args)?;
+        crate::infer::infer(
+            &arg_dates(&a, "year_ends")?,
+            &arg_dates(&a, "quarter_ends")?,
+        )
+    };
+    run().unwrap_or_else(|e| errors_json(core::slice::from_ref(&e)))
+}
+
 impl FiscalCalendar {
     /// Runs operation `op` with the JSON object `args` and returns the result
     /// JSON, or `{"errors":[...]}`, exactly as [`call`] does.
@@ -76,20 +100,7 @@ impl FiscalCalendar {
     }
 
     fn dispatch(&self, op: &str, args: &str) -> Result<String, Error> {
-        let parsed: Value = crate::strict::parse(args).map_err(|e| {
-            Error::new(
-                ErrorCode::InvalidArgument,
-                "",
-                format!("the arguments are not valid JSON: {e}"),
-            )
-        })?;
-        let Some(a) = parsed.as_object() else {
-            return Err(Error::new(
-                ErrorCode::InvalidArgument,
-                "",
-                "the arguments must be a JSON object",
-            ));
-        };
+        let a = &parse_args(args)?;
         let mut out = String::new();
         match op {
             "validate" => return Ok(validate_ok(self)),
@@ -201,13 +212,20 @@ impl FiscalCalendar {
                 });
                 out.push_str("]}");
             }
+            "describe" => {
+                out.push_str("{\"calendar_id\":");
+                write_str(&mut out, self.calendar_id());
+                out.push_str(",\"description\":");
+                write_str(&mut out, &self.describe());
+                out.push('}');
+            }
             _ => {
                 return Err(Error::new(
                     ErrorCode::InvalidArgument,
                     "op",
                     format!("\"{op}\" is not an operation"),
                 )
-                .hint("operations: validate, locate, period, shift, parent, children, years, format, parse, dimension, dimension_csv, overlapping, to_date, trailing, explain"));
+                .hint("operations: validate, locate, period, shift, parent, children, years, format, parse, dimension, dimension_csv, overlapping, to_date, trailing, explain, describe"));
             }
         }
         Ok(out)
@@ -235,6 +253,15 @@ impl FiscalCalendar {
             weeks: None,
             has_extra_week: false,
         })
+    }
+}
+
+fn parse_args(args: &str) -> Result<Map<String, Value>, Error> {
+    let invalid = |message| Error::new(ErrorCode::InvalidArgument, "", message);
+    match crate::strict::parse(args) {
+        Ok(Value::Object(a)) => Ok(a),
+        Ok(_) => Err(invalid(String::from("the arguments must be a JSON object"))),
+        Err(e) => Err(invalid(format!("the arguments are not valid JSON: {e}"))),
     }
 }
 
@@ -266,7 +293,32 @@ fn year_out_of_range(path: &str) -> Error {
 }
 
 fn arg_date(a: &Map<String, Value>, name: &str) -> Result<Date, Error> {
-    match required(a, name)? {
+    date_value(required(a, name)?, name)
+}
+
+/// An optional array of dates; absent and `null` mean empty.
+fn arg_dates(a: &Map<String, Value>, name: &str) -> Result<Vec<Date>, Error> {
+    let items = match a.get(name) {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::Array(items)) => items,
+        Some(_) => return Err(wrong_type(name, "an array of YYYY-MM-DD strings")),
+    };
+    if items.len() > crate::infer::MAX_DATES {
+        return Err(Error::new(
+            ErrorCode::InvalidArgument,
+            name,
+            format!("{name} has more than {} dates", crate::infer::MAX_DATES),
+        ));
+    }
+    items
+        .iter()
+        .enumerate()
+        .map(|(i, v)| date_value(v, &format!("{name}[{i}]")))
+        .collect()
+}
+
+fn date_value(v: &Value, name: &str) -> Result<Date, Error> {
+    match v {
         Value::String(s) => Date::parse_iso(s).ok_or_else(|| {
             Error::new(
                 ErrorCode::InvalidDate,

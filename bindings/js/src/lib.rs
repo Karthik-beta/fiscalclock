@@ -24,10 +24,28 @@ pub fn call(definition: &str, op: &str, args: &str) -> String {
     json::call(definition, op, args)
 }
 
+/// `fiscalclock::json::infer`.
+#[wasm_bindgen]
+pub fn infer(args: &str) -> String {
+    json::infer(args)
+}
+
 /// `fiscalclock::json::timestamp_rejected`.
 #[wasm_bindgen(js_name = timestampRejected)]
 pub fn timestamp_rejected(path: &str) -> String {
     json::timestamp_rejected(path)
+}
+
+/// `fiscalclock_mcp::reply`, for the stdio loop in `ts/mcp.ts`.
+#[wasm_bindgen(js_name = mcpReply)]
+pub fn mcp_reply(message: &str) -> Option<String> {
+    fiscalclock_mcp::reply(message)
+}
+
+/// `fiscalclock_mcp::MAX_MESSAGE_BYTES`.
+#[wasm_bindgen(js_name = mcpMaxMessageBytes)]
+pub fn mcp_max_message_bytes() -> usize {
+    fiscalclock_mcp::MAX_MESSAGE_BYTES
 }
 
 /// The version of the Rust core compiled into this module.

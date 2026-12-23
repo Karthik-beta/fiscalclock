@@ -1,14 +1,14 @@
 # Releasing fiscalclock
 
-Only the maintainer releases. One tag publishes the same version to crates.io (the library `fiscalclock` and the command-line interface `fiscalclock-cli`), PyPI and npm from one commit on `main`, then creates the GitHub release with the CLI's prebuilt binaries. [`.github/workflows/release.yml`](.github/workflows/release.yml) does the work. This page lists the steps, what each gate checks, and what to do when a step fails.
+Only the maintainer releases. One tag publishes the same version to crates.io (the library `fiscalclock` and the command-line interface `fiscalclock-cli`), PyPI and npm from one commit on `main`, then creates the GitHub release with the CLI's prebuilt binaries and the C packages. [`.github/workflows/release.yml`](.github/workflows/release.yml) does the work. This page lists the steps, what each gate checks, and what to do when a step fails.
 
 ## 1. Prepare the release pull request
 
-1. Set the new version in the package files: the four `Cargo.toml` manifests (`crates/core`, `bindings/python`, `bindings/js`, `cli`), `bindings/python/pyproject.toml`, `bindings/python/python/fiscalclock/__init__.py`, `bindings/js/package.json`, `bindings/js/package-lock.json`, `version` and `date-released` in `CITATION.cff`, and the `fiscalclock` dependency pins in the manifests of the two bindings and the CLI. `python -I scripts/check_versions.py` prints them first and fails until they all agree, and when `release.yml` passes it the tag, until they also agree with the tag. Leave the tool pins (the minimum supported Rust version, maturin, wasm-bindgen, pandas, duckdb, pyarrow, yamllint, check-jsonschema, zizmor) and the website's `fiscalclock` pins alone. The script checks only that each of those groups agrees within itself, and the website pins move after the release (see "After the release").
+1. Set the new version in the package files: the six `Cargo.toml` manifests (`crates/core`, `crates/ffi`, `crates/mcp`, `bindings/python`, `bindings/js`, `cli`), `bindings/python/pyproject.toml`, `bindings/python/python/fiscalclock/__init__.py`, `bindings/js/package.json`, `bindings/js/package-lock.json`, both versions in `server.json`, `version` and `date-released` in `CITATION.cff`, and the `fiscalclock` and `fiscalclock-mcp` dependency pins in the manifests of the C ABI, the MCP server, the two bindings and the CLI. `python -I scripts/check_versions.py` prints them first and fails until they all agree, and when `release.yml` passes it the tag, until they also agree with the tag. Leave the tool pins (the minimum supported Rust version, maturin, wasm-bindgen, cbindgen, pandas, duckdb, pyarrow, jsonschema, yamllint, check-jsonschema, zizmor) and the website's `fiscalclock` pins alone. The script checks only that each of those groups agrees within itself, and the website pins move after the release (see "After the release").
 2. Run `python -I scripts/changelog.py release x.y.z YYYY-MM-DD`. It moves the entries under "Unreleased" in `CHANGELOG.md` and every fragment in [`changelog.d/`](changelog.d/README.md) into a new `## [x.y.z] - YYYY-MM-DD` section, leaves the "Unreleased" heading empty, updates the `[Unreleased]` and `[x.y.z]` links at the bottom, and deletes the fragments. Read the section it wrote before committing. The release notes are this section, read by `scripts/release_notes.py`.
 3. Run `python -I scripts/check.py`, and merge the pull request when CI is green.
 
-A pull request that changes how the packages are built (the manifests, `Cargo.lock`, `scripts/smoke.*`, `release.yml` or `build.yml`) also runs the release workflow as a dry run. It builds every wheel, the sdist, the crate and the npm tarball, and runs the smoke tests on them.
+A pull request that changes how the packages are built (the manifests, `Cargo.lock`, `scripts/smoke.*`, the packaging files in `crates/ffi`, `release.yml` or `build.yml`) also runs the release workflow as a dry run. It builds every wheel, the sdist, the crates, the npm tarball, the CLI binaries and the C packages, and runs the smoke tests on them.
 
 ## 2. Tag the merge commit
 
@@ -33,8 +33,9 @@ If the last check fails because CI is still running, wait for it to finish, then
 ## 3. What runs before publishing
 
 - The two crates are packaged and verified together, so `fiscalclock-cli` builds against this commit's core. The command-line interface is built for Linux x86_64 and arm64 (static, musl), macOS arm64 and Windows x86_64; each binary runs `--version`, `validate` and a `dimension` export on its own runner, and gets a CycloneDX SBOM (`fiscalclock-cli-<version>-<target>.cdx.json`). The Python wheels (seven platforms, each with a stable-ABI and a free-threaded wheel), the sdist and the npm tarball are built.
+- The C package ([`crates/ffi`](crates/ffi/README.md)) is built for Linux x86_64 and arm64 (glibc), macOS arm64 and Windows x86_64 as `fiscalclock-c-<version>-<target>.zip`: the header, the shared and static library, the README and the licences. On each platform, C programs are compiled against the unpacked zip and replay the conformance cases. Each package gets a CycloneDX SBOM, as the CLI binaries do.
 - [cargo-semver-checks](https://github.com/obi1kenobi/cargo-semver-checks) compares the Rust crate's public API with the latest release on crates.io and fails if the change needs a larger version bump than `Cargo.toml` states. Under 0.x a breaking change needs a minor bump (for example 0.3.0 to 0.4.0). It checks only the Rust API; the Python and npm APIs and the JSON results are covered by the type checks and the conformance vectors.
-- Every wheel, the sdist, the npm tarball and each CLI binary are built twice, the second time from an empty target folder, and the two builds must be identical byte for byte. See [Reproducing a release](#reproducing-a-release).
+- Every wheel, the sdist, the npm tarball, each CLI binary and each C package are built twice, the second time from an empty target folder, and the two builds must be identical byte for byte. See [Reproducing a release](#reproducing-a-release).
 - npm checks the tarball with `npm publish --dry-run`, using the same path that the publish step uses.
 - The smoke tests install the built files and run `scripts/smoke.py` and `scripts/smoke.mjs` on Linux x86_64 and arm64, macOS arm64 and x86_64, and Windows. The tests cover the abi3 wheels on CPython 3.10, the free-threaded wheels on CPython 3.14t, the abi3 musllinux wheels on Alpine Linux, the sdist built from source on Linux x86_64, and the npm tarball on Node.js 22.
 - Every file gets a build provenance attestation, and its Sigstore-signed bundle is attached to the GitHub release as `fiscalclock-<version>.sigstore.json`.
@@ -85,11 +86,11 @@ The release builds are reproducible: building the same commit again with the sam
 
 ## npm size budget
 
-The `js` job in [`ci.yml`](.github/workflows/ci.yml) fails when the tarball that `npm pack` would publish, or the `.wasm` file in it, is larger than its budget. Each budget is the size of the same file in 0.3.0 on npm plus 25%, rounded down to whole bytes.
+The `js` job in [`ci.yml`](.github/workflows/ci.yml) fails when the tarball that `npm pack` would publish, or the `.wasm` file in it, is larger than its budget. The `.wasm` budget is the size of the same file in 0.3.0 on npm plus 25%, rounded down to whole bytes. The tarball budget was that too until 0.5, which adds `describe`, `infer` and the MCP server: it is now the 220,141 bytes that CI measured with them on 23 Dec 2026, after the `.wasm` file was optimised for size, plus 5%.
 
 | File | 0.3.0 on npm (bytes) | Budget (bytes) |
 | --- | ---: | ---: |
-| Packed tarball | 170,172 | 212,715 |
+| Packed tarball | 170,172 | 231,148 |
 | `dist/wasm/fiscalclock_wasm_bg.wasm` | 461,900 | 577,375 |
 
 Measured on 12 Dec 2026 from <https://registry.npmjs.org/fiscalclock/-/fiscalclock-0.3.0.tgz>, the tarball that `npm view fiscalclock@0.3.0 dist.tarball` names, whose SHA-1 equals that command's `dist.shasum` (`0a5dc74ee7c0130d1821b8f7e0fe92a117c81155`). The tarball size is its length in bytes, and the `.wasm` size is the one that `tar tvzf` lists for it.

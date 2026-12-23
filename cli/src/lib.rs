@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The fiscalclock contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The `fiscalclock` command (ADR-0044): one subcommand per operation of the
-//! core's JSON API, whose JSON it prints unchanged, and `dimension` exports in
+//! core's JSON API, whose JSON it prints unchanged, `infer`, and `dimension` exports in
 //! CSV, Parquet and SQL.
 //!
 //! [`run`] does all the work and touches nothing outside its arguments, so the
@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 mod parquet;
 
 /// The operations of `spec/api-v1.md`, in its order.
-pub const OPERATIONS: [&str; 15] = [
+pub const OPERATIONS: [&str; 16] = [
     "validate",
     "locate",
     "period",
@@ -32,6 +32,7 @@ pub const OPERATIONS: [&str; 15] = [
     "to_date",
     "trailing",
     "explain",
+    "describe",
 ];
 
 /// What the command writes and the exit code it returns.
@@ -119,6 +120,14 @@ fn command() -> Command {
                 operation(name)
             }
         }))
+        .subcommand(
+            Command::new("infer")
+                .about("Finds the definitions that fit known year and quarter ends")
+                .arg(
+                    args.required(true)
+                        .help("A JSON object with year_ends and, optionally, quarter_ends"),
+                ),
+        )
 }
 
 /// Runs the command line `args` (the program name first). `read` returns the
@@ -148,6 +157,11 @@ where
     let Some((op, m)) = matches.subcommand() else {
         return Output::usage("no operation given");
     };
+    if op == "infer" {
+        // The one operation without a definition.
+        let args = m.get_one::<String>("args").map_or("{}", String::as_str);
+        return result(json::infer(args).into_bytes());
+    }
     let path = m
         .get_one::<String>("definition")
         .map_or("-", String::as_str);

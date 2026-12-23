@@ -1,0 +1,1 @@
+- Hypothesis (Python) and fast-check (JavaScript) properties test the typed API of both bindings over generated definitions (ADR-0040).

@@ -19,6 +19,7 @@ env:
   # The fuzz crate needs nightly Rust (fuzz/README.md). A dated nightly keeps runs reproducible.
   FUZZ_NIGHTLY: nightly-2026-11-01
   CARGO_FUZZ_VERSION: "0.13.2"
+  CBINDGEN_VERSION: "0.29.4"
   # ADR-0040: transcripts made under a zone far from UTC and a non-English
   # locale equal the default ones. The steps that use them install the locale.
   # cspell:ignore Kiritimati
@@ -50,7 +51,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             # HEAD is the pull request merged into its base, HEAD^1 the base.
             changed=$(git diff --name-only HEAD^1 HEAD)
-            if ! grep -qE '^(crates/|bindings/|cli/|conformance/|fuzz/|bench/|docs/examples/|spec/definition-v1\.schema\.json$|Cargo\.(toml|lock)$|deny\.toml$|scripts/(check_binding_types|previous_vectors)\.py$|\.gitattributes$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+            if ! grep -qE '^(crates/|bindings/|cli/|conformance/|fuzz/|bench/|docs/examples/|spec/definition-v1\.schema\.json$|Cargo\.(toml|lock)$|deny\.toml$|scripts/(check_binding_types|previous_vectors)\.py$|server\.json$|\.gitattributes$|\.github/requirements/hypothesis\.txt$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
               packages=false
             fi
             if grep -qE '^(crates/core/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
@@ -139,6 +140,32 @@ jobs:
       - name: SQL loads into SQLite and DuckDB, and Parquet into pyarrow and DuckDB, equal to the JSON and CSV rows
         run: uv run --no-project --with duckdb==2.0.1 --with pyarrow==26.0.1 python -I cli/tests/load_check.py target/release/fiscalclock
 
+  # The MCP server (ADR-0048): its test session, whose replies identical-output
+  # compares with the packages' replies, and its results against its schemas.
+  mcp:
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Tests
+        run: cargo test -p fiscalclock-mcp --locked
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Every tool result matches its output schema
+        run: uv run --no-project --with jsonschema==4.26.0 python -I crates/mcp/tests/check_schemas.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: transcript-mcp
+          path: target/transcripts/mcp-rust.txt
+          if-no-files-found: error
+
   msrv:
     needs: changes
     if: needs.changes.outputs.packages == 'true'
@@ -152,9 +179,9 @@ jobs:
           rustup toolchain install "$MSRV" --profile minimal --no-self-update
           rustup default "$MSRV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Core and CLI build, and the core passes conformance, on the minimum supported Rust version
+      - name: Core, CLI, C ABI and MCP server build, and the core passes conformance, on the minimum supported Rust version
         run: |
-          cargo check -p fiscalclock -p fiscalclock-cli --locked
+          cargo check -p fiscalclock -p fiscalclock-cli -p fiscalclock-ffi -p fiscalclock-mcp --locked
           cargo test --release -p fiscalclock --locked --test conformance
 
   # cargo-semver-checks compares the core's public API with the pull request's
@@ -295,6 +322,7 @@ jobs:
           if [[ "${{ matrix.python }}" == *t ]]; then features="--no-default-features"; fi
           maturin build --release --locked $features --out wheels --manifest-path bindings/python/Cargo.toml --interpreter python
           python -m pip install --no-index wheels/*.whl
+          python -m pip install --require-hashes -r .github/requirements/hypothesis.txt
       - name: Tests
         run: python -m unittest discover -s bindings/python/tests -v
       # ADR-0040: the 8-thread test runs once in Tests; without the GIL a race
@@ -319,10 +347,28 @@ jobs:
           python -m pip install --require-hashes -r .github/requirements/mypy.txt
           python -m mypy --strict bindings/python/typecheck/usage.py
           python -m mypy --strict --python-version 3.10 bindings/python/typecheck/usage.py
+      # The official tool tests a server only over HTTP, so run.sh puts a bridge
+      # in front of the installed command.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
+        with:
+          repository: modelcontextprotocol/conformance
+          ref: 42652fa94e5797dab97380c765564ecb2d4ccbbe # v0.2.0
+          path: target/mcp-conformance
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
+        with:
+          node-version: 24
+      - name: MCP conformance
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
+        run: |
+          (cd target/mcp-conformance && npm ci --ignore-scripts && npm run build)
+          bash crates/mcp/tests/conformance/run.sh target/mcp-conformance fiscalclock-mcp
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: transcript-python-${{ matrix.os }}-${{ matrix.python }}
-          path: target/transcripts/python.txt
+          path: target/transcripts/*python.txt
           if-no-files-found: error
 
   js:
@@ -379,7 +425,7 @@ jobs:
         if: matrix.os == 'ubuntu-24.04' && matrix.node == '26'
         working-directory: bindings/js
         env:
-          TARBALL_BUDGET: "212715"
+          TARBALL_BUDGET: "231148"
           WASM_BUDGET: "577375"
         run: |
           npm pack --dry-run --json > "$RUNNER_TEMP/pack.json"
@@ -400,11 +446,54 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: transcript-js-${{ matrix.os }}-${{ matrix.node }}
-          path: target/transcripts/js.txt
+          path: target/transcripts/*js.txt
+          if-no-files-found: error
+
+  # The C ABI (ADR-0041): its boundary tests, then C programs compiled against
+  # the shared and the static library.
+  c:
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: NULL, invalid UTF-8, panics and shared handles at the boundary
+        run: cargo test --release -p fiscalclock-ffi --locked
+      - name: Build the libraries
+        run: cargo build --release -p fiscalclock-ffi --locked
+      - name: C and C++ programs run, and the conformance cases replay from C
+        run: python -I crates/ffi/tests/c_suite.py
+      - name: The committed header is the one cbindgen generates
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          cargo install cbindgen --version "$CBINDGEN_VERSION" --locked
+          cbindgen --config crates/ffi/cbindgen.toml --output crates/ffi/include/fiscalclock.h crates/ffi/src/lib.rs
+          git diff --exit-code -- crates/ffi/include/fiscalclock.h
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: transcript-c-${{ matrix.os }}
+          path: target/transcripts/c.txt
           if-no-files-found: error
 
   identical-output:
-    needs: [rust, python, js]
+    needs: [rust, mcp, python, js, c]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -416,11 +505,24 @@ jobs:
           reference=transcripts/transcript-rust/rust.txt
           test -s "$reference"
           count=0
-          for f in transcripts/transcript-*/*.txt; do
+          for f in transcripts/transcript-*/{rust,python,js,c}.txt; do
+            if [ -e "$f" ]; then
+              cmp "$reference" "$f"
+              count=$((count + 1))
+            fi
+          done
+          echo "$count transcripts identical, $(wc -l < "$reference") cases each"
+          test "$count" -eq 18
+      - name: The MCP server gives the same bytes in every package on every platform
+        run: |
+          reference=transcripts/transcript-mcp/mcp-rust.txt
+          test -s "$reference"
+          count=0
+          for f in transcripts/transcript-*/mcp-*.txt; do
             cmp "$reference" "$f"
             count=$((count + 1))
           done
-          echo "$count transcripts identical, $(wc -l < "$reference") cases each"
+          echo "$count transcripts identical, $(wc -l < "$reference") replies each"
           test "$count" -eq 14
 
   # A short run of every fuzz target. The long runs that count toward Gate D's
@@ -449,7 +551,7 @@ jobs:
         run: |
           python3 -I fuzz/seed_corpus.py
           cd fuzz
-          for target in validate_json validate_structured parse_label parent_dimension cli_args; do
+          for target in validate_json validate_structured parse_label parent_dimension cli_args describe infer mcp; do
             cargo +"$FUZZ_NIGHTLY" fuzz run "$target" "corpus/$target" --               -max_total_time=60 -timeout=10 -rss_limit_mb=2048 -print_final_stats=1
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -554,7 +656,7 @@ jobs:
   # changes job decided to skip the package jobs.
   ci-passed:
     if: always()
-    needs: [changes, rust, cli, msrv, semver, deny, bench, python, js, identical-output, fuzz, coverage, dependency-review, consistency]
+    needs: [changes, rust, cli, mcp, msrv, semver, deny, bench, python, js, c, identical-output, fuzz, coverage, dependency-review, consistency]
     runs-on: ubuntu-24.04
     steps:
       - name: Every ci job passed

@@ -11,7 +11,7 @@
   },
   "homepage": "https://fiscalclock.karthik.nz",
   "bugs": "https://github.com/Karthik-beta/fiscalclock/issues",
-  "keywords": ["fiscal", "fiscal-year", "calendar", "4-4-5", "4-5-4", "52-53-week", "retail-calendar", "accounting", "date-dimension", "webassembly"],
+  "keywords": ["fiscal", "fiscal-year", "fiscalyear", "calendar", "4-4-5", "4-5-4", "52-53-week", "retail-calendar", "accounting", "date-dimension", "webassembly"],
   "type": "module",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -22,6 +22,10 @@
     },
     "./definition-v1.schema.json": "./definition-v1.schema.json"
   },
+  "bin": {
+    "fiscalclock-mcp": "dist/mcp.js"
+  },
+  "mcpName": "io.github.Karthik-beta/fiscalclock",
   "files": ["dist", "definition-v1.schema.json", "LICENSE-MIT", "LICENSE-APACHE", "README.md"],
   "sideEffects": ["./dist/node.js", "./dist/web.js"],
   "engines": {
@@ -34,6 +38,7 @@
   },
   "devDependencies": {
     "@types/node": "22.20.5",
+    "fast-check": "4.11.1",
     "typescript": "7.0.2",
     "typescript-5": "npm:typescript@5.9.3"
   }

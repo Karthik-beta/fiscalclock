@@ -1,0 +1,68 @@
+---
+title: Coming from fiscalyear
+description: The fiscalyear Python package's calls side by side with fiscalclock's, for a fixed-date fiscal year such as April to March, and what changes when you switch.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import aprilMarchPy from "../../../../examples/python/april_march.py?raw";
+import aprilMarchPyOut from "../../../../examples/python/april_march.out?raw";
+
+[fiscalyear](https://github.com/adamjstewart/fiscalyear) is a Python package for fiscal years that start on a fixed date. For such a year, fiscalclock gives the same years and quarters, and this page shows how each fiscalyear call maps across. If one fixed-date calendar in one script is all you need, fiscalyear is still a fine choice ([Compared with other tools](/start-here/compared/#the-fiscalyear-package)).
+
+## Set up the calendar
+
+fiscalyear keeps its settings in module-level variables, so one process works with one calendar at a time:
+
+```python
+import fiscalyear
+
+fiscalyear.setup_fiscal_calendar(start_year="same", start_month=4, start_day=1)
+```
+
+fiscalclock reads each calendar from a definition, and you can hold as many as you like. This example opens [april-march.json](/calendars/april-to-march/#the-definition):
+
+<Code code={aprilMarchPy} lang="python" title="april_march.py" />
+<Code code={aprilMarchPyOut} lang="txt" title="Output" />
+
+`start_year="same"` corresponds to `"year_number": "start"` in the definition, and fiscalyear's default, `"previous"`, to `"year_number": "end"`.
+
+## Call by call
+
+With `cal` from the example above:
+
+| fiscalyear | fiscalclock |
+| --- | --- |
+| `FiscalDate(2024, 2, 3).fiscal_year` | `cal.locate("2024-02-03").year.year` |
+| `FiscalDate(2024, 2, 3).fiscal_quarter` | `cal.locate("2024-02-03").quarter.index` |
+| `FiscalYear(2024).start` | `cal.period("year", 2024).start` |
+| `FiscalYear(2024).end` | `cal.period("year", 2024).last_day`, or `end_exclusive` for the day after |
+| `FiscalQuarter(2024, 3).start` | `cal.period("quarter", 2024, 3).start` |
+
+## What changes
+
+- **Dates without times.** `FiscalYear(2024).end` is the last second of the year, `2025-03-31 23:59:59`. fiscalclock works in dates: `last_day` is `2025-03-31` and `end_exclusive` is `2025-04-01` ([Dates and intervals](/guides/dates-and-intervals/)).
+- **Labels come from the definition.** `cal.format(cal.period("quarter", 2024, 3))` gives `Q3 FY 2024-25`, from the definition's templates, so you can match your organisation's own format ([Labels](/guides/labels/)).
+- **Week-based years too.** The same calls work on 52/53-week years such as [4-4-5](/calendars/4-4-5/) and [4-5-4 retail](/calendars/retail-4-5-4/), and in JavaScript and Rust.
+
+## Check it yourself
+
+This script compares the two packages on every day from 1 January 2000 to 31 December 2049. On 23 December 2026, with fiscalclock 0.4.0 and fiscalyear 0.4.0, it found the same fiscal year and quarter on all 18,263 days. To check your own calendar, change the definition and the `setup_fiscal_calendar` call to match.
+
+```python
+from datetime import date, timedelta
+from pathlib import Path
+
+import fiscalyear
+from fiscalclock import FiscalCalendar
+
+fiscalyear.setup_fiscal_calendar(start_year="same", start_month=4, start_day=1)
+cal = FiscalCalendar(Path("april-march.json").read_text(encoding="utf-8"))
+
+day, checked = date(2000, 1, 1), 0
+while day <= date(2049, 12, 31):
+    old = fiscalyear.FiscalDate(day.year, day.month, day.day)
+    new = cal.locate(day)
+    assert (old.fiscal_year, old.fiscal_quarter) == (new.year.year, new.quarter.index), day
+    day, checked = day + timedelta(days=1), checked + 1
+print(checked, "days, no differences")
+```
