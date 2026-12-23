@@ -1,1 +1,0 @@
-- Documentation: a guide for people coming from the fiscalyear package, with its calls side by side with fiscalclock's and a script that compares the two.

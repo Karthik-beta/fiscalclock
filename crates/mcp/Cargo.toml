@@ -1,7 +1,7 @@
 [package]
 name = "fiscalclock-mcp"
 # Always the core's version: the server reports it. scripts/check_versions.py checks it.
-version = "0.4.0"
+version = "0.5.0-rc.1"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
@@ -10,7 +10,7 @@ description = "The MCP server that the fiscalclock Python and npm packages carry
 publish = false
 
 [dependencies]
-fiscalclock = { path = "../core", version = "=0.4.0" }
+fiscalclock = { path = "../core", version = "=0.5.0-rc.1" }
 serde = { version = "1", features = ["derive"] }
 # raw_value hands a definition to the core as the client wrote it, so that the
 # core still rejects a repeated key.

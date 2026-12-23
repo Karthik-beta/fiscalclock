@@ -1,1 +1,0 @@
-- Python: `fiscalclock.compat.fiscalyear`, the classes of the fiscalyear package computed by fiscalclock, for calendars you make with `calendar(start_year, start_month, start_day)`. The differences are listed in [ADR-0049](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0049-fiscalyear-compatibility-module).

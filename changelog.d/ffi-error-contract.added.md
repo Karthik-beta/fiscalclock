@@ -1,1 +1,0 @@
-- The shared error catalogue and binding types include `INTERNAL` for panics caught at the C ABI boundary, as [ADR-0041](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0041-cross-language-contract#error-codes) specifies.

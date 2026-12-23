@@ -1,1 +1,0 @@
-- The definition JSON Schema is published at <https://fiscalclock.karthik.nz/schema/definition-v1.schema.json>, which is now its `$id`, so a definition can name it in `$schema`.

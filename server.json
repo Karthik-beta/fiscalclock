@@ -3,7 +3,7 @@
   "name": "io.github.Karthik-beta/fiscalclock",
   "title": "fiscalclock",
   "description": "Fiscal years, quarters, periods and weeks from a calendar definition that you supply",
-  "version": "0.4.0",
+  "version": "0.5.0-rc.1",
   "repository": {
     "url": "https://github.com/Karthik-beta/fiscalclock",
     "source": "github"
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "fiscalclock",
-      "version": "0.4.0",
+      "version": "0.5.0-rc.1",
       "transport": {
         "type": "stdio"
       }

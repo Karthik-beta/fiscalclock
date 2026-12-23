@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0-rc.1] - 2026-12-23
+
+### Added
+
+- Hypothesis (Python) and fast-check (JavaScript) properties test the typed API of both bindings over generated definitions (ADR-0040).
+- A C ABI, version 1.0, with the header `fiscalclock.h` and a package for C and C++ on each GitHub release (Linux x86_64 and arm64, macOS arm64, Windows x86_64), as [ADR-0041](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0041-cross-language-contract) decides. `crates/ffi/README.md` is the guide. CI replays every conformance case from C and requires the same bytes as the Rust core.
+- A usage guide for coding agents, at <https://fiscalclock.karthik.nz/guides/coding-agents/> and as the Agent Skill in [`skills/fiscalclock/`](https://github.com/Karthik-beta/fiscalclock/tree/main/skills/fiscalclock).
+- `describe`: the whole definition as one paragraph of English, for a person to confirm. The wording may change in any release ([ADR-0047](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0047-describe-and-infer)).
+- `infer`: the definitions that fit known year ends and quarter ends, with the fields that the dates cannot decide and the first date on which the candidates differ. In Rust `json::infer`, in Python `infer` and `infer_json`, in JavaScript `infer` and `inferJson`, and `fiscalclock infer` on the command line.
+- The shared error catalogue and binding types include `INTERNAL` for panics caught at the C ABI boundary, as [ADR-0041](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0041-cross-language-contract#error-codes) specifies.
+- Python: `fiscalclock.compat.fiscalyear`, the classes of the fiscalyear package computed by fiscalclock, for calendars you make with `calendar(start_year, start_month, start_day)`. The differences are listed in [ADR-0049](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0049-fiscalyear-compatibility-module).
+- Documentation: a guide for people coming from the fiscalyear package, with its calls side by side with fiscalclock's and a script that compares the two.
+- Kani proofs check the civil-date arithmetic of the core for every date from 0001-01-01 to 9999-12-31 (ADR-0040).
+- The Python and npm packages have a `fiscalclock-mcp` command, an MCP server that AI agents start with `uvx --from fiscalclock fiscalclock-mcp` or `npx -y -p fiscalclock fiscalclock-mcp`. Its six read-only tools are `validate_calendar`, `describe_calendar`, `infer_calendar`, `locate_dates`, `get_period` and `list_periods`, and both packages give identical replies. It supports MCP revision 2026-07-28, and clients of 2025-11-25 and 2025-06-18. `docs/mcp.md` has the configuration for common clients.
+- The definition JSON Schema is published at <https://fiscalclock.karthik.nz/schema/definition-v1.schema.json>, which is now its `$id`, so a definition can name it in `$schema`.
+
+### Changed
+
+- The fuzz workflow keeps each target's corpus between runs (ADR-0040).
+- The PyPI page links to the source repository, and the PyPI and npm packages carry the `fiscalyear` keyword.
+- The documentation site runs its examples and playground against the stable 0.4.0 packages. The install guide and security policy link to the release and explain how to verify downloads.
+
 ## [0.4.0] - 2026-12-19
 
 [Upgrading from 0.3 to 0.4](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/upgrading-to-0.4.md) explains the changes to binding types, date dimension columns, and label limits. This release also adds range operations, a JSON Schema for definitions, and a CLI that exports date dimensions as CSV, Parquet, or SQL.
@@ -121,7 +143,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Python package `fiscalclock` (CPython 3.10 and later, and free-threaded CPython 3.14) and npm package `fiscalclock` (Node.js 22 and later, and browsers), both returning the Rust core's JSON byte for byte.
 - Conformance vectors from independent generators and cited sources, shared by all three packages.
 
-[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.5.0-rc.1...HEAD
+[0.5.0-rc.1]: https://github.com/Karthik-beta/fiscalclock/compare/v0.4.0...v0.5.0-rc.1
 [0.4.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.1.0...v0.2.0
