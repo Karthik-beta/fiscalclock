@@ -59,6 +59,19 @@
       ]
     },
     {
+      "source": "/schema/(.*)",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/schema+json; charset=utf-8"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
       "source": "/(.*).wasm",
       "headers": [
         {

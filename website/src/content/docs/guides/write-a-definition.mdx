@@ -30,14 +30,31 @@ The blocks are parsed and validated separately, and no field in one block change
 
 ## Check a definition in your editor
 
-The npm and Python packages include `definition-v1.schema.json`, a JSON Schema for the format. Name it in the definition's `$schema` field, which fiscalclock ignores, and an editor that reads JSON Schema can complete field names and mark many mistakes as you type. For example, next to an npm installation:
+The format has a JSON Schema, published at <https://fiscalclock.karthik.nz/schema/definition-v1.schema.json>. Name it in the definition's `$schema` field, which fiscalclock ignores, and an editor that reads JSON Schema can complete field names and mark many mistakes as you type:
 
 ```json
 {
-  "$schema": "./node_modules/fiscalclock/definition-v1.schema.json",
+  "$schema": "https://fiscalclock.karthik.nz/schema/definition-v1.schema.json",
   "spec_version": 1
 }
 ```
+
+The npm and Python packages also include the file, for work offline or to match the installed version: in an npm project, use `./node_modules/fiscalclock/definition-v1.schema.json`.
+
+VS Code reads `$schema` with no setup. To leave your definition files as they are, map the schema to them in your settings instead, here to every file whose name ends in `.fiscal.json`:
+
+```json
+{
+  "json.schemas": [
+    {
+      "fileMatch": ["*.fiscal.json"],
+      "url": "https://fiscalclock.karthik.nz/schema/definition-v1.schema.json"
+    }
+  ]
+}
+```
+
+VS Code fetches a schema from a URL only while its `json.schemaDownload.enable` setting is on, and [its documentation](https://code.visualstudio.com/docs/languages/json) describes its support for the draft this schema uses, 2020-12, as limited (as of 23 Dec 2026).
 
 The schema checks each block on its own, so a definition that passes it can still fail validation, for example when its quarters do not add up. The spec lists [what the schema does not check](/reference/spec/definition-v1/#json-schema).
 
