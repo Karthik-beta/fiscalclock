@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: The fiscalclock contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copies the spec and the changelog from the repository into the docs
+// Copies the spec, the changelog and the coding agents' guide from the repository into the docs
 // collection as Starlight pages. The repository files stay the source of truth
 // and are never modified; the copies are ignored by Git.
 //
@@ -28,6 +28,10 @@ export const IMPORTS = {
   "spec/api-v1.md": {
     route: "/reference/spec/api-v1/",
     description: "The normative operations, their JSON outputs and the error catalogue, API version 1.",
+  },
+  "skills/fiscalclock/SKILL.md": {
+    route: "/guides/coding-agents/",
+    description: "For coding agents: get a calendar definition, validate it, confirm it with the user, and act on each error code.",
   },
   "CHANGELOG.md": {
     route: "/project/changelog/",
@@ -112,7 +116,9 @@ export function toPage(markdown, source, repo, imports = IMPORTS) {
   const { markdown: rewritten, broken } = rewriteLinks(markdown, source, repo, imports);
   const h1 = rewritten.match(/^# (.+)\n+/m);
   if (!h1) return { broken: [`${source}: no level-one heading to use as the title`] };
-  const body = rewritten.slice(0, h1.index) + rewritten.slice(h1.index + h1[0].length);
+  // An Agent Skill starts with its own frontmatter, which the page replaces.
+  const before = rewritten.slice(0, h1.index).replace(/^---\n[\s\S]*?\n---\n/, "");
+  const body = before + rewritten.slice(h1.index + h1[0].length);
   const page = [
     "---",
     `title: ${JSON.stringify(h1[1].trim())}`,

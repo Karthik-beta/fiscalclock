@@ -70,6 +70,7 @@ export default defineConfig({
             "guides/dates-and-intervals",
             "guides/date-dimension",
             "guides/from-fiscalyear",
+            "guides/coding-agents",
           ],
         },
         {

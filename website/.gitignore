@@ -12,8 +12,9 @@ public/og-image.png
 public/fonts/
 public/schema/
 
-# Written by scripts/import-docs.mjs from spec/ and CHANGELOG.md
+# Written by scripts/import-docs.mjs from spec/, skills/ and CHANGELOG.md
 src/content/docs/reference/spec/
+src/content/docs/guides/coding-agents.md
 src/content/docs/project/changelog.md
 
 # Build output of the Rust examples

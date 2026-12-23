@@ -1,0 +1,1 @@
+- A usage guide for coding agents, at <https://fiscalclock.karthik.nz/guides/coding-agents/> and as the Agent Skill in [`skills/fiscalclock/`](https://github.com/Karthik-beta/fiscalclock/tree/main/skills/fiscalclock).
