@@ -25,6 +25,7 @@ from fiscalclock import (
     ValidateResult,
     validate,
 )
+from fiscalclock.compat import fiscalyear
 
 
 def closed_types(cal: FiscalCalendar, err: FiscalclockError) -> None:
@@ -84,3 +85,21 @@ def named_results(cal: FiscalCalendar) -> None:
         result["errors"]  # type: ignore[typeddict-item]
 
     cal.shift({"level": "quarter"}, 1)  # type: ignore[arg-type]
+
+
+def compat_fiscalyear() -> None:
+    fy: fiscalyear.Calendar = fiscalyear.calendar("previous", 10, 1)
+    year: fiscalyear.FiscalYear = fy.FiscalYear(2017)
+    quarter: fiscalyear.FiscalQuarter = year.q3.next_fiscal_quarter
+    month: fiscalyear.FiscalMonth = fy.FiscalMonth(2017, 9).next_fiscal_month
+    day: fiscalyear.FiscalDay = fy.FiscalDay(2017, 250).next_fiscal_day
+    date: fiscalyear.FiscalDate = year.start
+    civil: datetime.date = year.end
+    number: int = date.fiscal_quarter
+    print(quarter in year, month in year, day in year, civil, number)
+    fiscalyear.calendar("next", 10, 1)  # type: ignore[arg-type]
+    fiscalyear.calendar("same")  # type: ignore[call-arg]
+    fy.FiscalQuarter(2017)  # type: ignore[call-arg]
+    wrong: str = date.fiscal_year  # type: ignore[assignment]
+    fy.FiscalDateTime  # type: ignore[attr-defined]
+    print(wrong)
