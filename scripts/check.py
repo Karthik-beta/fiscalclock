@@ -8,7 +8,7 @@ last 20 lines of a failing log are printed. The python group builds the wheel in
 its own virtual environment at target/check/venv, with the maturin version that
 .github/workflows/ci.yml pins. Lint commands take their file lists from
 git ls-files, so untracked copies are never linted. The transcripts group
-compares the files the rust, python and js groups write in the same run, so
+compares the files the rust, python, js and c groups write in the same run, so
 name those groups too.
 
 Standard library only, and needs Python 3.11 or later. Run with
@@ -67,6 +67,7 @@ def pinned(path, pattern):
     return match.group(1)
 
 
+CBINDGEN = pinned(".github/workflows/ci.yml", r'CBINDGEN_VERSION: "([^"]+)"')
 WASM_BINDGEN = pinned("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"')
 MSRV = pinned("crates/core/Cargo.toml", r'^rust-version = "([^"]+)"')
 FUZZ_NIGHTLY = "+" + pinned(".github/workflows/ci.yml", r"FUZZ_NIGHTLY: (\S+)")
@@ -92,12 +93,12 @@ class Step(NamedTuple):
     gate: bool = False
 
 
-def wasm_bindgen_version(log):
-    exe = shutil.which("wasm-bindgen")
+def cargo_tool_version(log, tool, crate, wanted):
+    exe = shutil.which(tool)
     found = subprocess.run([exe, "--version"], capture_output=True, text=True).stdout.split()[-1:] if exe else []
-    print(f"Cargo.lock wants wasm-bindgen {WASM_BINDGEN}; installed: {found[0] if found else 'none'}", file=log)
-    if found != [WASM_BINDGEN]:
-        print(f"run: cargo install wasm-bindgen-cli --version {WASM_BINDGEN} --locked", file=log)
+    print(f"wanted {tool} {wanted}; installed: {found[0] if found else 'none'}", file=log)
+    if found != [wanted]:
+        print(f"run: cargo install {crate} --version {wanted} --locked", file=log)
         return False
     return True
 
@@ -146,7 +147,8 @@ GROUPS = {
         Step("doc", ["cargo", "doc", "--no-deps", "-p", "fiscalclock"], env={"RUSTDOCFLAGS": "-D warnings"}),
         Step("wasm_build", ["cargo", "build", "-p", "fiscalclock", "--target", "wasm32-unknown-unknown", "--release"]),
         Step("package", ["cargo", "package", "-p", "fiscalclock", "--locked"]),
-        Step("msrv", ["cargo", f"+{MSRV}", "check", "-p", "fiscalclock", "-p", "fiscalclock-cli", "--locked"]),
+        Step("msrv", ["cargo", f"+{MSRV}", "check", "-p", "fiscalclock", "-p", "fiscalclock-cli",
+                      "-p", "fiscalclock-ffi", "--locked"]),
         Step("msrv_conformance", ["cargo", f"+{MSRV}", "test", "--release", "-p", "fiscalclock", "--locked",
                                   "--test", "conformance"]),
         Step("deny", ["cargo", "deny", "--locked", "check"]),
@@ -183,17 +185,31 @@ GROUPS = {
                                   "bindings/python/typecheck/usage.py"]),
     ],
     "js": [
-        Step("wasm_bindgen_version", wasm_bindgen_version, "wasm-bindgen --version equals the version in Cargo.lock", gate=True),
+        Step("wasm_bindgen_version", functools.partial(cargo_tool_version, tool="wasm-bindgen", crate="wasm-bindgen-cli",
+                                                       wanted=WASM_BINDGEN),
+             "wasm-bindgen --version equals the version in Cargo.lock", gate=True),
         Step("js_install", ["npm", "ci"], cwd="bindings/js"),
         Step("js_build", ["npm", "run", "build"], cwd="bindings/js"),
         Step("js_tests", ["npm", "test"], cwd="bindings/js"),
         Step("js_typecheck", ["npm", "run", "typecheck"], cwd="bindings/js"),
+    ],
+    "c": [
+        Step("c_test", ["cargo", "test", "--release", "-p", "fiscalclock-ffi", "--locked"]),
+        Step("c_build", ["cargo", "build", "--release", "-p", "fiscalclock-ffi", "--locked"]),
+        Step("c_suite", [sys.executable, "-I", "crates/ffi/tests/c_suite.py", "crates/ffi/include",
+                         Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release"]),
+        Step("cbindgen_version", functools.partial(cargo_tool_version, tool="cbindgen", crate="cbindgen", wanted=CBINDGEN),
+             "cbindgen --version equals the version in ci.yml", gate=True),
+        Step("c_header", ["cbindgen", "--config", "crates/ffi/cbindgen.toml", "--verify",
+                          "--output", "crates/ffi/include/fiscalclock.h", "crates/ffi/src/lib.rs"]),
     ],
     "transcripts": [
         Step("transcript_python", functools.partial(transcripts_match, language="python"),
              "target/transcripts/rust.txt equals target/transcripts/python.txt"),
         Step("transcript_js", functools.partial(transcripts_match, language="js"),
              "target/transcripts/rust.txt equals target/transcripts/js.txt"),
+        Step("transcript_c", functools.partial(transcripts_match, language="c"),
+             "target/transcripts/rust.txt equals target/transcripts/c.txt"),
     ],
     "evidence": [
         Step("verify_claims", verify_claims, "verify_claims.py output equals expected_output.txt"),

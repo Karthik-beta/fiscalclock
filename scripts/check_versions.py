@@ -5,7 +5,7 @@ each pinned tool version agrees everywhere it is written.
 
 With a tag argument (for example ``v0.1.0``), also checks that the tag names
 that version. The pinned tools are the minimum supported Rust version, maturin,
-wasm-bindgen, pandas, duckdb, pyarrow, the CI lint tools and the release the website runs;
+wasm-bindgen, cbindgen, pandas, duckdb, pyarrow, the CI lint tools and the release the website runs;
 PINS lists every file that states one.
 
 Standard library only, and needs Python 3.11 or later (``tomllib``). Run with
@@ -37,6 +37,8 @@ PINS = {
         ("bindings/python/Cargo.toml", CARGO_MSRV),
         ("bindings/js/Cargo.toml", CARGO_MSRV),
         ("cli/Cargo.toml", CARGO_MSRV),
+        ("crates/ffi/Cargo.toml", CARGO_MSRV),
+        ("crates/ffi/README.md", r"Rust (\d+\.\d+) or later"),
         (".github/workflows/ci.yml", r'MSRV: "(\d+\.\d+)"'),
         ("AGENTS.md", r"cargo \+(\d+\.\d+) (?:check|test)"),
         ("README.md", RUST_AND_LATER),
@@ -56,6 +58,10 @@ PINS = {
     "wasm-bindgen": [
         ("bindings/js/Cargo.toml", r'^wasm-bindgen = "=([^"]+)"'),
         ("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"'),
+    ],
+    "cbindgen": [
+        (".github/workflows/ci.yml", r'CBINDGEN_VERSION: "([^"]+)"'),
+        ("AGENTS.md", r"cbindgen --version (\d+\.\d+\.\d+)"),
     ],
     "pandas": [
         ("conformance/generators/pandas_vectors.py", r'(?:^PANDAS_VERSION = "|pandas==)(\d+\.\d+\.\d+)'),
@@ -132,6 +138,7 @@ def main():
         "bindings/python/pyproject.toml": from_pep440(toml("bindings/python/pyproject.toml")["project"]["version"]),
         "bindings/js/Cargo.toml": toml("bindings/js/Cargo.toml")["package"]["version"],
         "cli/Cargo.toml": toml("cli/Cargo.toml")["package"]["version"],
+        "crates/ffi/Cargo.toml": toml("crates/ffi/Cargo.toml")["package"]["version"],
         "bindings/js/package.json": json.loads((ROOT / "bindings/js/package.json").read_text(encoding="utf-8"))["version"],
         "bindings/js/package-lock.json": json.loads((ROOT / "bindings/js/package-lock.json").read_text(encoding="utf-8"))["version"],
         "CITATION.cff": re.search(r'^version: "([^"]+)"', (ROOT / "CITATION.cff").read_text(encoding="utf-8"), re.M)[1],
@@ -141,7 +148,7 @@ def main():
     if not declared:
         sys.exit('bindings/python/python/fiscalclock/__init__.py has no line of the form __version__ = "x.y.z"')
     found["bindings/python/python/fiscalclock/__init__.py"] = from_pep440(declared.group(1))
-    for path in ("bindings/python/Cargo.toml", "bindings/js/Cargo.toml", "cli/Cargo.toml"):
+    for path in ("bindings/python/Cargo.toml", "bindings/js/Cargo.toml", "cli/Cargo.toml", "crates/ffi/Cargo.toml"):
         pin = toml(path)["dependencies"]["fiscalclock"]["version"]
         found[f"{path} (fiscalclock dependency)"] = pin.removeprefix("=")
     if len(sys.argv) > 1:

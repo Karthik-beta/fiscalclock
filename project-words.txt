@@ -59,3 +59,9 @@ prerelease
 pkgid
 cfgs
 Kani
+sboms
+OLDPWD
+cbindgen
+libfiscalclock
+staticlib
+stdint

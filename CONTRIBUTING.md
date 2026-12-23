@@ -67,7 +67,7 @@ A reviewer checks that:
 1. the change follows the design rules in [AGENTS.md](AGENTS.md#design-rules), and a change that needs an ADR links an accepted one;
 2. behaviour changes come with conformance vectors from a cited source or an independent generator, and no existing expected result changed without a linked issue;
 3. every factual claim follows the evidence rules below;
-4. new code has tests, adds no dependency to `crates/core` without the maintainer's agreement, adds no `unsafe` code, and handles every error with a coded error rather than a panic;
+4. new code has tests, adds no dependency to `crates/core` without the maintainer's agreement, adds no `unsafe` code outside the C boundary in `crates/ffi`, and handles every error with a coded error rather than a panic;
 5. documentation and the changelog fragments match the change;
 6. every new source file starts with the copyright and SPDX licence lines that `scripts/check_headers.py` checks.
 

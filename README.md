@@ -41,7 +41,7 @@ All three packages are built from the same Rust core and return the same JSON fo
 | Python package | `pip install fiscalclock` | CPython 3.10 and later, and free-threaded 3.14; wheels for Linux, macOS and Windows | [`bindings/python`](bindings/python/README.md) |
 | npm package | `npm install fiscalclock` | Node.js 22 and later, and browsers (WebAssembly) | [`bindings/js`](bindings/js/README.md) |
 
-Install the command-line interface with `cargo install fiscalclock-cli --version 0.4.0 --locked` or download a prebuilt binary from the [0.4.0 release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.4.0). See the [CLI guide](docs/cli.md) for usage. An MCP server is planned for 0.5.0 ([Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap#phase-5-v05)).
+Install the command-line interface with `cargo install fiscalclock-cli --version 0.4.0 --locked` or download a prebuilt binary from the [0.4.0 release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.4.0). See the [CLI guide](docs/cli.md) for usage. From 0.5.0, releases will also carry a library and header for [C and C++](crates/ffi/README.md). An MCP server is planned for 0.5.0 ([Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap#phase-5-v05)).
 
 The [Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap) lists what each release contains and the correctness gate it must pass.
 

@@ -1,4 +1,4 @@
 [workspace]
-members = ["crates/core", "crates/schema", "bindings/python", "bindings/js", "bench", "cli"]
+members = ["crates/core", "crates/ffi", "crates/schema", "bindings/python", "bindings/js", "bench", "cli"]
 default-members = ["crates/core"]
 resolver = "3"

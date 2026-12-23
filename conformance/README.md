@@ -1,6 +1,6 @@
 # Conformance vectors
 
-This directory holds the shared vectors replayed by the Rust, Python and JavaScript test suites. Each vector states where its expected results come from, and no expected result is produced by the fiscalclock implementation itself.
+This directory holds the shared vectors replayed by the Rust, Python, JavaScript and C test suites. Each vector states where its expected results come from, and no expected result is produced by the fiscalclock implementation itself.
 
 ## Layout
 
