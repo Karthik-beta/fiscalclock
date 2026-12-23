@@ -62,6 +62,31 @@ const TOOLS: &[Tool] = &[
         run: validate_calendar,
     },
     Tool {
+        name: "describe_calendar",
+        title: "Describe a fiscal calendar",
+        description: "States a whole calendar definition in one paragraph of plain English, for the user to confirm. With from and to, it also returns the dates of those fiscal years, to compare with published ones. Its wording may change between versions, so do not parse it.",
+        input: concat!(
+            definition!(),
+            r#","from":{"type":"integer","description":"First fiscal year number to list. Give from and to together, or neither."},"to":{"type":"integer","description":"Last fiscal year number to list, included"}"#
+        ),
+        required: r#"["definition"]"#,
+        output: concat!(
+            r#"{"type":"object","properties":{"calendar_id":{"type":"string"},"description":{"type":"string"},"years":{"type":"array","description":"Empty when no from and to were given","items":"#,
+            period!(),
+            r#"}},"required":["calendar_id","description","years"]}"#
+        ),
+        run: describe_calendar,
+    },
+    Tool {
+        name: "infer_calendar",
+        title: "Infer a fiscal calendar from dates",
+        description: "Finds the calendar definitions that fit known last days of fiscal years, and of quarters if known. It tries only common shapes, so no candidates does not mean that no calendar fits. Every candidate gives all the dates, and their order is not evidence. undetermined lists the paths whose values are placeholders: ask the user about each one. diverges gives a date that tells a candidate from the first one: ask whether the first one's level ends that day, then call again with the answer.",
+        input: r#""year_ends":{"type":"array","items":{"type":"string","format":"date"},"minItems":1,"maxItems":400,"description":"Last days of fiscal years, YYYY-MM-DD, in any order"},"quarter_ends":{"type":"array","items":{"type":"string","format":"date"},"maxItems":400,"description":"Last days of quarters, YYYY-MM-DD, in any order"}"#,
+        required: r#"["year_ends"]"#,
+        output: r#"{"type":"object","properties":{"candidates":{"type":"array","items":{"type":"object","properties":{"definition":{"type":"object","description":"A complete, valid definition"},"undetermined":{"type":"array","items":{"type":"string"},"description":"Paths in definition whose values are placeholders that the dates cannot decide"},"diverges":{"type":["object","null"],"description":"The earliest day that ends a level in only one of this candidate and the first; null for the first candidate","properties":{"date":{"type":"string","format":"date"},"level":{"type":"string","enum":["year","quarter"]},"this_candidate":{"type":"boolean","description":"Whether it is this candidate whose level ends that day"}},"required":["date","level","this_candidate"]}},"required":["definition","undetermined","diverges"]}}},"required":["candidates"]}"#,
+        run: infer_calendar,
+    },
+    Tool {
         name: "locate_dates",
         title: "Locate dates in a fiscal calendar",
         description: "Finds the fiscal year, quarter, period and week that each date falls in, with their bounds and the day's position in each. Takes 1 to 100 dates and returns the locations in the same order.",
@@ -159,6 +184,43 @@ fn validate_calendar(arguments: &str) -> Outcome {
     }
     let a: Args = parse(arguments)?;
     run(&calendar(a.definition)?, "validate", &[])
+}
+
+fn describe_calendar(arguments: &str) -> Outcome {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Args<'a> {
+        #[serde(borrow)]
+        definition: Raw<'a>,
+        #[serde(borrow)]
+        from: Raw<'a>,
+        #[serde(borrow)]
+        to: Raw<'a>,
+    }
+    let a: Args = parse(arguments)?;
+    let cal = calendar(a.definition)?;
+    let years = if a.from.is_some() || a.to.is_some() {
+        run(&cal, "years", &[("from", a.from), ("to", a.to)])?
+    } else {
+        "[]".to_owned()
+    };
+    let described = run(&cal, "describe", &[])?;
+    let members = described.trim_end_matches('}');
+    Ok(format!(r#"{members},"years":{years}}}"#))
+}
+
+fn infer_calendar(arguments: &str) -> Outcome {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Args<'a> {
+        #[serde(borrow)]
+        year_ends: Raw<'a>,
+        #[serde(borrow)]
+        quarter_ends: Raw<'a>,
+    }
+    let a: Args = parse(arguments)?;
+    let args = [("year_ends", a.year_ends), ("quarter_ends", a.quarter_ends)];
+    outcome(json::infer(&object(&args)))
 }
 
 fn locate_dates(arguments: &str) -> Outcome {
@@ -276,14 +338,21 @@ fn calendar(definition: Raw) -> Result<FiscalCalendar, String> {
     FiscalCalendar::from_json(text.get()).map_err(|e| json::errors_json(e.as_slice()))
 }
 
-/// Runs a core operation, leaving out the arguments that were not given: the
-/// core says which of them it needs.
 fn run(cal: &FiscalCalendar, op: &str, args: &[(&str, Raw)]) -> Outcome {
+    outcome(cal.call_json(op, &object(args)))
+}
+
+/// A JSON object of the arguments that were given. The core says which of the
+/// others it needs.
+fn object(args: &[(&str, Raw)]) -> String {
     let given: Vec<String> = args
         .iter()
         .filter_map(|(name, value)| Some(format!(r#""{name}":{}"#, (*value)?.get())))
         .collect();
-    let out = cal.call_json(op, &format!("{{{}}}", given.join(",")));
+    format!("{{{}}}", given.join(","))
+}
+
+fn outcome(out: String) -> Outcome {
     if is_errors(&out) { Err(out) } else { Ok(out) }
 }
 

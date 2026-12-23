@@ -9,6 +9,7 @@ use serde_json::Value;
 
 const CALLS: &[(&str, &str)] = &[
     ("validate_calendar", ""),
+    ("describe_calendar", r#","from":2023,"to":2024"#),
     ("locate_dates", r#","dates":["2024-02-03","2024-02-29"]"#),
     ("get_period", r#","level":"year","year":2024"#),
     ("get_period", r#","label":"FY2024""#),

@@ -58,9 +58,13 @@ Every tool is read-only and returns the same result for the same arguments.
 | Tool | Arguments besides `definition` | Result |
 | --- | --- | --- |
 | `validate_calendar` | none | `calendar_id` and the canonical definition |
+| `describe_calendar` | optional `from` and `to`: fiscal year numbers | `description`, one paragraph of English to confirm, and `years`: the dates of those years |
+| `infer_calendar` | `year_ends` and optional `quarter_ends`, without a `definition` | `candidates`: the definitions that give all the dates, with the values the dates cannot decide |
 | `locate_dates` | `dates`: 1 to 100 dates | `locations`: for each date, its year, quarter, period and week, and its position in each |
 | `get_period` | `label`, or `level`, `year` and `index` | `period`, and `labels`: its label in every naming scheme that has one |
 | `list_periods` | `level`, `start`, `end_exclusive` | `periods`: every one that shares a day with the range |
+
+`infer_calendar` tries a [stated set of shapes](../spec/api-v1.md#infer), so an empty list does not mean that no calendar fits.
 
 `definition` is a JSON object in the [definition format](../spec/definition-v1.md). Dates are `YYYY-MM-DD`. Periods and locations are the objects in the [API spec](../spec/api-v1.md). `start` is the first day of an interval, and `end_exclusive` the day after its last.
 

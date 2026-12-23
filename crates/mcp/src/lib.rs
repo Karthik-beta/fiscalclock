@@ -40,7 +40,7 @@ const SERVER_INFO: &str = concat!(
     r#""}"#
 );
 const CAPABILITIES: &str = r#"{"tools":{}}"#;
-const INSTRUCTIONS: &str = "Computes fiscal years, quarters, periods and weeks from a calendar definition that you pass to every call. There are no built-in calendars: write the definition from what the user or their documents say, ask about any choice it needs that you do not know, and check it with validate_calendar first. Every interval includes start and excludes end_exclusive. A failed call returns errors, each with a stable code, the path of the bad field and often a hint. An ambiguous label returns every candidate; ask the user which one they mean.";
+const INSTRUCTIONS: &str = "Computes fiscal years, quarters, periods and weeks from a calendar definition that you pass to every call. There are no built-in calendars: write the definition from what the user or their documents say, ask about any choice it needs that you do not know, and check it with validate_calendar first. When the user knows only dates that fiscal years ended on, infer_calendar finds the definitions that fit them. Show the user what describe_calendar says before relying on a definition. Every interval includes start and excludes end_exclusive. A failed call returns errors, each with a stable code, the path of the bad field and often a hint. An ambiguous label returns every candidate; ask the user which one they mean.";
 /// The tool list changes only with the package version, so an hour is safe.
 const CACHE_HINTS: &str = r#","ttlMs":3600000,"cacheScope":"public""#;
 
