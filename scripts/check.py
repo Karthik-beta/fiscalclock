@@ -179,6 +179,11 @@ GROUPS = {
         Step("py_typecheck", [VENV_PYTHON, "-m", "mypy", "--strict", "bindings/python/typecheck/usage.py"]),
         Step("py_typecheck_310", [VENV_PYTHON, "-m", "mypy", "--strict", "--python-version", "3.10",
                                   "bindings/python/typecheck/usage.py"]),
+        Step("py_pandas", [VENV_PYTHON, "-m", "pip", "install", "--require-hashes", "-r", ".github/requirements/pandas.txt"]),
+        Step("py_pandas_tests", [VENV_PYTHON, "-m", "unittest", "discover", "-s", "bindings/python/tests",
+                                 "-p", "test_pandas.py"]),
+        Step("py_typecheck_pandas", [VENV_PYTHON, "-m", "mypy", "--strict",
+                                     "bindings/python/typecheck/usage_pandas.py"]),
     ],
     "js": [
         Step("wasm_bindgen_version", wasm_bindgen_version, "wasm-bindgen --version equals the version in Cargo.lock", gate=True),

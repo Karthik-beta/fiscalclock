@@ -150,6 +150,9 @@ python -I scripts/check_binding_types.py
 python -m pip install mypy==2.3.1
 python -m mypy --strict bindings/python/typecheck/usage.py
 python -m mypy --strict --python-version 3.10 bindings/python/typecheck/usage.py
+python -m pip install --require-hashes -r .github/requirements/pandas.txt
+python -m unittest discover -s bindings/python/tests -p test_pandas.py
+python -m mypy --strict bindings/python/typecheck/usage_pandas.py
 ```
 
 Command-line interface (the load check needs [uv](https://docs.astral.sh/uv/)):

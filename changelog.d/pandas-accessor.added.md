@@ -1,0 +1,1 @@
+- Python: `import fiscalclock.pandas` adds a `fiscalclock` accessor to pandas Series, whose `dimension(calendar)` gives the fiscal columns of each date. pandas is optional (`pip install "fiscalclock[pandas]"`) and `import fiscalclock` does not import it ([ADR-0052](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0052-pandas-accessor)).
