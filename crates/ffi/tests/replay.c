@@ -37,6 +37,31 @@ static char *read_file(const char *path, size_t *size) {
     return text;
 }
 
+/* Runs one case without a handle. An operation with its own C function gets a
+ * line here. */
+static char *run(const char *definition, const char *op, const char *args) {
+    if (strcmp(op, "validate") == 0) {
+        return fiscalclock_validate(definition);
+    }
+    return fiscalclock_call(definition, op, args);
+}
+
+/* Runs one case again with a calendar handle and requires the same result. */
+static void check_handle(const char *id, const char *definition, const char *op,
+                         const char *args, const char *want) {
+    char *errors, *got;
+    FiscalclockCalendar *calendar = fiscalclock_calendar_new(definition, &errors);
+    if (!calendar == !errors) {
+        fail("expected a calendar or errors, and not both", id);
+    }
+    got = calendar ? fiscalclock_calendar_call(calendar, op, args) : errors;
+    if (strcmp(want, got) != 0) {
+        fail("the results with and without a handle differ", id);
+    }
+    fiscalclock_calendar_free(calendar);
+    fiscalclock_string_free(got);
+}
+
 int main(int argc, char **argv) {
     size_t size;
     char *cases, *at, *end;
@@ -57,9 +82,8 @@ int main(int argc, char **argv) {
     }
 
     for (at = cases; at < end; count++) {
-        const char *field[4], *id, *definition, *op, *args;
-        char *out, *errors, *with_handle;
-        FiscalclockCalendar *calendar;
+        const char *field[4];
+        char *out;
         int i;
         for (i = 0; i < 4; i++) {
             if (at >= end) {
@@ -68,26 +92,10 @@ int main(int argc, char **argv) {
             field[i] = at;
             at += strlen(at) + 1;
         }
-        id = field[0];
-        definition = field[1];
-        op = field[2];
-        args = field[3];
-
-        out = strcmp(op, "validate") == 0 ? fiscalclock_validate(definition)
-                                          : fiscalclock_call(definition, op, args);
-
-        calendar = fiscalclock_calendar_new(definition, &errors);
-        if (!calendar == !errors) {
-            fail("expected a calendar or errors, and not both", id);
-        }
-        with_handle = calendar ? fiscalclock_calendar_call(calendar, op, args) : errors;
-        if (strcmp(out, with_handle) != 0) {
-            fail("the results with and without a handle differ", id);
-        }
-        fprintf(transcript, "%s\t%s\n", id, out);
-
-        fiscalclock_calendar_free(calendar);
-        fiscalclock_string_free(with_handle);
+        /* id, definition, op, args */
+        out = run(field[1], field[2], field[3]);
+        check_handle(field[0], field[1], field[2], field[3], out);
+        fprintf(transcript, "%s\t%s\n", field[0], out);
         fiscalclock_string_free(out);
     }
 
