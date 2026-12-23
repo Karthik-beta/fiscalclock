@@ -72,6 +72,7 @@ Method and getter names are camelCase. The objects they return keep the core's s
 | `toDate(level, date)` | A `ToDate`: the `Period` at `level` containing `date`, its `start`, the day after `date` as `end_exclusive`, and `days`. |
 | `trailing(level, date, n)` | The `n` `Period`s at `level` ending with the one containing `date`, oldest first. |
 | `explain(date)` | `{ date, calendar_id, steps }`: the rules applied to locate `date`, step by step. |
+| `describe()` | `{ calendar_id, description }`: the whole definition as one paragraph of English, for a person to confirm. |
 | `callJson(op, args)` | The core's JSON text for operation `op` with the JSON text `args`. |
 | `calendarId` | A string: the first 16 hex digits of the SHA-256 of `canonicalJson`. |
 | `canonicalJson` | A string: the canonical form of the definition. |
@@ -81,11 +82,13 @@ Method and getter names are camelCase. The objects they return keep the core's s
 - `period` is a `Period`, or an object with its `level`, `year` and `index`.
 - Periods and locations are plain objects with dates as ISO `YYYY-MM-DD` strings. Every period is the half-open interval `[start, end_exclusive)`, and `last_day` is the day before `end_exclusive`.
 
-The package also exports these functions, which take a definition on each call:
+The package also exports these functions:
 
 - `validate(definition)` takes a JSON string or an object and returns the validation result. It does not throw.
 - `validateJson(definition)` takes definition text and returns the core's JSON text.
 - `callJson(definition, op, args)` takes definition text, an operation name and argument text, and returns the core's JSON text.
+- `infer(yearEnds, quarterEnds?)` takes no definition. It returns `{ candidates }`, every definition of the [covered shapes](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md#infer) that gives all of those last days. Each candidate's `undetermined` lists the fields that the dates cannot decide, whose values are placeholders.
+- `inferJson(args)` is `infer` on argument text, and returns the core's JSON text.
 - `coreVersion()` returns the version of the Rust core compiled into the package.
 
 The JSON text from `callJson` and `validateJson` is exactly what the core produces, byte for byte the same as in Rust and Python:

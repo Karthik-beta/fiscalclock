@@ -24,6 +24,12 @@ pub fn call(definition: &str, op: &str, args: &str) -> String {
     json::call(definition, op, args)
 }
 
+/// `fiscalclock::json::infer`.
+#[wasm_bindgen]
+pub fn infer(args: &str) -> String {
+    json::infer(args)
+}
+
 /// `fiscalclock::json::timestamp_rejected`.
 #[wasm_bindgen(js_name = timestampRejected)]
 pub fn timestamp_rejected(path: &str) -> String {

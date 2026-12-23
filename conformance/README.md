@@ -41,7 +41,7 @@ Regenerate the stream after updating any vector with `python -I conformance/gene
 | `source.url` | Link to the source, or `null` for a generator. |
 | `source.checked_by` | How the expected results were checked: a script and check ID, or a manual comparison with the date it was made. |
 | `definition` | A calendar definition (spec version 1). |
-| `cases[].op` | An operation from `spec/api-v1.md`. |
+| `cases[].op` | An operation from `spec/api-v1.md`, or `infer`, which ignores `definition`: there, `definition` is the calendar whose dates the cases use. |
 | `cases[].args` | Its arguments, without `definition`. |
 | `cases[].expect` | The exact result. Compared as parsed JSON (key order ignored). |
 | `cases[].expect_subset` | Instead of `expect`: every key given must be present with this value, applied recursively to nested objects; other keys are ignored and arrays are compared whole. Used when a source only establishes some fields. |

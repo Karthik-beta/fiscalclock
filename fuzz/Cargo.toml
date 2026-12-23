@@ -55,6 +55,20 @@ doc = false
 bench = false
 
 [[bin]]
+name = "describe"
+path = "fuzz_targets/describe.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "infer"
+path = "fuzz_targets/infer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "mcp"
 path = "fuzz_targets/mcp.rs"
 test = false
