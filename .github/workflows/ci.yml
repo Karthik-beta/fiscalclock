@@ -50,7 +50,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             # HEAD is the pull request merged into its base, HEAD^1 the base.
             changed=$(git diff --name-only HEAD^1 HEAD)
-            if ! grep -qE '^(crates/|bindings/|cli/|conformance/|fuzz/|bench/|docs/examples/|spec/definition-v1\.schema\.json$|Cargo\.(toml|lock)$|deny\.toml$|scripts/(check_binding_types|previous_vectors)\.py$|\.gitattributes$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+            if ! grep -qE '^(crates/|bindings/|cli/|conformance/|fuzz/|bench/|docs/examples/|spec/definition-v1\.schema\.json$|Cargo\.(toml|lock)$|deny\.toml$|scripts/(check_binding_types|previous_vectors)\.py$|\.gitattributes$|\.github/requirements/hypothesis\.txt$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
               packages=false
             fi
             if grep -qE '^(crates/core/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
@@ -295,6 +295,7 @@ jobs:
           if [[ "${{ matrix.python }}" == *t ]]; then features="--no-default-features"; fi
           maturin build --release --locked $features --out wheels --manifest-path bindings/python/Cargo.toml --interpreter python
           python -m pip install --no-index wheels/*.whl
+          python -m pip install --require-hashes -r .github/requirements/hypothesis.txt
       - name: Tests
         run: python -m unittest discover -s bindings/python/tests -v
       # ADR-0040: the 8-thread test runs once in Tests; without the GIL a race

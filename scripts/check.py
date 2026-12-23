@@ -173,6 +173,8 @@ GROUPS = {
             [VENV_PYTHON, "-m", "pip", "install", "--force-reinstall", "--no-deps", "--no-index",
              "--find-links", WHEELS, "fiscalclock"],
         ),
+        Step("py_hypothesis", [VENV_PYTHON, "-m", "pip", "install", "--require-hashes", "-r",
+                               ".github/requirements/hypothesis.txt"]),
         Step("py_tests", [VENV_PYTHON, "-m", "unittest", "discover", "-s", "bindings/python/tests"]),
         Step("py_binding_types", [sys.executable, "-I", "scripts/check_binding_types.py"]),
         Step("py_mypy", [VENV_PYTHON, "-m", "pip", "install", "--require-hashes", "-r", ".github/requirements/mypy.txt"]),
