@@ -22,6 +22,7 @@ set -- \
   ":/assets/brand" \
   ":/spec/definition-v1.md" \
   ":/spec/api-v1.md" \
+  ":/skills/fiscalclock/SKILL.md" \
   ":/CHANGELOG.md" \
   ":/conformance/vectors" \
   ":/docs/examples"

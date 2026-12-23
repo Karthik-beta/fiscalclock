@@ -5,6 +5,7 @@
   "folders": [
     "website/src/content/docs",
     "docs",
+    "skills",
     "spec",
     "crates/core",
     "bindings/python",

@@ -93,7 +93,7 @@ The [Python](bindings/python/README.md) and [npm](bindings/js/README.md) guides 
 
 ## For coding agents
 
-- **Skill:** `npx skills add Karthik-beta/fiscalclock` installs [`skills/fiscalclock/SKILL.md`](skills/fiscalclock/SKILL.md), which gives an agent the library's rules and working examples.
+- **Skill:** `npx skills add Karthik-beta/fiscalclock` installs [`skills/fiscalclock/SKILL.md`](skills/fiscalclock/SKILL.md), which gives an agent the library's rules and working examples. The same text is the site's [guide for coding agents](https://fiscalclock.karthik.nz/guides/coding-agents/).
 - **Context7:** the documentation is indexed as [`/karthik-beta/fiscalclock`](https://context7.com/karthik-beta/fiscalclock) for agents that use Context7.
 - **llms.txt:** the documentation site publishes [`llms.txt`](https://fiscalclock.karthik.nz/llms.txt) and [`llms-full.txt`](https://fiscalclock.karthik.nz/llms-full.txt).
 
