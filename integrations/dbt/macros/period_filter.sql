@@ -1,5 +1,5 @@
 {#- SPDX-FileCopyrightText: The fiscalclock contributors -#}
-{#- SPDX-License-Identifier: MIT OR Apache-2.0 -#}
+{#- SPDX-License-Identifier: MIT OR Apache-2.0 #}
 
 {#- A condition that is true when date_column falls in one fiscal period, for
     example period_filter('order_date', 'quarter', 2028, 4). A year takes no
