@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# check.py writes the seeds; dbt writes the rest.
+/seeds/
+/target/
+/dbt_packages/
+/logs/
+/package-lock.yml
+.user.yml

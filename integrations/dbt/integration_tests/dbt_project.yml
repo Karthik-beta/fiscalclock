@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: fiscalclock_integration_tests
+version: "0.6.0"
+config-version: 2
+profile: fiscalclock_integration_tests
+model-paths: ["models"]
+seed-paths: ["seeds"]
+seeds:
+  fiscalclock_integration_tests:
+    fiscalclock_dimension:
+      +column_types:
+        calendar_id: varchar
