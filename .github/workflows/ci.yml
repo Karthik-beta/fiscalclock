@@ -423,7 +423,7 @@ jobs:
         if: matrix.os == 'ubuntu-24.04' && matrix.node == '26'
         working-directory: bindings/js
         env:
-          TARBALL_BUDGET: "212715"
+          TARBALL_BUDGET: "231148"
           WASM_BUDGET: "577375"
         run: |
           npm pack --dry-run --json > "$RUNNER_TEMP/pack.json"

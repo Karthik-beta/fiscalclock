@@ -85,11 +85,11 @@ The release builds are reproducible: building the same commit again with the sam
 
 ## npm size budget
 
-The `js` job in [`ci.yml`](.github/workflows/ci.yml) fails when the tarball that `npm pack` would publish, or the `.wasm` file in it, is larger than its budget. Each budget is the size of the same file in 0.3.0 on npm plus 25%, rounded down to whole bytes.
+The `js` job in [`ci.yml`](.github/workflows/ci.yml) fails when the tarball that `npm pack` would publish, or the `.wasm` file in it, is larger than its budget. The `.wasm` budget is the size of the same file in 0.3.0 on npm plus 25%, rounded down to whole bytes. The tarball budget was that too until 0.5, which adds `describe`, `infer` and the MCP server: it is now the 220,141 bytes that CI measured with them on 23 Dec 2026, after the `.wasm` file was optimised for size, plus 5%.
 
 | File | 0.3.0 on npm (bytes) | Budget (bytes) |
 | --- | ---: | ---: |
-| Packed tarball | 170,172 | 212,715 |
+| Packed tarball | 170,172 | 231,148 |
 | `dist/wasm/fiscalclock_wasm_bg.wasm` | 461,900 | 577,375 |
 
 Measured on 12 Dec 2026 from <https://registry.npmjs.org/fiscalclock/-/fiscalclock-0.3.0.tgz>, the tarball that `npm view fiscalclock@0.3.0 dist.tarball` names, whose SHA-1 equals that command's `dist.shasum` (`0a5dc74ee7c0130d1821b8f7e0fe92a117c81155`). The tarball size is its length in bytes, and the `.wasm` size is the one that `tar tvzf` lists for it.
