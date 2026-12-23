@@ -100,6 +100,22 @@ print(call_json(json.dumps(definition), "format", args))
 # {"label":"Q4 FY2023","scheme":"fy"}
 ```
 
+## Coming from fiscalyear
+
+`fiscalclock.compat.fiscalyear` has the classes of the [fiscalyear](https://github.com/adamjstewart/fiscalyear) package, computed by fiscalclock. There is no global setup: you make a calendar and use its classes.
+
+```python
+from fiscalclock.compat import fiscalyear
+
+fy = fiscalyear.calendar("previous", 10, 1)  # start_year, start_month, start_day
+quarter = fy.FiscalYear(2017).q3
+assert str(quarter) == "FY2017 Q3"
+assert quarter.start == dt.date(2017, 4, 1)
+assert quarter.end == dt.date(2017, 6, 30)
+```
+
+There are no times of day, no `FiscalDateTime` and no `today()`, `now()` or `current()`. [ADR-0049](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0049-fiscalyear-compatibility-module) lists every difference.
+
 ## Errors
 
 `FiscalclockError` is a `ValueError`. Its `code`, `path`, `message`, `hint` and `details` describe the first error, and `errors` holds every error as a dict, because validation can report several. `message` is the core's message; `str(error)` combines the code, path, message and hint. Match on `code` and `path`, not on the wording of `message` or `hint`. The codes are listed in the [error catalogue](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md#error-catalogue).
