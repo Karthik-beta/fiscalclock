@@ -235,7 +235,7 @@ The result is `{"candidates":[…]}`. It holds every definition above that gives
 | --- | --- |
 | `definition` | A complete, valid definition in canonical form, as an object. |
 | `undetermined` | The paths in `definition` whose values are placeholders, because the dates cannot decide them. Replace or confirm each one before using the definition. |
-| `diverges` | `null` for the first candidate. For each other one, the earliest day, from the earliest given date on, that ends a `level` in only one of this candidate and the first; `this_candidate` is true when that is this candidate. It is also `null` when they agree up to the end of the supported range. Without `quarter_ends` only year ends are compared. |
+| `diverges` | `null` for the first candidate. For each other one, the earliest day, from the earliest given date on, that ends a `level` (`year`, `quarter` or `period`) in only one of this candidate and the first; `this_candidate` is true when that is this candidate. It is also `null` when they agree up to the end of the supported range. Without `quarter_ends` only year ends are compared. |
 
 `undetermined` holds:
 
