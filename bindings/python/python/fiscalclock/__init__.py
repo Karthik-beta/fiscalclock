@@ -13,7 +13,7 @@ from __future__ import annotations
 import datetime as _dt
 import json as _json
 import re as _re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, Optional, TypedDict, Union, cast, final
 
@@ -22,6 +22,7 @@ from . import _fiscalclock as _core
 __all__ = [
     "Candidate",
     "DateLike",
+    "Description",
     "DimensionRow",
     "ErrorCode",
     "ErrorDetails",
@@ -30,6 +31,10 @@ __all__ = [
     "ExplainStep",
     "FiscalCalendar",
     "FiscalclockError",
+    "InferCandidate",
+    "InferDivergence",
+    "InferResult",
+    "InferredDefinition",
     "Level",
     "Location",
     "Period",
@@ -41,6 +46,8 @@ __all__ = [
     "ValidateOk",
     "ValidateResult",
     "call_json",
+    "infer",
+    "infer_json",
     "validate",
     "validate_json",
 ]
@@ -203,6 +210,109 @@ class Explanation(TypedDict):
     date: str
     calendar_id: str
     steps: list[ExplainStep]
+
+
+class Description(TypedDict):
+    """The result of ``describe``. ``description`` is one paragraph of English
+    for people; the wording may change in any release."""
+
+    calendar_id: str
+    description: str
+
+
+class _Start(TypedDict):
+    month: int
+    day: int
+
+
+class _FixedDateYear(TypedDict):
+    type: Literal["fixed_date"]
+    start: _Start
+    short_month: None
+
+
+class _Anchor(TypedDict):
+    edge: Literal["end"]
+    month: int
+    day: Literal["last"]
+    rule: Literal["last", "nearest"]
+
+
+class _WeekBasedYear(TypedDict):
+    type: Literal["week_based"]
+    anchor: _Anchor
+
+
+class _Week(TypedDict):
+    starts_on: Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+    numbering: Literal["contains_start"]
+
+
+class _CalendarMonths(TypedDict):
+    type: Literal["calendar_months"]
+    month_start_day: int
+    quarters: list[int]
+
+
+class _ExtraWeek(TypedDict):
+    period: int
+
+
+class _WeekPattern(TypedDict):
+    type: Literal["week_pattern"]
+    periods: list[int]
+    quarters: list[int]
+    extra_week: _ExtraWeek
+
+
+class _Templates(TypedDict):
+    year: str
+
+
+class _Scheme(TypedDict):
+    year_number: Literal["end", "majority"]
+    offset: int
+    century_pivot: None
+    templates: _Templates
+
+
+class _Naming(TypedDict):
+    default: str
+    schemes: dict[str, _Scheme]
+
+
+class InferredDefinition(TypedDict):
+    """A complete definition of one of the shapes ``infer`` covers."""
+
+    spec_version: Literal[1]
+    year: Union[_FixedDateYear, _WeekBasedYear]
+    week: _Week
+    subdivision: Union[_CalendarMonths, _WeekPattern]
+    naming: _Naming
+
+
+class InferDivergence(TypedDict):
+    """The first day that ends a period at ``level`` in only one of this
+    candidate and the first one; ``this_candidate`` says in which."""
+
+    date: str
+    level: Literal["year", "quarter", "period"]
+    this_candidate: bool
+
+
+class InferCandidate(TypedDict):
+    """One definition that gives every known date. The fields of ``definition``
+    that ``undetermined`` lists are placeholders for you to decide."""
+
+    definition: InferredDefinition
+    undetermined: list[Literal["naming", "subdivision", "subdivision.extra_week.period", "week.starts_on"]]
+    diverges: Optional[InferDivergence]
+
+
+class InferResult(TypedDict):
+    """The result of ``infer``."""
+
+    candidates: list[InferCandidate]
 
 
 class _DimensionColumns(TypedDict):
@@ -427,6 +537,14 @@ def _date_arg(value: Any, name: str) -> Any:
     return {"unsupported_type": type(value).__name__}
 
 
+def _dates_arg(values: Any, name: str) -> Any:
+    # A string is a sequence too; it and anything else that is not a list goes
+    # to the core, which reports it at `name`.
+    if isinstance(values, Sequence) and not isinstance(values, (str, bytes)):
+        return [_date_arg(v, f"{name}[{i}]") for i, v in enumerate(values)]
+    return _date_arg(values, name)
+
+
 def _period_arg(period: Union[Period, PeriodRef]) -> Any:
     if isinstance(period, Period):
         return {"level": period.level, "year": period.year, "index": period.index}
@@ -457,6 +575,24 @@ def validate_json(definition: str) -> str:
 def call_json(definition: str, op: str, args: str) -> str:
     """Runs one operation on JSON text and returns the core's JSON unchanged."""
     return _core.call(_core_text(definition), _core_text(op), _core_text(args))
+
+
+def infer(year_ends: Sequence[DateLike], quarter_ends: Sequence[DateLike] = ()) -> InferResult:
+    """The definitions that fit the known last days of fiscal years and quarters.
+
+    Every candidate gives every date. Its ``undetermined`` fields are
+    placeholders that the dates cannot decide, so decide them before use.
+    """
+    out = _json.loads(infer_json(_json_text({
+        "year_ends": _dates_arg(year_ends, "year_ends"),
+        "quarter_ends": _dates_arg(quarter_ends, "quarter_ends"),
+    })))
+    return cast(InferResult, _raise_if_errors(out))
+
+
+def infer_json(args: str) -> str:
+    """Runs ``infer`` on JSON arguments and returns the core's JSON unchanged."""
+    return _core.infer(_core_text(args))
 
 
 class FiscalCalendar:
@@ -566,3 +702,7 @@ class FiscalCalendar:
     def explain(self, date: DateLike) -> Explanation:
         """The rules applied to locate ``date``, step by step."""
         return cast(Explanation, self._call("explain", {"date": _date_arg(date, "date")}))
+
+    def describe(self) -> Description:
+        """The whole definition as one paragraph of English, for a person to confirm."""
+        return cast(Description, self._call("describe", {}))

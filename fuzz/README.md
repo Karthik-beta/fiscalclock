@@ -1,6 +1,6 @@
 # Fuzzing
 
-Coverage-guided fuzz targets for the definition parser, the label parser, the `parent` and `dimension` operations and the command line of the CLI, run with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and libFuzzer. Gate D on the [Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap#phase-3-v03) asks for at least 24 CPU hours of fuzzing with no panic, hang or unbounded allocation; the [log](#cpu-hours-so-far) below counts them.
+Coverage-guided fuzz targets for the definition parser, the label parser, the `parent`, `dimension` and `describe` operations, `infer` and the command line of the CLI, run with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and libFuzzer. Gate D on the [Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap#phase-3-v03) asks for at least 24 CPU hours of fuzzing with no panic, hang or unbounded allocation; the [log](#cpu-hours-so-far) below counts them.
 
 This crate is not part of the repository's Cargo workspace. It builds only with nightly Rust, and its dependency `libfuzzer-sys` is a dependency of this crate alone, not of `fiscalclock`.
 
@@ -13,6 +13,8 @@ This crate is not part of the repository's Cargo workspace. It builds only with 
 | `parse_label` | A conformance vector's definition with arbitrary `year`, `quarter`, `period` and `week` templates and `century_pivot` | As above, including `parse` of an arbitrary label and `format` of a period. |
 | `parent_dimension` | A valid conformance vector's definition, a period's level, year and index (in range, out of range or of the wrong type), and a date range that is usually a valid start and up to 800 days | The JSON API rule for `period`, `parent`, `dimension` and `dimension_csv`. A parent that both `period` and `parent` return contains its child, and a successful `dimension` or `dimension_csv` has one row per day of the range. |
 | `cli_args` | Up to twelve command-line arguments for the `fiscalclock` command in [`cli/`](../cli/), most of them its own operation names, flags and values, with a conformance vector's definition as the definition file | No panic; exit code 0, 1 or 2. Exit 1 prints errors that meet the rule above, exit 2 prints a message on stderr and nothing on stdout, and exit 0 prints nothing on stderr. |
+| `describe` | A conformance vector's definition with up to four fields replaced, added or removed | The JSON API rule, and a valid definition has a `description`. |
+| `infer` | The input as argument text, and lists of year and quarter ends that are often a whole number of weeks apart | The JSON API rule. A result has at most 57 candidates, and the first is a valid definition. |
 
 libFuzzer itself reports a hang (`-timeout=10`, in seconds per input) and a runaway allocation (`-rss_limit_mb=2048`).
 

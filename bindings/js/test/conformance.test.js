@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { callJson, validateJson } from "../dist/node.js";
+import { callJson, inferJson, validateJson } from "../dist/node.js";
 
 const root = new URL("../../../", import.meta.url);
 const cases = new URL("conformance/cases.jsonl", root);
@@ -42,6 +42,7 @@ function errorMatches(want, got) {
 
 function runCase(c) {
   if (c.op === "validate") return validateJson(c.definition);
+  if (c.op === "infer") return inferJson(c.args);
   return callJson(c.definition, c.op, c.args);
 }
 

@@ -7,7 +7,10 @@ use core::fmt::Write;
 
 use crate::calendar::{FiscalCalendar, Level, Period};
 use crate::date::{Date, month_name};
-use crate::definition::{AnchorDay, Edge, Rule, ShortMonth, Structure, YearNumber, YearRule};
+use crate::definition::{
+    AnchorDay, Edge, Rule, Scheme, ShortMonth, Structure, TransitionSubdivision, YearNumber,
+    YearRule,
+};
 use crate::error::Error;
 use crate::timeline::{Division, Source, nth_size};
 
@@ -60,19 +63,10 @@ impl FiscalCalendar {
         let (fy, loc) = self.locate_in(date, "date")?;
         let ws = self.def.week_start;
         let scheme = self.default_scheme();
-        let numbering = match scheme.year_number {
-            YearNumber::Start => "the calendar year of its first day",
-            YearNumber::End => "the calendar year of its last day",
-            YearNumber::Majority => "the calendar year that holds more than half of its days",
-        };
-        let offset = if scheme.offset == 0 {
-            String::new()
-        } else {
-            format!(" plus {}", scheme.offset)
-        };
         let naming = format!(
-            "; scheme \"{}\" numbers it by {numbering}{offset}",
-            scheme.name
+            "; scheme \"{}\" numbers it by {}",
+            scheme.name,
+            numbering(scheme)
         );
         let year_rule = match fy.source {
             Source::Transition(i) => format!(
@@ -235,6 +229,169 @@ impl FiscalCalendar {
         Ok(Explanation { date, steps })
     }
 
+    /// One paragraph of plain English that states the whole definition, so that
+    /// a person can confirm it.
+    ///
+    /// The wording is for people and may change in any release.
+    pub fn describe(&self) -> String {
+        let history = &self.def.history;
+        let rule = self.describe_rule(&self.def.structure);
+        let mut out = match history.first() {
+            None => format!("The{}", rule.strip_prefix("the").unwrap_or(&rule)),
+            Some(c) => format!("Until {}, {rule}", c.change_point().add(-1)),
+        };
+        for c in history {
+            if let Some(t) = &c.transition {
+                let (split, quarters) = match &t.subdivision {
+                    TransitionSubdivision::CalendarMonths {
+                        month_start_day,
+                        quarters,
+                    } => (
+                        format!(
+                            "{} monthly periods, each starting on day {month_start_day} of a month",
+                            quarters.iter().sum::<u32>()
+                        ),
+                        quarters,
+                    ),
+                    TransitionSubdivision::WeekPattern { periods, quarters } => (
+                        format!("{} periods of {} weeks", periods.len(), list(periods)),
+                        quarters,
+                    ),
+                };
+                let _ = write!(
+                    out,
+                    " {} to {} is one transition fiscal year of {split}, in quarters of {} periods.",
+                    t.start,
+                    c.from.add(-1),
+                    list(quarters)
+                );
+            }
+            let _ = write!(
+                out,
+                " From {}, {}",
+                c.from,
+                self.describe_rule(&c.structure)
+            );
+        }
+        let ws = self.def.week_start.title();
+        let _ = write!(
+            out,
+            " Weeks start on {ws}; week 1 starts on the fiscal year's first day, even when that is not a {ws}."
+        );
+        // The labels are shown for one year: a recent one, or the first of a
+        // calendar that does not cover it.
+        let example = self
+            .timeline
+            .year_at(Date::civil(2024, 7, 1))
+            .or_else(|| self.timeline.years().next());
+        for (i, s) in self.def.schemes.iter().enumerate() {
+            let default = if i == self.def.default_scheme && self.def.schemes.len() > 1 {
+                " (the default)"
+            } else {
+                ""
+            };
+            let _ = write!(
+                out,
+                " Scheme \"{}\"{default} numbers each fiscal year by {}",
+                s.name,
+                numbering(s)
+            );
+            if let Some(fy) = &example {
+                let _ = write!(
+                    out,
+                    "; for example, for the fiscal year from {} to {}",
+                    fy.start,
+                    fy.end.add(-1)
+                );
+                for level in Level::ALL {
+                    let Some(t) = &s.templates[level.index()] else {
+                        continue;
+                    };
+                    let (name, index) = match level {
+                        Level::Year => ("the year", None),
+                        Level::Quarter => ("its first quarter", Some(1)),
+                        Level::Period => ("its first period", Some(1)),
+                        Level::Week => ("its first week", Some(1)),
+                    };
+                    // A year without a label, such as one before the first
+                    // era, shows the template instead.
+                    let label = self
+                        .format(&self.make(level, fy, index), Some(&s.name))
+                        .unwrap_or_else(|_| t.source.clone());
+                    let _ = write!(out, ", {name} is \"{label}\"");
+                }
+            }
+            out.push('.');
+        }
+        out
+    }
+
+    /// The sentences that state one rule, starting with "the fiscal year".
+    fn describe_rule(&self, rule: &Structure) -> String {
+        let (periods, quarters) = match rule {
+            Structure::FixedDate(f) => (
+                format!(
+                    "12 monthly periods, each starting on day {} of a month{}",
+                    f.day,
+                    short_month_policy(f.short_month)
+                ),
+                &f.quarters,
+            ),
+            Structure::WeekBased(w) => (
+                format!(
+                    "52 weeks in {} periods of {} weeks, or 53 weeks, when period {} has one more week",
+                    w.periods.len(),
+                    list(&w.periods),
+                    w.extra_period
+                ),
+                &w.quarters,
+            ),
+            Structure::Stub(s) => {
+                let n = s.periods.len();
+                (
+                    format!(
+                        "{n} periods of {} weeks, except that period 1 ends on {} and periods 1 and {n} absorb the partial weeks at the ends of the year",
+                        list(&s.periods),
+                        self.anchor_choice(s.anchor_month, s.anchor_day, s.anchor_rule, Edge::End)
+                    ),
+                    &s.quarters,
+                )
+            }
+            Structure::Anchored(a) => {
+                let ends = a
+                    .months
+                    .iter()
+                    .map(|&m| self.anchor_choice(m, a.anchor_day, a.anchor_rule, Edge::End))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                (
+                    format!("{} periods, which end in turn on {ends}", a.months.len()),
+                    &a.quarters,
+                )
+            }
+            Structure::Tabled(t) => (
+                format!(
+                    "{} periods, whose dates are listed one by one",
+                    t.quarters.iter().sum::<u32>()
+                ),
+                &t.quarters,
+            ),
+        };
+        let mut out = format!(
+            "{}. It has {periods}. Its quarters have {} periods.",
+            self.year_rule(rule),
+            list(quarters)
+        );
+        let special = rule.special_periods();
+        if special > 0 {
+            let _ = write!(
+                out,
+                " After the last period it has {special} special periods, which hold no days."
+            );
+        }
+        out
+    }
+
     /// How a regime's rule bounds its fiscal years.
     fn year_rule(&self, rule: &Structure) -> String {
         match rule {
@@ -296,6 +453,32 @@ impl FiscalCalendar {
             Rule::Nearest => format!("the {} nearest {target}", weekday.title()),
         }
     }
+}
+
+/// How a scheme numbers a fiscal year.
+fn numbering(scheme: &Scheme) -> String {
+    let rule = match scheme.year_number {
+        YearNumber::Start => "the calendar year of its first day",
+        YearNumber::End => "the calendar year of its last day",
+        YearNumber::Majority => "the calendar year that holds more than half of its days",
+    };
+    if scheme.offset == 0 {
+        String::from(rule)
+    } else {
+        format!("{rule} plus {}", scheme.offset)
+    }
+}
+
+/// `3, 3, 3 and 3`.
+fn list(sizes: &[u32]) -> String {
+    let mut out = String::new();
+    for (i, n) in sizes.iter().enumerate() {
+        if i > 0 {
+            out.push_str(if i + 1 == sizes.len() { " and " } else { ", " });
+        }
+        let _ = write!(out, "{n}");
+    }
+    out
 }
 
 fn fixed_rule(month: u32, day: u32, short_month: Option<ShortMonth>) -> String {

@@ -31,8 +31,8 @@
 //! assert_eq!(nrf.format(&here.quarter, None).unwrap(), "Q4 FY2023");
 //! ```
 //!
-//! Bindings for other languages call [`json::validate`], [`json::call`] and
-//! [`FiscalCalendar::call_json`], which take and return JSON text, and build
+//! Bindings for other languages call [`json::validate`], [`json::call`],
+//! [`json::infer`] and [`FiscalCalendar::call_json`], which take and return JSON text, and build
 //! their own failures with [`json::errors_json`] and
 //! [`json::timestamp_rejected`]. Every language therefore gives byte-identical
 //! results.
@@ -52,6 +52,7 @@ mod definition;
 mod dimension;
 mod error;
 mod explain;
+mod infer;
 pub mod json;
 mod label;
 mod range;
