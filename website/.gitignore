@@ -10,6 +10,7 @@ public/favicon.ico
 public/apple-touch-icon.png
 public/og-image.png
 public/fonts/
+public/schema/
 
 # Written by scripts/import-docs.mjs from spec/, skills/ and CHANGELOG.md
 src/content/docs/reference/spec/

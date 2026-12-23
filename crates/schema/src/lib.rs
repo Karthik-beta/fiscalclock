@@ -25,7 +25,11 @@ use schemars::{JsonSchema, Schema};
 /// A definition that passes this schema can still fail `validate`: the rules
 /// between fields are checked only by the library.
 #[derive(JsonSchema)]
-#[schemars(title = "fiscalclock calendar definition, spec version 1")]
+#[schemars(
+    title = "fiscalclock calendar definition, spec version 1",
+    // Where website/scripts/sync.mjs publishes the file.
+    extend("$id" = "https://fiscalclock.karthik.nz/schema/definition-v1.schema.json")
+)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
     /// Must be 1.

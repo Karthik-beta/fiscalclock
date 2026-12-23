@@ -23,6 +23,7 @@ set -- \
   ":/spec/definition-v1.md" \
   ":/spec/api-v1.md" \
   ":/skills/fiscalclock/SKILL.md" \
+  ":/spec/definition-v1.schema.json" \
   ":/CHANGELOG.md" \
   ":/conformance/vectors" \
   ":/docs/examples"
