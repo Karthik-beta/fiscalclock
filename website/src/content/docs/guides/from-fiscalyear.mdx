@@ -40,7 +40,7 @@ With `cal` from the example above:
 
 ## What changes
 
-- **Dates, not datetimes.** `FiscalYear(2024).end` is the last second of the year, `2025-03-31 23:59:59`. fiscalclock works in dates: `last_day` is `2025-03-31` and `end_exclusive` is `2025-04-01` ([Dates and intervals](/guides/dates-and-intervals/)).
+- **Dates without times.** `FiscalYear(2024).end` is the last second of the year, `2025-03-31 23:59:59`. fiscalclock works in dates: `last_day` is `2025-03-31` and `end_exclusive` is `2025-04-01` ([Dates and intervals](/guides/dates-and-intervals/)).
 - **Labels come from the definition.** `cal.format(cal.period("quarter", 2024, 3))` gives `Q3 FY 2024-25`, from the definition's templates, so you can match your organisation's own format ([Labels](/guides/labels/)).
 - **Week-based years too.** The same calls work on 52/53-week years such as [4-4-5](/calendars/4-4-5/) and [4-5-4 retail](/calendars/retail-4-5-4/), and in JavaScript and Rust.
 
