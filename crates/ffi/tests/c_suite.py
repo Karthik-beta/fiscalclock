@@ -33,8 +33,10 @@ CFLAGS = ["-Wall", "-Wextra", "-Werror", "-pedantic"]
 # from `rustc --print native-static-libs`; README.md lists them for users.
 if sys.platform == "win32":
     CFLAGS += ["-fms-runtime-lib=dll", "-D_CRT_SECURE_NO_WARNINGS"]
-    SHARED = ["{lib}/fiscalclock.dll.lib"]
-    STATIC = ["{lib}/fiscalclock.lib", "-lkernel32", "-lntdll", "-luserenv", "-lws2_32", "-ldbghelp",
+    # clang links the static C runtime by default; the library uses the DLL one.
+    RUNTIME = ["-Wl,/nodefaultlib:libcmt", "-lmsvcrt"]
+    SHARED = ["{lib}/fiscalclock.dll.lib", *RUNTIME]
+    STATIC = ["{lib}/fiscalclock.lib", *RUNTIME, "-lkernel32", "-lntdll", "-luserenv", "-lws2_32", "-ldbghelp",
               "-lsynchronization"]
 elif sys.platform == "darwin":
     SHARED = ["{lib}/libfiscalclock.dylib", "-Wl,-rpath,{lib}"]

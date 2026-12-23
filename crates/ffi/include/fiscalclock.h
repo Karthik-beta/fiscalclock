@@ -89,6 +89,17 @@ char *fiscalclock_calendar_call(const struct FiscalclockCalendar *calendar,
 char *fiscalclock_call(const char *definition, const char *op, const char *args);
 
 /**
+ * Finds the definitions that fit the known period ends in the JSON object
+ * `args`, and returns the candidates, or the errors, as JSON. Free the string
+ * with fiscalclock_string_free.
+ *
+ * # Safety
+ *
+ * `args` is NULL or a NUL-terminated string.
+ */
+char *fiscalclock_infer(const char *args);
+
+/**
  * Frees a calendar. NULL is ignored.
  *
  * # Safety

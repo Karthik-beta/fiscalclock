@@ -1,6 +1,6 @@
 # fiscalclock for C and C++
 
-The C ABI of [fiscalclock](https://github.com/Karthik-beta/fiscalclock), the fiscal calendar engine: eight functions, declared in `include/fiscalclock.h`, that pass JSON text to the Rust core and return its JSON unchanged. The operations, their arguments and their results are those of the [API reference](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md), and a calendar is a [JSON definition](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md). [ADR-0041](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0041-cross-language-contract) records the design.
+The C ABI of [fiscalclock](https://github.com/Karthik-beta/fiscalclock), the fiscal calendar engine: nine functions, declared in `include/fiscalclock.h`, that pass JSON text to the Rust core and return its JSON unchanged. The operations, their arguments and their results are those of the [API reference](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md), and a calendar is a [JSON definition](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md). [ADR-0041](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0041-cross-language-contract) records the design.
 
 ## Example
 

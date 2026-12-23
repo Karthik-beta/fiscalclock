@@ -43,6 +43,9 @@ static char *run(const char *definition, const char *op, const char *args) {
     if (strcmp(op, "validate") == 0) {
         return fiscalclock_validate(definition);
     }
+    if (strcmp(op, "infer") == 0) {
+        return fiscalclock_infer(args);
+    }
     return fiscalclock_call(definition, op, args);
 }
 
@@ -94,7 +97,9 @@ int main(int argc, char **argv) {
         }
         /* id, definition, op, args */
         out = run(field[1], field[2], field[3]);
-        check_handle(field[0], field[1], field[2], field[3], out);
+        if (strcmp(field[2], "infer") != 0) { /* infer takes no calendar */
+            check_handle(field[0], field[1], field[2], field[3], out);
+        }
         fprintf(transcript, "%s\t%s\n", field[0], out);
         fiscalclock_string_free(out);
     }

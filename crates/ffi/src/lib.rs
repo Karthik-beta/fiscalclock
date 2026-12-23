@@ -203,6 +203,22 @@ pub unsafe extern "C" fn fiscalclock_call(
     })
 }
 
+/// Finds the definitions that fit the known period ends in the JSON object
+/// `args`, and returns the candidates, or the errors, as JSON. Free the string
+/// with fiscalclock_string_free.
+///
+/// # Safety
+///
+/// `args` is NULL or a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn fiscalclock_infer(args: *const c_char) -> *mut c_char {
+    // SAFETY: the caller keeps this function's contract, which is `text`'s.
+    guard(|| match unsafe { text(args, "args") } {
+        Ok(args) => json::infer(args),
+        Err(errors) => errors,
+    })
+}
+
 /// Frees a calendar. NULL is ignored.
 ///
 /// # Safety
@@ -293,6 +309,7 @@ mod tests {
                 check(fiscalclock_call(bad, op, args), "definition");
                 check(fiscalclock_call(april, bad, args), "op");
                 check(fiscalclock_call(april, op, bad), "args");
+                check(fiscalclock_infer(bad), "args");
                 check(fiscalclock_calendar_call(calendar, bad, args), "op");
                 check(fiscalclock_calendar_call(calendar, op, bad), "args");
                 assert!(fiscalclock_calendar_new(bad, &mut errors).is_null());
