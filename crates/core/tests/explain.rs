@@ -274,6 +274,11 @@ fn describe_states_each_rule() {
         ),
         "{text}"
     );
+    // It has one naming scheme and no special periods, so neither is mentioned.
+    assert!(
+        !text.contains("(the default)") && !text.contains("special periods"),
+        "{text}"
+    );
 
     let mut fixed = fixed_date(4, 1, None, "monday", &[3, 3, 3, 3], "start");
     fixed["subdivision"]["special_periods"] = json!(4);
