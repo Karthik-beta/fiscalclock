@@ -145,6 +145,7 @@ Python package (needs maturin 1.15.0):
 ```sh
 maturin build --release --locked --out wheels --manifest-path bindings/python/Cargo.toml
 python -m pip install --no-index --find-links wheels fiscalclock
+python -m pip install --require-hashes -r .github/requirements/hypothesis.txt
 python -m unittest discover -s bindings/python/tests
 python -I scripts/check_binding_types.py
 python -m pip install mypy==2.3.1
