@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The fiscalclock contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// Copies the design tokens, brand assets and font files the site needs into
-// website/. Files are copied byte for byte and never edited: the sources in
+// Copies the design tokens, brand assets, font files and definition schema the
+// site needs into website/. Files are copied byte for byte and never edited: the sources in
 // design/tokens/generated/ and assets/brand/ are themselves generated, and the
 // font files must stay unmodified under the SIL Open Font License.
 
@@ -16,6 +16,8 @@ const plexMono = "website/node_modules/@ibm/plex-mono";
 
 // Paths are relative to the repository root.
 export const COPIES = [
+  // Served at the URL that is its `$id`.
+  { from: "spec/definition-v1.schema.json", to: "website/public/schema/definition-v1.schema.json" },
   { from: "design/tokens/generated/tokens.css", to: "website/src/styles/generated/tokens.css" },
   { from: "design/tokens/generated/tokens.light.json", to: "website/src/styles/generated/tokens.light.json" },
   { from: "design/tokens/generated/tokens.dark.json", to: "website/src/styles/generated/tokens.dark.json" },
