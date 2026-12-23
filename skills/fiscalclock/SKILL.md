@@ -202,6 +202,7 @@ Every error has a stable `code`, a JSON `path`, a `message` and often a `hint`. 
 | `OUT_OF_RANGE`, `PERIOD_NOT_FOUND`, `ERA_NOT_DEFINED` | Report that the calendar has no answer for this input. Do not substitute a nearby period. |
 | `LABEL_NOT_RECOGNISED` | The label matches no template, or names no existing period. Show the user the label and the formats the definition accepts. |
 | `AMBIGUOUS_LABEL` | Show every candidate in `details` and let the user choose. |
+| `INTERNAL` | Only the C library returns this: a bug in fiscalclock, not in the input. Stop, and show the user the error so that they can report it. |
 
 With two naming schemes, one label can name two years:
 
