@@ -134,6 +134,28 @@ class Basics(unittest.TestCase):
         out = self.cal.explain(dt.date(2024, 2, 3))
         self.assertEqual(out["calendar_id"], self.cal.calendar_id)
 
+    def test_describe(self):
+        out = self.cal.describe()
+        self.assertEqual(out["calendar_id"], self.cal.calendar_id)
+        self.assertIn("January", out["description"])
+
+    def test_infer(self):
+        out = fiscalclock.infer([dt.date(2023, 1, 28), "2024-02-03"])
+        self.assertEqual([c["definition"]["year"] for c in out["candidates"]], [NRF["year"]])
+        self.assertEqual(out["candidates"][0]["undetermined"], ["naming", "subdivision"])
+        FiscalCalendar(out["candidates"][0]["definition"])
+        args = '{"year_ends":["2023-01-28","2024-02-03"]}'
+        self.assertEqual(json.loads(fiscalclock.infer_json(args)), out)
+        for call, code, path in [
+            (lambda: fiscalclock.infer([]), "INVALID_ARGUMENT", "year_ends"),
+            (lambda: fiscalclock.infer("2023-01-28"), "INVALID_ARGUMENT", "year_ends"),
+            (lambda: fiscalclock.infer(["2023-01-28"], ["2023-02-30"]), "INVALID_DATE", "quarter_ends[0]"),
+            (lambda: fiscalclock.infer(["2023-01-28", dt.datetime(2024, 2, 3)]), "TIMESTAMP_REJECTED", "year_ends[1]"),
+        ]:
+            with self.assertRaises(FiscalclockError) as cm:
+                call()
+            self.assertEqual((cm.exception.code, cm.exception.path), (code, path))
+
 
 class Errors(unittest.TestCase):
     def test_invalid_definition_raises_with_every_error(self):

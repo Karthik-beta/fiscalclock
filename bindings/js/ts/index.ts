@@ -10,6 +10,7 @@ import {
   Calendar as WasmCalendar,
   call as wasmCall,
   coreVersion as wasmCoreVersion,
+  infer as wasmInfer,
   timestampRejected,
   validate as wasmValidate,
 } from "../dist/wasm/fiscalclock_wasm.js";
@@ -198,6 +199,50 @@ export interface Explanation {
   steps: ExplainStep[];
 }
 
+/** The result of `describe`. `description` is one paragraph of English for people; the wording may change in any release. */
+export interface Description {
+  calendar_id: string;
+  description: string;
+}
+
+/** A complete definition of one of the shapes `infer` covers. */
+export interface InferredDefinition {
+  spec_version: 1;
+  year:
+    | { type: "fixed_date"; start: { month: number; day: number }; short_month: null }
+    | { type: "week_based"; anchor: { edge: "end"; month: number; day: "last"; rule: "last" | "nearest" } };
+  week: { starts_on: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday"; numbering: "contains_start" };
+  subdivision:
+    | { type: "calendar_months"; month_start_day: number; quarters: number[] }
+    | { type: "week_pattern"; periods: number[]; quarters: number[]; extra_week: { period: number } };
+  naming: {
+    default: string;
+    schemes: Record<string, { year_number: "end" | "majority"; offset: number; century_pivot: null; templates: { year: string } }>;
+  };
+}
+
+/** The first day that ends a period at `level` in only one of this candidate and the first one; `this_candidate` says in which. */
+export interface InferDivergence {
+  date: string;
+  level: "year" | "quarter" | "period";
+  this_candidate: boolean;
+}
+
+/**
+ * One definition that gives every known date. The fields of `definition` that
+ * `undetermined` lists are placeholders for you to decide.
+ */
+export interface InferCandidate {
+  definition: InferredDefinition;
+  undetermined: ("naming" | "subdivision" | "subdivision.extra_week.period" | "week.starts_on")[];
+  diverges: InferDivergence | null;
+}
+
+/** The result of `infer`. */
+export interface InferResult {
+  candidates: InferCandidate[];
+}
+
 /** An error from the core, with its stable `code` and JSON `path`. `errors` holds every error reported. */
 export class FiscalclockError extends Error {
   readonly errors: ErrorObject[];
@@ -279,6 +324,29 @@ export function validateJson(definition: string): string {
 /** Runs one operation on JSON text and returns the core's JSON unchanged. */
 export function callJson(definition: string, op: string, args: string): string {
   return wasmCall(definition, op, args);
+}
+
+function datesArg(values: unknown, name: string): unknown {
+  // Anything that is not an array goes to the core, which reports it at `name`.
+  return Array.isArray(values) ? values.map((v, i) => dateArg(v, `${name}[${i}]`)) : dateArg(values, name);
+}
+
+/**
+ * The definitions that fit the known last days of fiscal years and quarters.
+ * Every candidate gives every date. Its `undetermined` fields are placeholders
+ * that the dates cannot decide, so decide them before use.
+ */
+export function infer(yearEnds: readonly DateLike[], quarterEnds: readonly DateLike[] = []): InferResult {
+  const out = JSON.parse(
+    wasmInfer(jsonText({ year_ends: datesArg(yearEnds, "year_ends"), quarter_ends: datesArg(quarterEnds, "quarter_ends") })),
+  ) as InferResult | ValidateErrors;
+  if ("errors" in out) throw new FiscalclockError(out.errors);
+  return out;
+}
+
+/** Runs `infer` on JSON arguments and returns the core's JSON unchanged. */
+export function inferJson(args: string): string {
+  return wasmInfer(args);
 }
 
 /** A calendar built from a validated definition. Throws `FiscalclockError` if the definition is invalid. */
@@ -386,5 +454,10 @@ export class FiscalCalendar {
   /** The rules applied to locate `date`, step by step. */
   explain(date: DateLike): Explanation {
     return this.#call("explain", { date: dateArg(date, "date") });
+  }
+
+  /** The whole definition as one paragraph of English, for a person to confirm. */
+  describe(): Description {
+    return this.#call("describe", {});
   }
 }
