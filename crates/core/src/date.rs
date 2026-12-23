@@ -252,6 +252,9 @@ impl FromStr for Date {
     }
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use alloc::string::ToString;
