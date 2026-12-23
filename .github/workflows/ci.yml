@@ -19,6 +19,7 @@ env:
   # The fuzz crate needs nightly Rust (fuzz/README.md). A dated nightly keeps runs reproducible.
   FUZZ_NIGHTLY: nightly-2026-11-01
   CARGO_FUZZ_VERSION: "0.13.2"
+  CBINDGEN_VERSION: "0.29.4"
   # ADR-0040: transcripts made under a zone far from UTC and a non-English
   # locale equal the default ones. The steps that use them install the locale.
   # cspell:ignore Kiritimati
@@ -152,9 +153,9 @@ jobs:
           rustup toolchain install "$MSRV" --profile minimal --no-self-update
           rustup default "$MSRV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Core and CLI build, and the core passes conformance, on the minimum supported Rust version
+      - name: Core, CLI and C ABI build, and the core passes conformance, on the minimum supported Rust version
         run: |
-          cargo check -p fiscalclock -p fiscalclock-cli --locked
+          cargo check -p fiscalclock -p fiscalclock-cli -p fiscalclock-ffi --locked
           cargo test --release -p fiscalclock --locked --test conformance
 
   # cargo-semver-checks compares the core's public API with the pull request's
@@ -403,8 +404,51 @@ jobs:
           path: target/transcripts/js.txt
           if-no-files-found: error
 
+  # The C ABI (ADR-0041): its boundary tests, then C programs compiled against
+  # the shared and the static library.
+  c:
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: NULL, invalid UTF-8, panics and shared handles at the boundary
+        run: cargo test --release -p fiscalclock-ffi --locked
+      - name: Build the libraries
+        run: cargo build --release -p fiscalclock-ffi --locked
+      - name: C and C++ programs run, and the conformance cases replay from C
+        run: python -I crates/ffi/tests/c_suite.py
+      - name: The committed header is the one cbindgen generates
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          cargo install cbindgen --version "$CBINDGEN_VERSION" --locked
+          cbindgen --config crates/ffi/cbindgen.toml --output crates/ffi/include/fiscalclock.h crates/ffi/src/lib.rs
+          git diff --exit-code -- crates/ffi/include/fiscalclock.h
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: transcript-c-${{ matrix.os }}
+          path: target/transcripts/c.txt
+          if-no-files-found: error
+
   identical-output:
-    needs: [rust, python, js]
+    needs: [rust, python, js, c]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -421,7 +465,7 @@ jobs:
             count=$((count + 1))
           done
           echo "$count transcripts identical, $(wc -l < "$reference") cases each"
-          test "$count" -eq 14
+          test "$count" -eq 18
 
   # A short run of every fuzz target. The long runs that count toward Gate D's
   # 24 CPU hours are in fuzz.yml.
@@ -554,7 +598,7 @@ jobs:
   # changes job decided to skip the package jobs.
   ci-passed:
     if: always()
-    needs: [changes, rust, cli, msrv, semver, deny, bench, python, js, identical-output, fuzz, coverage, dependency-review, consistency]
+    needs: [changes, rust, cli, msrv, semver, deny, bench, python, js, c, identical-output, fuzz, coverage, dependency-review, consistency]
     runs-on: ubuntu-24.04
     steps:
       - name: Every ci job passed

@@ -16,6 +16,7 @@ The source of truth for behaviour is the [PDR](https://github.com/Karthik-beta/f
 | --- | --- | --- |
 | `crates/core/` | The Rust core crate `fiscalclock`: definition parsing and validation, all calendar arithmetic, labels, the JSON API used by every binding. | Language-specific type conversion; I/O; named calendars. |
 | `crates/schema/` | The unpublished crate whose Rust types generate `spec/definition-v1.schema.json` and its copies in the packages. | A dependency of `crates/core`; validation logic. |
+| `crates/ffi/` | The C ABI ([ADR-0041](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0041-cross-language-contract)): `fiscalclock.h`, the shared and static library, and the C package of each release. It passes JSON text between C and the core's JSON API. | Calendar arithmetic or validation logic; hand edits to `include/fiscalclock.h`, which cbindgen generates. |
 | `bindings/python/` | The PyO3 extension and pure-Python wrapper: conversion between Python types and the core's JSON API. | Calendar arithmetic or validation logic. |
 | `bindings/js/` | The wasm-bindgen wrapper and TypeScript layer: conversion between JS types and the core's JSON API. | Calendar arithmetic or validation logic. |
 | `bench/` | The report-only benchmark of the core's JSON API that CI runs: a workspace member that depends only on the core. | Thresholds; a dependency of `crates/core`. |
@@ -95,12 +96,13 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 
 | You changed | Groups to run |
 | --- | --- |
-| `crates/core/`, `Cargo.lock` | `rust cli python js transcripts fuzz` |
+| `crates/core/`, `Cargo.lock` | `rust cli python js c transcripts fuzz` |
+| `crates/ffi/` | `rust python js c transcripts` |
 | `crates/schema/` | `rust python js evidence` |
 | `cli/` | `rust cli fuzz` |
 | `fuzz/` | `fuzz` |
 | `bench/`, `deny.toml` | `rust` |
-| `conformance/` | `rust cli python js transcripts evidence website` |
+| `conformance/` | `rust cli python js c transcripts evidence website` |
 | `bindings/python/` | `python transcripts` |
 | `bindings/js/` | `js transcripts` |
 | `research/`, `scripts/` | `evidence docs workflows` |
@@ -118,6 +120,7 @@ Tools, from a fresh clone:
 - Python 3.11 or later for the scripts (the package itself supports 3.10), and [uv](https://docs.astral.sh/uv/) for the commands that start with `uv` or `uvx`.
 - Node.js 22 or later for the npm package, and 24 or later for the website.
 - `wasm-bindgen-cli` at the version in `Cargo.lock`. The `js` group prints the `cargo install` command if yours differs.
+- For the `c` group, a C compiler (`cc`, or `clang` on Windows) and cbindgen (`cargo install cbindgen --version 0.29.4 --locked`).
 - For the `docs` and `links` groups, [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2), [cspell](https://cspell.org/) and [lychee](https://lychee.cli.rs/) on your `PATH`. yamllint runs through `uvx`.
 
 Rust core:
@@ -132,7 +135,7 @@ cargo test -p fiscalclock-schema --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p fiscalclock
 cargo build -p fiscalclock --target wasm32-unknown-unknown --release
 cargo package -p fiscalclock --locked
-cargo +1.85 check -p fiscalclock -p fiscalclock-cli --locked
+cargo +1.85 check -p fiscalclock -p fiscalclock-cli -p fiscalclock-ffi --locked
 cargo +1.85 test --release -p fiscalclock --locked --test conformance
 cargo deny --locked check
 cargo run --release --locked -p fiscalclock-bench
@@ -166,7 +169,16 @@ npm package (needs `wasm-bindgen-cli` at the version pinned in `bindings/js/Carg
 cd bindings/js && npm ci && npm run build && npm test && npm run typecheck
 ```
 
-Each conformance run writes `target/transcripts/<language>.txt`. After running all three, `cmp target/transcripts/rust.txt target/transcripts/python.txt` and the same for `js.txt` must report no difference.
+C ABI (needs a C compiler and cbindgen; the last command rewrites the header, and CI fails if that changes the committed file):
+
+```sh
+cargo test --release -p fiscalclock-ffi --locked
+cargo build --release -p fiscalclock-ffi --locked
+python -I crates/ffi/tests/c_suite.py
+cbindgen --config crates/ffi/cbindgen.toml --output crates/ffi/include/fiscalclock.h crates/ffi/src/lib.rs
+```
+
+Each conformance run writes `target/transcripts/<language>.txt`. After running all four, `cmp target/transcripts/rust.txt target/transcripts/python.txt` and the same for `js.txt` and `c.txt` must report no difference.
 
 Evidence, vectors and versions:
 

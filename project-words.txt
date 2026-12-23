@@ -57,3 +57,9 @@ glibc
 esac
 prerelease
 pkgid
+sboms
+OLDPWD
+cbindgen
+libfiscalclock
+staticlib
+stdint
