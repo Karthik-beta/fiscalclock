@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # cargo-mutants settings (https://mutants.rs/), used by .github/workflows/mutants.yml.
 # Each exclusion is a mutant that cannot change behaviour, with the reason.
+# The Kani proofs compile only under cargo kani, so no test can catch a mutant.
+exclude_globs = ["crates/core/src/date/proofs.rs"]
 exclude_re = [
     # serde calls Visitor::expecting only to word an "invalid type" error, and
     # deserialize_any never produces one for JSON input, so no test can see it.

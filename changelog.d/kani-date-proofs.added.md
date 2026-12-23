@@ -1,0 +1,1 @@
+- Kani proofs check the civil-date arithmetic of the core for every date from 0001-01-01 to 9999-12-31 (ADR-0040).

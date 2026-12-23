@@ -57,3 +57,5 @@ glibc
 esac
 prerelease
 pkgid
+cfgs
+Kani
