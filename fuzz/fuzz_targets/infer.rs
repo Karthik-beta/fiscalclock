@@ -35,7 +35,8 @@ fuzz_target!(|data: &[u8]| {
     let year = u.int_in_range(1..=9999).unwrap_or(2024);
     let month = u.int_in_range(1..=12).unwrap_or(1);
     let day = u.int_in_range(1..=31).unwrap_or(31);
-    let Some(first) = (0..=3).find_map(|n| Date::from_ymd(year, month, day - n.min(day - 1))) else {
+    let Some(first) = (0..=3).find_map(|n| Date::from_ymd(year, month, day - n.min(day - 1)))
+    else {
         return;
     };
     let args = json!({"year_ends": dates(&mut u, first), "quarter_ends": dates(&mut u, first)});
