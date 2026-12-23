@@ -24,6 +24,12 @@ fn call(py: Python<'_>, definition: &str, op: &str, args: &str) -> String {
     py.detach(|| json::call(definition, op, args))
 }
 
+/// `fiscalclock::json::infer`.
+#[pyfunction]
+fn infer(py: Python<'_>, args: &str) -> String {
+    py.detach(|| json::infer(args))
+}
+
 /// `fiscalclock::json::timestamp_rejected`.
 #[pyfunction]
 fn timestamp_rejected(path: &str) -> String {
@@ -64,6 +70,7 @@ impl Calendar {
 fn _fiscalclock(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(validate, m)?)?;
     m.add_function(wrap_pyfunction!(call, m)?)?;
+    m.add_function(wrap_pyfunction!(infer, m)?)?;
     m.add_function(wrap_pyfunction!(timestamp_rejected, m)?)?;
     m.add_class::<Calendar>()?;
     m.add("__core_version__", env!("CARGO_PKG_VERSION"))?;

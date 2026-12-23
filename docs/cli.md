@@ -24,7 +24,7 @@ gh attestation verify fiscalclock-cli-0.4.0-x86_64-unknown-linux-musl --repo Kar
 fiscalclock <operation> --definition <file or -> [--args <JSON>]
 ```
 
-- `<operation>` is one of the operations in the [API spec](../spec/api-v1.md#operations): `validate`, `locate`, `period`, `shift`, `parent`, `children`, `years`, `format`, `parse`, `dimension`, `dimension_csv`, `overlapping`, `to_date`, `trailing` or `explain`.
+- `<operation>` is one of the operations in the [API spec](../spec/api-v1.md#operations): `validate`, `locate`, `period`, `shift`, `parent`, `children`, `years`, `format`, `parse`, `dimension`, `dimension_csv`, `overlapping`, `to_date`, `trailing`, `explain` or `describe`.
 - `--definition` names the definition file, or `-` to read it from standard input.
 - `--args` is the operation's arguments as one JSON object, `{}` when left out.
 - `fiscalclock --help` and `fiscalclock <operation> --help` list the options.
@@ -38,6 +38,13 @@ $ fiscalclock period --definition docs/examples/retail-4-5-4.json --args '{"leve
 {"level":"quarter","year":2023,"index":4,"start":"2023-10-29","end_exclusive":"2024-02-04","last_day":"2024-02-03","days":98,"weeks":14,"has_extra_week":true}
 $ fiscalclock parse --definition docs/examples/retail-4-5-4.json --args '{"label":"FY2023 W53"}'
 {"level":"week","year":2023,"index":53,"start":"2024-01-28","end_exclusive":"2024-02-04","last_day":"2024-02-03","days":7,"weeks":1,"has_extra_week":true}
+```
+
+`fiscalclock infer` takes no definition. It prints the definitions that fit known year ends and, optionally, quarter ends ([`infer`](../spec/api-v1.md#infer)), with the fields that those dates cannot decide in `undetermined`:
+
+```console
+$ fiscalclock infer --args '{"year_ends":["2023-01-28","2024-02-03"]}'
+{"candidates":[{"definition":{"naming":{"default":"fy","schemes":{"fy":{"century_pivot":null,"offset":0,"templates":{"year":"FY{yyyy}"},"year_number":"end"}}},"spec_version":1,"subdivision":{"extra_week":{"period":12},"periods":[4,4,5,4,4,5,4,4,5,4,4,5],"quarters":[3,3,3,3],"type":"week_pattern"},"week":{"numbering":"contains_start","starts_on":"sunday"},"year":{"anchor":{"day":"last","edge":"end","month":1,"rule":"nearest"},"type":"week_based"}},"undetermined":["naming","subdivision"],"diverges":null}]}
 ```
 
 The command reads only the files named on its command line. It reads no environment variable and no clock, and makes no network call.

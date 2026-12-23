@@ -228,7 +228,7 @@ GROUPS = {
         *(
             Step(f"fuzz_{target}", ["cargo", FUZZ_NIGHTLY, "fuzz", "run", target, f"corpus/{target}", "--",
                                     "-max_total_time=60", "-timeout=10", "-rss_limit_mb=2048"], cwd="fuzz")
-            for target in ("validate_json", "validate_structured", "parse_label", "parent_dimension", "cli_args")
+            for target in ("validate_json", "validate_structured", "parse_label", "parent_dimension", "cli_args", "describe", "infer")
         ),
     ],
     "docs": [

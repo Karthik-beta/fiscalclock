@@ -12,17 +12,20 @@ from __future__ import annotations
 import datetime
 
 from fiscalclock import (
+    Description,
     DimensionRow,
     ErrorCode,
     Explanation,
     FiscalCalendar,
     FiscalclockError,
+    InferResult,
     Level,
     Location,
     Period,
     PeriodRef,
     ToDate,
     ValidateResult,
+    infer,
     validate,
 )
 from fiscalclock.compat import fiscalyear
@@ -70,6 +73,20 @@ def named_results(cal: FiscalCalendar) -> None:
     step_level: Level = explained["steps"][0]["level"]
     print(as_text, step_level)
     explained["step"]  # type: ignore[typeddict-item]
+
+    described: Description = cal.describe()
+    text: str = described["description"]
+    inferred: InferResult = infer([day, "2026-02-28"], quarter_ends=["2025-05-31"])
+    candidate = inferred["candidates"][0]
+    if candidate["definition"]["year"]["type"] == "week_based":
+        month: int = candidate["definition"]["year"]["anchor"]["month"]
+        print(month)
+    if candidate["diverges"] is not None:
+        print(candidate["diverges"]["date"])
+    print(text, FiscalCalendar(candidate["definition"]))
+    infer([2025])  # type: ignore[list-item]
+    candidate["undetermined"].append("year")  # type: ignore[arg-type]
+    candidate["diverges"]["date"]  # type: ignore[index]
 
     result: ValidateResult = validate("{}")
     if "errors" in result:

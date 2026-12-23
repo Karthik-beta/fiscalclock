@@ -72,6 +72,7 @@ assert cal.parse("Q4 FY2023") == here.quarter
 | `to_date(level, date)` | A `ToDate`: the `Period` at `level` containing `date`, its `start`, the day after `date` as `end_exclusive`, and `days`. |
 | `trailing(level, date, n)` | The `n` `Period`s at `level` ending with the one containing `date`, oldest first. |
 | `explain(date)` | A `dict` with the rules applied to locate `date`, step by step. |
+| `describe()` | A `dict` with `calendar_id` and `description`: the whole definition as one paragraph of English, for a person to confirm. |
 | `call_json(op, args)` | The core's JSON text for operation `op` with the JSON text `args`. |
 | `calendar_id` | A `str`: the first 16 hex digits of the SHA-256 of `canonical_json`. |
 | `canonical_json` | A `str`: the canonical form of the definition. |
@@ -86,6 +87,11 @@ The module also has three functions that take a definition on each call:
 - `validate(definition)` takes a JSON string or a mapping and returns the validation result as a dict. It does not raise.
 - `validate_json(definition)` takes definition text and returns the core's JSON text.
 - `call_json(definition, op, args)` takes definition text, an operation name and argument text, and returns the core's JSON text.
+
+Two functions take no definition:
+
+- `infer(year_ends, quarter_ends=())` returns `{"candidates": [...]}`, every definition of the [covered shapes](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md#infer) that gives all of those last days. Each candidate's `undetermined` lists the fields that the dates cannot decide, whose values are placeholders.
+- `infer_json(args)` is `infer` on argument text, and returns the core's JSON text.
 
 The JSON text from `call_json` and `validate_json` is exactly what the core produces, byte for byte the same as in Rust and JavaScript:
 
