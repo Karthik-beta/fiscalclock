@@ -319,6 +319,13 @@ jobs:
           python -m pip install --require-hashes -r .github/requirements/mypy.txt
           python -m mypy --strict bindings/python/typecheck/usage.py
           python -m mypy --strict --python-version 3.10 bindings/python/typecheck/usage.py
+      # ADR-0052: the accessor's tests skip without pandas, so they run again with it.
+      - name: pandas accessor tests and type check
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
+        run: |
+          python -m pip install --require-hashes -r .github/requirements/pandas.txt
+          python -m unittest discover -s bindings/python/tests -p test_pandas.py -v
+          python -m mypy --strict bindings/python/typecheck/usage_pandas.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: transcript-python-${{ matrix.os }}-${{ matrix.python }}
