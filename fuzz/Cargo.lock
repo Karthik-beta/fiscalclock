@@ -102,7 +102,7 @@ checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 
 [[package]]
 name = "fiscalclock"
-version = "0.4.0"
+version = "0.5.0-rc.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -111,7 +111,7 @@ dependencies = [
 
 [[package]]
 name = "fiscalclock-cli"
-version = "0.4.0"
+version = "0.5.0-rc.1"
 dependencies = [
  "clap",
  "fiscalclock",
@@ -131,7 +131,7 @@ dependencies = [
 
 [[package]]
 name = "fiscalclock-mcp"
-version = "0.4.0"
+version = "0.5.0-rc.1"
 dependencies = [
  "fiscalclock",
  "serde",

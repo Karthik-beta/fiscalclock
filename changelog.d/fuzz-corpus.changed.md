@@ -1,1 +1,0 @@
-- The fuzz workflow keeps each target's corpus between runs (ADR-0040).

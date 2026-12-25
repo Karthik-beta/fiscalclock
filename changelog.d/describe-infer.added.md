@@ -1,2 +1,0 @@
-- `describe`: the whole definition as one paragraph of English, for a person to confirm. The wording may change in any release ([ADR-0047](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0047-describe-and-infer)).
-- `infer`: the definitions that fit known year ends and quarter ends, with the fields that the dates cannot decide and the first date on which the candidates differ. In Rust `json::infer`, in Python `infer` and `infer_json`, in JavaScript `infer` and `inferJson`, and `fiscalclock infer` on the command line.
