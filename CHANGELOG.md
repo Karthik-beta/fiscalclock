@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.5.0-rc.1] - 2026-12-23
+## [0.5.0] - 2026-12-25
+
+This release adds an MCP server, `describe` and `infer`, a C ABI, and a compatibility module for the fiscalyear package.
 
 ### Added
 
@@ -143,8 +145,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Python package `fiscalclock` (CPython 3.10 and later, and free-threaded CPython 3.14) and npm package `fiscalclock` (Node.js 22 and later, and browsers), both returning the Rust core's JSON byte for byte.
 - Conformance vectors from independent generators and cited sources, shared by all three packages.
 
-[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.5.0-rc.1...HEAD
-[0.5.0-rc.1]: https://github.com/Karthik-beta/fiscalclock/compare/v0.4.0...v0.5.0-rc.1
+[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.1.0...v0.2.0
