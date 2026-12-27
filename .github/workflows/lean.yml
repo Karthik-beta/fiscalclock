@@ -1,0 +1,77 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Lean (https://lean-lang.org/) checks the theorems about the calendar model in
+# formal/ (ADR-0054). The proofs are about that model, not about the Rust code.
+# The last steps test the Rust core against the model on random definitions and
+# dates: a small set on pull requests, a large one weekly and on demand.
+name: lean
+
+on:
+  pull_request:
+    paths:
+      - "formal/**"
+      - ".github/workflows/lean.yml"
+      - "crates/core/src/calendar.rs"
+      - "crates/core/src/date.rs"
+      - "crates/core/src/definition.rs"
+      - "crates/core/src/timeline.rs"
+      - "crates/core/tests/lean_model.rs"
+      - "crates/core/tests/common/**"
+      - "crates/core/tests/reference/cases.rs"
+  schedule:
+    - cron: "43 3 * * 4"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  lean:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # formal/lean-toolchain names the same version.
+      LEAN_VERSION: "4.37.1"
+      LEAN_SHA256: dd354d8f12414de3ca9c53290c70c38f4272bd6d6c9b659da24fd3438873bea1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Lean
+        run: |
+          test "$(cat formal/lean-toolchain)" = "leanprover/lean4:v$LEAN_VERSION"
+          archive="$RUNNER_TEMP/lean.tar.zst"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+            "https://github.com/leanprover/lean4/releases/download/v$LEAN_VERSION/lean-$LEAN_VERSION-linux.tar.zst"
+          echo "$LEAN_SHA256  $archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/lean"
+          tar --extract --zstd --file "$archive" --directory "$RUNNER_TEMP/lean" --strip-components 1
+          rm "$archive"
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      # A proof left out with `sorry` is a warning, so warnings fail the build.
+      - name: Check the proofs
+        working-directory: formal
+        run: lake build --wfail
+      - name: The main theorems use only the expected axioms
+        working-directory: formal
+        run: |
+          lake env lean Axioms.lean > "$RUNNER_TEMP/axioms.txt" || { cat "$RUNNER_TEMP/axioms.txt"; exit 1; }
+          diff -u axioms.expected.txt "$RUNNER_TEMP/axioms.txt"
+      - name: Replay the proofs through the kernel
+        working-directory: formal
+        run: lake env leanchecker --verbose FiscalModel
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - name: Build the model's side of the comparison
+        working-directory: formal
+        run: lake build --wfail compare
+      - name: Compare the Rust core with the model
+        env:
+          CARGO_TERM_COLOR: always
+          LEAN_COMPARE_LARGE: ${{ github.event_name != 'pull_request' && '1' || '0' }}
+        run: |
+          LEAN_COMPARE_BIN="$GITHUB_WORKSPACE/formal/.lake/build/bin/compare" \
+            cargo test --release -p fiscalclock --locked --test lean_model -- --ignored --nocapture
