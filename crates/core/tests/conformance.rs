@@ -45,6 +45,8 @@ fn error_matches(want: &Value, got: &Value) -> bool {
 fn run_case(definition: &str, op: &str, args: &str) -> String {
     if op == "validate" {
         json::validate(definition)
+    } else if op == "infer" {
+        json::infer(args)
     } else {
         json::call(definition, op, args)
     }

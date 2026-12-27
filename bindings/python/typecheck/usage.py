@@ -12,19 +12,23 @@ from __future__ import annotations
 import datetime
 
 from fiscalclock import (
+    Description,
     DimensionRow,
     ErrorCode,
     Explanation,
     FiscalCalendar,
     FiscalclockError,
+    InferResult,
     Level,
     Location,
     Period,
     PeriodRef,
     ToDate,
     ValidateResult,
+    infer,
     validate,
 )
+from fiscalclock.compat import fiscalyear
 
 
 def closed_types(cal: FiscalCalendar, err: FiscalclockError) -> None:
@@ -70,6 +74,20 @@ def named_results(cal: FiscalCalendar) -> None:
     print(as_text, step_level)
     explained["step"]  # type: ignore[typeddict-item]
 
+    described: Description = cal.describe()
+    text: str = described["description"]
+    inferred: InferResult = infer([day, "2026-02-28"], quarter_ends=["2025-05-31"])
+    candidate = inferred["candidates"][0]
+    if candidate["definition"]["year"]["type"] == "week_based":
+        month: int = candidate["definition"]["year"]["anchor"]["month"]
+        print(month)
+    if candidate["diverges"] is not None:
+        print(candidate["diverges"]["date"])
+    print(text, FiscalCalendar(candidate["definition"]))
+    infer([2025])  # type: ignore[list-item]
+    candidate["undetermined"].append("year")  # type: ignore[arg-type]
+    candidate["diverges"]["date"]  # type: ignore[index]
+
     result: ValidateResult = validate("{}")
     if "errors" in result:
         codes: list[ErrorCode] = [e["code"] for e in result["errors"]]
@@ -84,3 +102,21 @@ def named_results(cal: FiscalCalendar) -> None:
         result["errors"]  # type: ignore[typeddict-item]
 
     cal.shift({"level": "quarter"}, 1)  # type: ignore[arg-type]
+
+
+def compat_fiscalyear() -> None:
+    fy: fiscalyear.Calendar = fiscalyear.calendar("previous", 10, 1)
+    year: fiscalyear.FiscalYear = fy.FiscalYear(2017)
+    quarter: fiscalyear.FiscalQuarter = year.q3.next_fiscal_quarter
+    month: fiscalyear.FiscalMonth = fy.FiscalMonth(2017, 9).next_fiscal_month
+    day: fiscalyear.FiscalDay = fy.FiscalDay(2017, 250).next_fiscal_day
+    date: fiscalyear.FiscalDate = year.start
+    civil: datetime.date = year.end
+    number: int = date.fiscal_quarter
+    print(quarter in year, month in year, day in year, civil, number)
+    fiscalyear.calendar("next", 10, 1)  # type: ignore[arg-type]
+    fiscalyear.calendar("same")  # type: ignore[call-arg]
+    fy.FiscalQuarter(2017)  # type: ignore[call-arg]
+    wrong: str = date.fiscal_year  # type: ignore[assignment]
+    fy.FiscalDateTime  # type: ignore[attr-defined]
+    print(wrong)

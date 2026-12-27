@@ -57,13 +57,16 @@ fn every_vector_case_prints_the_core_json() {
             let args = case["args"].to_string();
             let want = if op == "validate" {
                 json::validate(&definition)
+            } else if op == "infer" {
+                json::infer(&args)
             } else {
                 json::call(&definition, op, &args)
             };
-            let out = cli(
-                &definition,
-                &[op, "--definition", "def.json", "--args", &args],
-            );
+            let mut words = vec![op, "--args", &args];
+            if op != "infer" {
+                words.extend(["--definition", "def.json"]);
+            }
+            let out = cli(&definition, &words);
             assert_eq!(text(&out), want, "{} {op} {args}", path.display());
             assert_eq!(
                 out.code,

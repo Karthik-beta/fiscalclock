@@ -41,7 +41,7 @@ All three packages are built from the same Rust core and return the same JSON fo
 | Python package | `pip install fiscalclock` | CPython 3.10 and later, and free-threaded 3.14; wheels for Linux, macOS and Windows | [`bindings/python`](bindings/python/README.md) |
 | npm package | `npm install fiscalclock` | Node.js 22 and later, and browsers (WebAssembly) | [`bindings/js`](bindings/js/README.md) |
 
-Install the command-line interface with `cargo install fiscalclock-cli --version 0.4.0 --locked` or download a prebuilt binary from the [0.4.0 release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.4.0). See the [CLI guide](docs/cli.md) for usage. An MCP server is planned for 0.5.0 ([Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap#phase-5-v05)).
+Install the command-line interface with `cargo install fiscalclock-cli --version 0.4.0 --locked` or download a prebuilt binary from the [0.4.0 release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.4.0). See the [CLI guide](docs/cli.md) for usage. From 0.5.0, releases will also carry a library and header for [C and C++](crates/ffi/README.md). The Python and npm packages will also carry an MCP server for AI agents: see the [MCP guide](docs/mcp.md).
 
 The [Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap) lists what each release contains and the correctness gate it must pass.
 
@@ -93,7 +93,7 @@ The [Python](bindings/python/README.md) and [npm](bindings/js/README.md) guides 
 
 ## For coding agents
 
-- **Skill:** `npx skills add Karthik-beta/fiscalclock` installs [`skills/fiscalclock/SKILL.md`](skills/fiscalclock/SKILL.md), which gives an agent the library's rules and working examples.
+- **Skill:** `npx skills add Karthik-beta/fiscalclock` installs [`skills/fiscalclock/SKILL.md`](skills/fiscalclock/SKILL.md), which gives an agent the library's rules and working examples. The same text is the site's [guide for coding agents](https://fiscalclock.karthik.nz/guides/coding-agents/).
 - **Context7:** the documentation is indexed as [`/karthik-beta/fiscalclock`](https://context7.com/karthik-beta/fiscalclock) for agents that use Context7.
 - **llms.txt:** the documentation site publishes [`llms.txt`](https://fiscalclock.karthik.nz/llms.txt) and [`llms-full.txt`](https://fiscalclock.karthik.nz/llms-full.txt).
 

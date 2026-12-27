@@ -43,7 +43,7 @@ Out of scope: an attacker who controls the process that calls fiscalclock, and w
 
 | Weakness (CWE) | Countermeasure | Evidence |
 | --- | --- | --- |
-| Memory safety (CWE-119 family) | Safe Rust only. | `#![forbid(unsafe_code)]` in [crates/core/src/lib.rs](crates/core/src/lib.rs). |
+| Memory safety (CWE-119 family) | The core is safe Rust only. The C ABI, `crates/ffi`, uses `unsafe` only to read the pointers it is given and to free what it returned; each use states why it is sound. | `#![forbid(unsafe_code)]` in [crates/core/src/lib.rs](crates/core/src/lib.rs); the boundary tests in `crates/ffi/src/lib.rs`. |
 | Uncontrolled recursion (CWE-674) | The label parser matches templates without recursion. | [#74](https://github.com/Karthik-beta/fiscalclock/pull/74); fuzz target `parse_label`. |
 | Uncontrolled resource consumption (CWE-400) | Bounded inputs: offsets within ±1,000,000,000, `years` at most 10,000 years, a date dimension at most 146,097 days and 128 MiB of label text; at most 32 naming schemes, and 256 characters per label template or era text; dates end at 9999-12-31. | `OFFSET_LIMIT`, `MAX_SCHEMES` and `MAX_TEXT_CHARS` in [definition.rs](crates/core/src/definition.rs); `MAX_YEARS`, `MAX_DIMENSION_DAYS` and `MAX_LABEL_BYTES` in [calendar.rs](crates/core/src/calendar.rs); `INVALID_ARGUMENT` rows in [spec/api-v1.md](spec/api-v1.md). |
 | Integer overflow (CWE-190) | Inputs too large for the internal types return `OUT_OF_RANGE` or `PERIOD_NOT_FOUND` instead of wrapping. | [#44](https://github.com/Karthik-beta/fiscalclock/pull/44) (shifting by `i64::MIN`); unit and property tests in `crates/core/tests/`. |

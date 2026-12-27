@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # cargo-mutants settings (https://mutants.rs/), used by .github/workflows/mutants.yml.
 # Each exclusion is a mutant that cannot change behaviour, with the reason.
+# The Kani proofs compile only under cargo kani, so no test can catch a mutant.
+exclude_globs = ["crates/core/src/date/proofs.rs"]
 exclude_re = [
     # serde calls Visitor::expecting only to word an "invalid type" error, and
     # deserialize_any never produces one for JSON input, so no test can see it.
@@ -26,6 +28,11 @@ exclude_re = [
     # out of bounds too (the calendar repeats every 146,097 days, 20,871
     # weeks), which is found first.
     'definition\.rs:.*: replace > with (==|>=) in stub_errors',
+    # find has just returned a pair with a != b, so a < b and a <= b agree.
+    'infer\.rs:.*: replace < with <= in divergence',
+    # The first candidate compared with itself never diverges, so it gives the
+    # same null, only later.
+    'infer\.rs:.*: replace > with >= in infer$',
     # Not equivalent, but it cannot finish: key * 1 never advances the loop in
     # years(), which then fills memory until the CI runner is shut down. No
     # test can pass it.

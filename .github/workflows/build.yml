@@ -160,8 +160,60 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  # One CycloneDX SBOM per binary: the crates compiled into it on its platform.
-  cli-sbom:
+  # The C package (ADR-0041): the header with the shared and the static library.
+  c:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, target: x86_64-unknown-linux-gnu}
+          - {os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu}
+          - {os: macos-15, target: aarch64-apple-darwin}
+          - {os: windows-2025, target: x86_64-pc-windows-msvc}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --target "$TARGET"
+          rustup default stable
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Build and package
+        run: |
+          cargo build --release --locked -p fiscalclock-ffi --target "$TARGET"
+          python -I crates/ffi/package.py "$TARGET" "target/$TARGET/release" dist
+      - name: C programs compile, link and run with the unpacked package
+        run: |
+          python -m zipfile -e dist/*.zip unpacked
+          package=$(echo unpacked/*)
+          python -I crates/ffi/tests/c_suite.py "$package/include" "$package/lib"
+      - name: A rebuild from an empty target folder gives an identical package
+        run: |
+          rm -rf target
+          cargo build --release --locked -p fiscalclock-ffi --target "$TARGET"
+          python -I crates/ffi/package.py "$TARGET" "target/$TARGET/release" rebuild
+          for package in dist/*.zip; do cmp "$package" "rebuild/${package#dist/}"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: c-${{ matrix.target }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  # One CycloneDX SBOM per CLI binary and C package: the crates compiled into
+  # it on its platform.
+  sbom:
     needs: check
     runs-on: ubuntu-24.04
     permissions:
@@ -175,22 +227,29 @@ jobs:
       - name: Date the SBOMs from the commit
         run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
       - name: Write the SBOMs
-        working-directory: cli
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
-          mkdir -p ../dist
-          for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl aarch64-apple-darwin x86_64-pc-windows-msvc; do
-            cargo cyclonedx -f json --target "$target" --spec-version 1.5 --no-build-deps --override-filename "fiscalclock-cli-$version-$target.cdx" -q
-            mv "fiscalclock-cli-$version-$target.cdx.json" ../dist/
-            # Written a second time, it must give the same bytes.
-            cargo cyclonedx -f json --target "$target" --spec-version 1.5 --no-build-deps --override-filename "fiscalclock-cli-$version-$target.cdx" -q
-            cmp "fiscalclock-cli-$version-$target.cdx.json" "../dist/fiscalclock-cli-$version-$target.cdx.json"
-            rm "fiscalclock-cli-$version-$target.cdx.json"
-          done
-          ls ../dist
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' cli/Cargo.toml)
+          dist="$PWD/dist"
+          mkdir -p "$dist"
+          sboms() { # <crate folder> <file name prefix> <target>...
+            cd "$1"
+            for target in "${@:3}"; do
+              name="$2-$version-$target.cdx"
+              cargo cyclonedx -f json --target "$target" --spec-version 1.5 --no-build-deps --override-filename "$name" -q
+              mv "$name.json" "$dist/"
+              # Written a second time, it must give the same bytes.
+              cargo cyclonedx -f json --target "$target" --spec-version 1.5 --no-build-deps --override-filename "$name" -q
+              cmp "$name.json" "$dist/$name.json"
+              rm "$name.json"
+            done
+            cd "$OLDPWD"
+          }
+          sboms cli fiscalclock-cli x86_64-unknown-linux-musl aarch64-unknown-linux-musl aarch64-apple-darwin x86_64-pc-windows-msvc
+          sboms crates/ffi fiscalclock-c x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin x86_64-pc-windows-msvc
+          ls "$dist"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: cli-sbom
+          name: sbom
           path: dist/*.cdx.json
           if-no-files-found: error
 
@@ -382,7 +441,7 @@ jobs:
           if-no-files-found: error
 
   smoke:
-    needs: [crate, wheels, sdist, npm, cli, cli-sbom]
+    needs: [crate, wheels, sdist, npm, cli, c, sbom]
     strategy:
       fail-fast: false
       matrix:
