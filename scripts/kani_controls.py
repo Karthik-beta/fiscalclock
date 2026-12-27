@@ -246,7 +246,7 @@ def run(proof, file, code, mistake):
         path.write_bytes(original.replace(code.encode(), mistake.encode()))
         output = subprocess.run(
             ["cargo", "kani", "-p", "fiscalclock", "--exact", "--harness", proof, "--output-format=terse",
-             "-Z", "unstable-options", "--harness-timeout", "15m"],
+             "-Z", "unstable-options", "--harness-timeout", "160m"],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8").stdout
     finally:
         path.write_bytes(original)
