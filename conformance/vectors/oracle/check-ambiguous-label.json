@@ -1,0 +1,281 @@
+{
+  "name": "check-ambiguous-label",
+  "description": "check with two schemes that share a year template: '2025-26' names fiscal 2025 under fy and fiscal 2024 under ay (offset 1). The row is ambiguous with both candidates even when its dates are exactly one candidate's. The quarter's label and the year's coordinates are not ambiguous.",
+  "source": {
+    "kind": "oracle",
+    "citation": "Independent implementation of the spec in conformance/generators/fiscal_oracle.py, written with Python datetime and no fiscalclock code",
+    "url": null,
+    "checked_by": "fiscal_oracle.py: Calendar.check"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 4,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "naming": {
+      "default": "fy",
+      "schemes": {
+        "fy": {
+          "year_number": "start",
+          "templates": {
+            "year": "{yyyy}-{yy_next}",
+            "quarter": "Q{q} {yyyy}-{yy_next}"
+          }
+        },
+        "ay": {
+          "year_number": "start",
+          "offset": 1,
+          "templates": {
+            "year": "{yyyy}-{yy_next}"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "37c0d920a2a2d5eb",
+        "canonical": "{\"naming\":{\"default\":\"fy\",\"schemes\":{\"ay\":{\"century_pivot\":null,\"offset\":1,\"templates\":{\"year\":\"{yyyy}-{yy_next}\"},\"year_number\":\"start\"},\"fy\":{\"century_pivot\":null,\"offset\":0,\"templates\":{\"quarter\":\"Q{q} {yyyy}-{yy_next}\",\"year\":\"{yyyy}-{yy_next}\"},\"year_number\":\"start\"}}},\"spec_version\":1,\"subdivision\":{\"month_start_day\":1,\"quarters\":[3,3,3,3],\"type\":\"calendar_months\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"monday\"},\"year\":{\"short_month\":null,\"start\":{\"day\":1,\"month\":4},\"type\":\"fixed_date\"}}"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "2025-26",
+            "start": "2025-04-01",
+            "end": "2026-03-31"
+          },
+          {
+            "label": "2025-26",
+            "start": "2020-01-01",
+            "end": "2020-01-01"
+          },
+          {
+            "label": "Q1 2025-26",
+            "start": "2025-04-01",
+            "end": "2025-06-30"
+          },
+          {
+            "label": "2025-27",
+            "start": "2025-04-01",
+            "end": "2026-03-31"
+          },
+          {
+            "level": "year",
+            "year": 2025,
+            "index": null,
+            "start": "2025-04-01",
+            "end": "2026-03-31"
+          }
+        ]
+      },
+      "expect": {
+        "rows": [
+          {
+            "status": "ambiguous",
+            "period": null,
+            "code": "AMBIGUOUS_LABEL",
+            "candidates": [
+              {
+                "period": {
+                  "level": "year",
+                  "year": 2024,
+                  "index": null,
+                  "start": "2024-04-01",
+                  "end_exclusive": "2025-04-01",
+                  "last_day": "2025-03-31",
+                  "days": 365,
+                  "weeks": null,
+                  "has_extra_week": false
+                },
+                "scheme": "ay",
+                "level": "year"
+              },
+              {
+                "period": {
+                  "level": "year",
+                  "year": 2025,
+                  "index": null,
+                  "start": "2025-04-01",
+                  "end_exclusive": "2026-04-01",
+                  "last_day": "2026-03-31",
+                  "days": 365,
+                  "weeks": null,
+                  "has_extra_week": false
+                },
+                "scheme": "fy",
+                "level": "year"
+              }
+            ]
+          },
+          {
+            "status": "ambiguous",
+            "period": null,
+            "code": "AMBIGUOUS_LABEL",
+            "candidates": [
+              {
+                "period": {
+                  "level": "year",
+                  "year": 2024,
+                  "index": null,
+                  "start": "2024-04-01",
+                  "end_exclusive": "2025-04-01",
+                  "last_day": "2025-03-31",
+                  "days": 365,
+                  "weeks": null,
+                  "has_extra_week": false
+                },
+                "scheme": "ay",
+                "level": "year"
+              },
+              {
+                "period": {
+                  "level": "year",
+                  "year": 2025,
+                  "index": null,
+                  "start": "2025-04-01",
+                  "end_exclusive": "2026-04-01",
+                  "last_day": "2026-03-31",
+                  "days": 365,
+                  "weeks": null,
+                  "has_extra_week": false
+                },
+                "scheme": "fy",
+                "level": "year"
+              }
+            ]
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "quarter",
+              "year": 2025,
+              "index": 1,
+              "start": "2025-04-01",
+              "end_exclusive": "2025-07-01",
+              "last_day": "2025-06-30",
+              "days": 91,
+              "weeks": null,
+              "has_extra_week": false
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "LABEL_NOT_RECOGNISED",
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "year",
+              "year": 2025,
+              "index": null,
+              "start": "2025-04-01",
+              "end_exclusive": "2026-04-01",
+              "last_day": "2026-03-31",
+              "days": 365,
+              "weeks": null,
+              "has_extra_week": false
+            },
+            "code": null,
+            "candidates": []
+          }
+        ],
+        "counts": {
+          "match": 2,
+          "mismatch": 0,
+          "unknown": 1,
+          "ambiguous": 2
+        }
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "exclusive",
+        "rows": [
+          {
+            "label": "2025-26",
+            "start": "2025-04-01",
+            "end": "2026-04-01"
+          }
+        ]
+      },
+      "expect": {
+        "rows": [
+          {
+            "status": "ambiguous",
+            "period": null,
+            "code": "AMBIGUOUS_LABEL",
+            "candidates": [
+              {
+                "period": {
+                  "level": "year",
+                  "year": 2024,
+                  "index": null,
+                  "start": "2024-04-01",
+                  "end_exclusive": "2025-04-01",
+                  "last_day": "2025-03-31",
+                  "days": 365,
+                  "weeks": null,
+                  "has_extra_week": false
+                },
+                "scheme": "ay",
+                "level": "year"
+              },
+              {
+                "period": {
+                  "level": "year",
+                  "year": 2025,
+                  "index": null,
+                  "start": "2025-04-01",
+                  "end_exclusive": "2026-04-01",
+                  "last_day": "2026-03-31",
+                  "days": 365,
+                  "weeks": null,
+                  "has_extra_week": false
+                },
+                "scheme": "fy",
+                "level": "year"
+              }
+            ]
+          }
+        ],
+        "counts": {
+          "match": 0,
+          "mismatch": 0,
+          "unknown": 0,
+          "ambiguous": 1
+        }
+      }
+    }
+  ]
+}

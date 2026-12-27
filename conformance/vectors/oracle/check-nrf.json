@@ -1,0 +1,1106 @@
+{
+  "name": "check-nrf",
+  "description": "check on the NRF 4-5-4 calendar around fiscal 2023, the 53-week year 2023-01-29..2024-02-03: exact matches by label and by coordinates with inclusive and exclusive ends, the same dates under the other convention, near misses of the start and end, names that denote no period (another letter case, a space, week 53 of a 52-week year, indexes and years out of range), no rows, null and extra keys, and argument errors with the path of the row.",
+  "source": {
+    "kind": "oracle",
+    "citation": "Independent implementation of the spec in conformance/generators/fiscal_oracle.py, written with Python datetime and no fiscalclock code",
+    "url": null,
+    "checked_by": "fiscal_oracle.py: Calendar.check"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "week_based",
+      "anchor": {
+        "edge": "end",
+        "month": 1,
+        "day": "last",
+        "rule": "nearest"
+      }
+    },
+    "week": {
+      "starts_on": "sunday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "week_pattern",
+      "periods": [
+        4,
+        5,
+        4,
+        4,
+        5,
+        4,
+        4,
+        5,
+        4,
+        4,
+        5,
+        4
+      ],
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "extra_week": {
+        "period": 12
+      }
+    },
+    "naming": {
+      "default": "nrf",
+      "schemes": {
+        "nrf": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}",
+            "quarter": "FY{yyyy} Q{q}",
+            "period": "FY{yyyy} P{pp}",
+            "week": "FY{yyyy} W{ww}"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "efc8868a4b19eaab",
+        "canonical": "{\"naming\":{\"default\":\"nrf\",\"schemes\":{\"nrf\":{\"century_pivot\":null,\"offset\":0,\"templates\":{\"period\":\"FY{yyyy} P{pp}\",\"quarter\":\"FY{yyyy} Q{q}\",\"week\":\"FY{yyyy} W{ww}\",\"year\":\"FY{yyyy}\"},\"year_number\":\"start\"}}},\"spec_version\":1,\"subdivision\":{\"extra_week\":{\"period\":12},\"periods\":[4,5,4,4,5,4,4,5,4,4,5,4],\"quarters\":[3,3,3,3],\"type\":\"week_pattern\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"sunday\"},\"year\":{\"anchor\":{\"day\":\"last\",\"edge\":\"end\",\"month\":1,\"rule\":\"nearest\"},\"type\":\"week_based\"}}"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "level": "year",
+            "year": 2023,
+            "index": null,
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "level": "quarter",
+            "year": 2023,
+            "index": 4,
+            "start": "2023-10-29",
+            "end": "2024-02-03"
+          },
+          {
+            "level": "period",
+            "year": 2023,
+            "index": 12,
+            "start": "2023-12-31",
+            "end": "2024-02-03"
+          },
+          {
+            "level": "week",
+            "year": 2023,
+            "index": 53,
+            "start": "2024-01-28",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect": {
+        "rows": [
+          {
+            "status": "match",
+            "period": {
+              "level": "year",
+              "year": 2023,
+              "index": null,
+              "start": "2023-01-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 371,
+              "weeks": 53,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "year",
+              "year": 2023,
+              "index": null,
+              "start": "2023-01-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 371,
+              "weeks": 53,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "quarter",
+              "year": 2023,
+              "index": 4,
+              "start": "2023-10-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 98,
+              "weeks": 14,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "period",
+              "year": 2023,
+              "index": 12,
+              "start": "2023-12-31",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 35,
+              "weeks": 5,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "week",
+              "year": 2023,
+              "index": 53,
+              "start": "2024-01-28",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 7,
+              "weeks": 1,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          }
+        ],
+        "counts": {
+          "match": 5,
+          "mismatch": 0,
+          "unknown": 0,
+          "ambiguous": 0
+        }
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "exclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-04"
+          },
+          {
+            "level": "quarter",
+            "year": 2023,
+            "index": 4,
+            "start": "2023-10-29",
+            "end": "2024-02-04"
+          },
+          {
+            "level": "week",
+            "year": 2023,
+            "index": 53,
+            "start": "2024-01-28",
+            "end": "2024-02-04"
+          }
+        ]
+      },
+      "expect": {
+        "rows": [
+          {
+            "status": "match",
+            "period": {
+              "level": "year",
+              "year": 2023,
+              "index": null,
+              "start": "2023-01-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 371,
+              "weeks": 53,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "quarter",
+              "year": 2023,
+              "index": 4,
+              "start": "2023-10-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 98,
+              "weeks": 14,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "week",
+              "year": 2023,
+              "index": 53,
+              "start": "2024-01-28",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 7,
+              "weeks": 1,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          }
+        ],
+        "counts": {
+          "match": 3,
+          "mismatch": 0,
+          "unknown": 0,
+          "ambiguous": 0
+        }
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "exclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect": {
+        "rows": [
+          {
+            "status": "mismatch",
+            "period": {
+              "level": "year",
+              "year": 2023,
+              "index": null,
+              "start": "2023-01-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 371,
+              "weeks": 53,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          }
+        ],
+        "counts": {
+          "match": 0,
+          "mismatch": 1,
+          "unknown": 0,
+          "ambiguous": 0
+        }
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-04"
+          }
+        ]
+      },
+      "expect": {
+        "rows": [
+          {
+            "status": "mismatch",
+            "period": {
+              "level": "year",
+              "year": 2023,
+              "index": null,
+              "start": "2023-01-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 371,
+              "weeks": 53,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          }
+        ],
+        "counts": {
+          "match": 0,
+          "mismatch": 1,
+          "unknown": 0,
+          "ambiguous": 0
+        }
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-28",
+            "end": "2024-02-03"
+          },
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-02"
+          },
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-01-27"
+          },
+          {
+            "label": "FY2023",
+            "start": "2024-02-04",
+            "end": "2025-02-01"
+          },
+          {
+            "label": "FY2023",
+            "start": "2024-02-03",
+            "end": "2023-01-29"
+          }
+        ]
+      },
+      "expect": {
+        "rows": [
+          {
+            "status": "mismatch",
+            "period": {
+              "level": "year",
+              "year": 2023,
+              "index": null,
+              "start": "2023-01-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 371,
+              "weeks": 53,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "mismatch",
+            "period": {
+              "level": "year",
+              "year": 2023,
+              "index": null,
+              "start": "2023-01-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 371,
+              "weeks": 53,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "mismatch",
+            "period": {
+              "level": "year",
+              "year": 2023,
+              "index": null,
+              "start": "2023-01-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 371,
+              "weeks": 53,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "mismatch",
+            "period": {
+              "level": "year",
+              "year": 2023,
+              "index": null,
+              "start": "2023-01-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 371,
+              "weeks": 53,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "mismatch",
+            "period": {
+              "level": "year",
+              "year": 2023,
+              "index": null,
+              "start": "2023-01-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 371,
+              "weeks": 53,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          }
+        ],
+        "counts": {
+          "match": 0,
+          "mismatch": 5,
+          "unknown": 0,
+          "ambiguous": 0
+        }
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "fy2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "label": "FY 2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "label": "",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "level": "week",
+            "year": 2022,
+            "index": 53,
+            "start": "2023-01-22",
+            "end": "2023-01-28"
+          },
+          {
+            "level": "quarter",
+            "year": 2023,
+            "index": 0,
+            "start": "2023-10-29",
+            "end": "2024-02-03"
+          },
+          {
+            "level": "quarter",
+            "year": 2023,
+            "index": -1,
+            "start": "2023-10-29",
+            "end": "2024-02-03"
+          },
+          {
+            "level": "quarter",
+            "year": 2023,
+            "index": 1099511627776,
+            "start": "2023-10-29",
+            "end": "2024-02-03"
+          },
+          {
+            "level": "year",
+            "year": 12000,
+            "index": null,
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "level": "year",
+            "year": 1099511627776,
+            "index": null,
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "level": "quarter",
+            "year": 12000,
+            "index": null,
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect": {
+        "rows": [
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "LABEL_NOT_RECOGNISED",
+            "candidates": []
+          },
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "LABEL_NOT_RECOGNISED",
+            "candidates": []
+          },
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "LABEL_NOT_RECOGNISED",
+            "candidates": []
+          },
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "PERIOD_NOT_FOUND",
+            "candidates": []
+          },
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "PERIOD_NOT_FOUND",
+            "candidates": []
+          },
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "PERIOD_NOT_FOUND",
+            "candidates": []
+          },
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "PERIOD_NOT_FOUND",
+            "candidates": []
+          },
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "OUT_OF_RANGE",
+            "candidates": []
+          },
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "OUT_OF_RANGE",
+            "candidates": []
+          },
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "OUT_OF_RANGE",
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "year",
+              "year": 2023,
+              "index": null,
+              "start": "2023-01-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 371,
+              "weeks": 53,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          }
+        ],
+        "counts": {
+          "match": 1,
+          "mismatch": 0,
+          "unknown": 10,
+          "ambiguous": 0
+        }
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": []
+      },
+      "expect": {
+        "rows": [],
+        "counts": {
+          "match": 0,
+          "mismatch": 0,
+          "unknown": 0,
+          "ambiguous": 0
+        }
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03",
+            "level": null,
+            "year": null,
+            "revenue": 12.5
+          },
+          {
+            "level": "quarter",
+            "year": 2023,
+            "index": 4,
+            "start": "2023-10-29",
+            "end": "2024-02-03",
+            "label": null
+          }
+        ]
+      },
+      "expect": {
+        "rows": [
+          {
+            "status": "match",
+            "period": {
+              "level": "year",
+              "year": 2023,
+              "index": null,
+              "start": "2023-01-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 371,
+              "weeks": 53,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "quarter",
+              "year": 2023,
+              "index": 4,
+              "start": "2023-10-29",
+              "end_exclusive": "2024-02-04",
+              "last_day": "2024-02-03",
+              "days": 98,
+              "weeks": 14,
+              "has_extra_week": true
+            },
+            "code": null,
+            "candidates": []
+          }
+        ],
+        "counts": {
+          "match": 2,
+          "mismatch": 0,
+          "unknown": 0,
+          "ambiguous": 0
+        }
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": null,
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "ends"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "last_day",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "ends"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive"
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "ends"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": {
+          "label": "FY2023",
+          "start": "2023-01-29",
+          "end": "2024-02-03"
+        }
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          "FY2023"
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[1]"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[0]"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03",
+            "level": "year",
+            "year": 2023
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[0].label"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": 2023,
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[0].label"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "level": "month",
+            "year": 2023,
+            "index": 1,
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[0].level"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "level": "quarter",
+            "year": "2023",
+            "index": 4,
+            "start": "2023-10-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[0].year"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "level": "quarter",
+            "year": null,
+            "index": 4,
+            "start": "2023-10-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[0].year"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "level": "quarter",
+            "year": 2023,
+            "index": "4",
+            "start": "2023-10-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[0].index"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "level": "quarter",
+            "year": 2023,
+            "index": null,
+            "start": "2023-10-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[0].index"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "level": "year",
+            "year": 2023,
+            "index": 1,
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[0].index"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "label": "FY2023",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[1].start"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "label": "FY2023",
+            "start": "2023-01-29"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[1].end"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "label": "FY2023",
+            "start": "2023-02-29",
+            "end": "2024-02-03"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_DATE",
+        "path": "rows[1].start"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03T00:00:00"
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_DATE",
+        "path": "rows[1].end"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "FY2023",
+            "start": "2023-01-29",
+            "end": "2024-02-03"
+          },
+          {
+            "label": "nope",
+            "start": "2023-01-29",
+            "end": 20240203
+          }
+        ]
+      },
+      "expect_error": {
+        "code": "INVALID_ARGUMENT",
+        "path": "rows[1].end"
+      }
+    }
+  ]
+}
