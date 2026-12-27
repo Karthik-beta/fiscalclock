@@ -119,6 +119,8 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 | Any other Markdown, MDX, YAML or TOML | `docs` |
 | `.github/` | `workflows docs` |
 
+Heavy checks run in CI, and only when a changed file can affect their result. `scripts/changed_jobs.py` decides this from file paths, never from the size, title or author of a change, and a file that no rule names runs everything. When you add a job, or a file that a job reads, add its rule there.
+
 The `docs` group checks links between files in the repository offline, as every CI run does. The `links` group checks every external link online, as the weekly CI run does; run it when you add or change external links. A third-party site that is down fails it without any fault in the change.
 
 Tools, from a fresh clone:
