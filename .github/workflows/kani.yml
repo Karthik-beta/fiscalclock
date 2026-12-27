@@ -40,4 +40,4 @@ jobs:
           cargo install kani-verifier --version "$KANI_VERSION" --locked
           cargo kani setup
       - name: Prove every harness
-        run: cargo kani -p fiscalclock -j --output-format=terse
+        run: cargo kani -p fiscalclock -j --output-format=terse -Z unstable-options --harness-timeout 15m
