@@ -1,4 +1,4 @@
-# Lean model of fiscal years and weeks
+# Lean model of fiscal years, periods and weeks
 
 A model of [`spec/definition-v1.md`](../spec/definition-v1.md) in [Lean 4](https://lean-lang.org/), and proofs about it. It was written from the spec, without reading the Rust code, so it is a second reading of the spec ([ADR-0054](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0054-machine-checked-proofs)).
 
@@ -6,7 +6,9 @@ A model of [`spec/definition-v1.md`](../spec/definition-v1.md) in [Lean 4](https
 
 ## What is modelled
 
-This is stage 1 of the ADR. [`FiscalModel/Model.lean`](FiscalModel/Model.lean) holds every definition, and all of them can be run.
+These are stages 1 and 2 of the ADR. [`FiscalModel/Model.lean`](FiscalModel/Model.lean) holds the definitions of stage 1, and [`FiscalModel/Periods.lean`](FiscalModel/Periods.lean) those of stage 2. All of them can be run.
+
+Stage 1, `Definition`:
 
 - **Dates.** A day is an integer in the proleptic Gregorian calendar. Day 1 is 0001-01-01, so day 0 is the day before it.
 - **`fixed_date` years,** with `short_month` `clamp` and `next`.
@@ -14,9 +16,18 @@ This is stage 1 of the ADR. [`FiscalModel/Model.lean`](FiscalModel/Model.lean) h
 - **Weeks** under `contains_start`, for every `starts_on`.
 - **Validity.** `Definition.Valid` states which of these `year` blocks are valid. It can be decided by running it.
 
-Not modelled: table years, subdivisions (periods and quarters), stub years, `exceptions`, naming, JSON parsing and error codes.
+Stage 2, `Calendar`, a definition without `exceptions`:
+
+- **Table years,** with any number of `boundaries`. A year that is not in the table is not a year of the calendar.
+- **Regular periods** of every subdivision: `calendar_months`, `week_pattern` with its extra week, stub years, `anchored`, and `table` with any number of `boundaries`.
+- **Special periods,** which are empty and come after the last regular period.
+- **Validity.** `Calendar.Valid` holds the block-level checks of `year`, `week` and `subdivision`, and the cross-block checks behind `STUB_OUT_OF_BOUNDS`, `RULE_CONFLICT`, and the table rows of `SUBDIVISION_YEAR_MISMATCH` and `QUARTERS_SUM_MISMATCH`. It can be decided by running it.
+
+Not modelled: `exceptions` (history and transitions, stage 3), the bounds of quarters, `naming` with its check that year numbers are unique, JSON parsing and error codes. A definition that the spec rejects only for its `naming` is valid here, so the theorems cover more definitions than the spec accepts, not fewer.
 
 ## What is proved
+
+### Stage 1: fiscal years and weeks
 
 "Valid" means `Definition.Valid`. Unless a row says otherwise, a theorem holds for every integer year and day, not only for the supported range.
 
@@ -34,21 +45,41 @@ Not modelled: table years, subdivisions (periods and quarters), stub years, `exc
 | `locate_eq_some_iff` | For a valid definition, `locate` returns year *y* and week *k* exactly when *y* is a supported fiscal year whose bounds contain the day and *k* is a week of *y* whose bounds contain it. |
 | `locate_eq_none_iff` | For a valid definition, `locate` returns nothing exactly when the day is in no supported fiscal year. |
 
-[`FiscalModel/Examples.lean`](FiscalModel/Examples.lean) also computes a few published dates, such as the 53-week years that the NRF lists. Those are single cases, not general theorems.
+### Stage 2: periods and tables
+
+"Valid" means `Calendar.Valid`, and a supported fiscal year is a year of the calendar that lies wholly between 0001-01-02 and 9999-12-30.
+
+| Theorem | In plain English |
+| --- | --- |
+| `exactly_one_year_period_and_week` | For a valid definition without `exceptions`, every day in a supported fiscal year is in exactly one fiscal year of the calendar, exactly one regular period of that year and exactly one week of that year. |
+| `regular_periods_tile` | In a supported fiscal year of a valid definition, the regular periods are numbered from 1 to `periodCount`. None is empty, period 1 starts with the year, each later period starts where the one before it ends, and the last one ends with the year. |
+| `special_period_empty` | A special period holds no day. |
+| `calendar_locate_eq_some_iff` | For a valid definition, `locate` returns year *y*, period *k* and week *w* exactly when *y* is a supported fiscal year whose bounds contain the day, *k* is a regular period of *y* whose bounds contain it, and *w* is a week of *y* whose bounds contain it. |
+| `calendar_locate_eq_none_iff` | For a valid definition, `locate` returns nothing exactly when the day is in no supported fiscal year. |
+| `firstTarget_spec` | The target date of a stub year or an `anchored` period is the first day on or after the given day that is the wanted day of the wanted month in some calendar year. |
+| `first_of_next_month` | In the month count that `calendar_months` uses, each month starts the day after the last day of the month before it. |
+
+For an `anchored` subdivision, the spec itself makes "the periods fill the year and none is empty" a condition of validity (`RULE_CONFLICT`). There, `regular_periods_tile` says that this check is enough, not that every set of anchors works. The same holds in part for the two stub periods and for tables.
+
+### Examples
+
+[`FiscalModel/Examples.lean`](FiscalModel/Examples.lean) and [`FiscalModel/PeriodExamples.lean`](FiscalModel/PeriodExamples.lean) also compute a few published dates, such as the 53-week years that the NRF lists and Vishay's quarter ends. Those are single cases, not general theorems. Lean's evaluator runs the ones in `PeriodExamples.lean`, so they are tests, not proofs.
 
 ## What is assumed
 
-- **The model says what the spec says.** A person has to compare `Model.lean` with the spec. `boundary_spec` and `secondWeekStart_spec` restate the least obvious formulas in the spec's words.
+- **The model says what the spec says.** A person has to compare `Model.lean` and `Periods.lean` with the spec. `boundary_spec`, `secondWeekStart_spec` and `firstTarget_spec` restate the least obvious formulas in the spec's words.
 - **0001-01-01 is a Monday,** by the definition of `weekday`. `Examples.lean` checks it against one published weekday.
+- **Table entries are day numbers.** The model takes the dates of a table as integers from 0001-01-02 to 9999-12-31. Turning the `YYYY-MM-DD` strings into them is not modelled.
 - **Lean's kernel** and its three standard axioms: `propext`, `Classical.choice` and `Quot.sound`. [`axioms.expected.txt`](axioms.expected.txt) lists the axioms of each theorem above.
 
 ## Where the spec leaves something open
 
-The model takes the most literal reading, and marks each place in `Model.lean`.
+The model takes the most literal reading, and marks each place in `Model.lean` or `Periods.lean`.
 
 1. **Calendar years before 1.** A `week_based` year is defined "for each calendar year *Y*", with no lower limit. The first supported year can start the day after a boundary whose target date is in December of the year before year 1. The model has a year 0 there, as the proleptic Gregorian calendar with [astronomical year numbering](https://en.wikipedia.org/wiki/Astronomical_year_numbering) does.
 2. **"Wholly between 0001-01-02 and 9999-12-30".** The model includes both dates.
-3. **Week 1 of a year shorter than a week.** The text ends week 1 the day before the next `starts_on` day, which could be after the end of the year. The model ends it with the year. No `fixed_date` or `week_based` year is that short.
+3. **Week 1 of a year shorter than a week.** The text ends week 1 the day before the next `starts_on` day, which could be after the end of the year. The model ends it with the year. No `fixed_date` or `week_based` year is that short, but a table year can be: nothing in the spec sets a shortest table year.
+4. **An empty stub period.** `STUB_OUT_OF_BOUNDS` applies when a stub period "is empty". The model also rejects one that would end before it starts, which `RULE_CONFLICT` names separately for `anchored` periods.
 
 ## Comparison with the Rust core
 
