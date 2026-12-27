@@ -94,9 +94,12 @@ Paths for common errors:
 | `OUT_OF_RANGE` for a `year` argument that is an integer too large for 32 bits | `year` |
 | `OUT_OF_RANGE` from `parse` when at least one template match is out of range and none is in range (see [`parse`](#parse)) | `label` |
 | `INVALID_DATE` | The date argument: `date`, `start` or `end_exclusive` |
+| `INVALID_ARGUMENT` from `infer` for a list that is not an array or has more than 400 dates, and for no `year_ends` | `year_ends` or `quarter_ends` |
+| `INVALID_DATE` and `INVALID_ARGUMENT` from `infer` for one date of a list | The entry, such as `year_ends[1]` |
 | `INVALID_ARGUMENT` for a missing argument, or one of the wrong JSON type | The argument's name |
 | `INVALID_ARGUMENT` for an unknown operation name | `op` |
 | `INVALID_ARGUMENT` when the arguments are not a JSON object, or repeat a key | `""` (empty string) |
+| `INVALID_ARGUMENT` at the C ABI boundary for a NULL input pointer or invalid UTF-8 | `""` (empty string) |
 
 When validation finds a `MAJORITY_TIE` in a scheme, it does not also report `YEAR_NUMBER_COLLISION` for that scheme.
 
@@ -121,6 +124,9 @@ A failed operation returns `{"errors":[Error, …]}`. Validation reports every e
 | `to_date` | `level`, `date` | `{"period":Period,"start":"…","end_exclusive":"…","days":n}`: the Period at `level` containing `date`, its `start`, the day after `date`, and the number of days from `start` up to and including `date`. |
 | `trailing` | `level`, `date`, `n` (integer, 1 ≤ `n` ≤ 10,000) | Array of `n` Periods at `level`, oldest first. The last contains `date`, and each is the `shift` by 1 of the one before, so special periods are skipped. |
 | `explain` | `date` | `{"date":"…","calendar_id":"…","steps":[{"level":"…","rule":"…","result":"…"},…]}`. The `rule` and `result` strings are English for people to read. Their wording is not part of the API and may change in any release. |
+| `describe` | none | `{"calendar_id":"…","description":"…"}`. `description` is one paragraph of English that states the whole definition, so that a person can confirm it. As for `explain`, its wording is not part of the API ([ADR-0047](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0047-describe-and-infer)). |
+
+[`infer`](#infer) takes no calendar, so it is not one of these operations: it is a function of its own, `fiscalclock::json::infer(args)` in Rust.
 
 Argument keys that an operation does not use are ignored, so a binding may pass a whole Period where coordinates are expected.
 
@@ -204,6 +210,43 @@ The fixed columns are never `null`. They are followed by one `label_<scheme>_<le
 
 In JSON each row is an object with those keys in that order. CSV output follows RFC 4180 with a header row (present even when there are no rows), `\n` line endings, a final newline, booleans as `true`/`false`, and fields quoted only when they contain a comma, quote or line break.
 
+### `infer`
+
+`infer` finds the definitions that fit known dates ([ADR-0047](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0047-describe-and-infer)). Its arguments are one JSON object:
+
+| Argument | Meaning |
+| --- | --- |
+| `year_ends` | Array of 1 to 400 dates, each the last day of a fiscal year, in any order. |
+| `quarter_ends` | Array of at most 400 dates, each the last day of a quarter, in any order. Absent, `null` and `[]` mean that none is known. The last quarter of a year ends on the year's last day, so a year end may be listed here too. |
+
+It tries these definitions, and no others:
+
+- **Years.** `fixed_date` years that start on day 1 to 28 of any month, and `week_based` years whose anchor has `edge` `"end"`, any `month`, `day` `"last"`, and `rule` `"last"` or `"nearest"`, with any `week.starts_on`. A year that starts on the weekday on or before, or nearest, the 1st of a month is the same as one of these, because it ends the day before.
+- **Subdivisions.** In a `fixed_date` year, `calendar_months` with `quarters` `[3,3,3,3]`. In a `week_based` year, 12 periods of 4-4-5, 4-5-4 or 5-4-4 weeks with `quarters` `[3,3,3,3]`, and 13 periods of 4 weeks with `quarters` `[3,3,3,4]`, `[4,3,3,3]`, `[3,4,3,3]` or `[3,3,4,3]`. The extra week goes to the last period of quarter 4, 1, 2 or 3.
+
+It does not try `table`, `anchored` and stub shapes, `exceptions`, `special_periods`, a start day of 29 to 31, or any other anchor. So an empty result means only that no definition listed here fits.
+
+The result is `{"candidates":[…]}`. It holds every definition above that gives **all** the dates, at most 57, and none when nothing fits:
+
+```json
+{"definition":{…},"undetermined":["naming","subdivision"],"diverges":{"date":"2024-01-27","level":"year","this_candidate":false}}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `definition` | A complete, valid definition in canonical form, as an object. |
+| `undetermined` | The paths in `definition` whose values are placeholders, because the dates cannot decide them. Replace or confirm each one before using the definition. |
+| `diverges` | `null` for the first candidate. For each other one, the earliest day, from the earliest given date on, that ends a `level` (`year`, `quarter` or `period`) in only one of this candidate and the first; `this_candidate` is true when that is this candidate. It is also `null` when they agree up to the end of the supported range. Without `quarter_ends` only year ends are compared. |
+
+`undetermined` holds:
+
+- `naming`, always. The placeholder is one scheme, `fy`, that numbers each year by the calendar year of its last day (by `majority` for a week-based year that ends near 31 December, which can end in either year).
+- `subdivision`, when no `quarter_ends` are given. The placeholder is `calendar_months` in a `fixed_date` year and 4-4-5 with the extra week in period 12 in a `week_based` year.
+- `subdivision.extra_week.period`, in a `week_based` year with `quarter_ends`. Each quarter that can hold the extra week is a candidate of its own, and the placeholder is that quarter's last period.
+- `week.starts_on`, in a `fixed_date` year. The placeholder is `monday`.
+
+Every candidate gives every date, so the dates do not rank one above another: they are tied. The order is a fixed convention, not evidence: a `fixed_date` year that starts on day 1; then `week_based` years by `rule` (`last` first), `month`, subdivision and quarter of the extra week, in the orders above; then a `fixed_date` year that starts on another day. To choose between candidates, find out whether the first one's `level` ends on a `diverges` date, and call `infer` again with the new date.
+
 ## Error catalogue
 
 | Code | Raised by | When |
@@ -244,3 +287,4 @@ In JSON each row is an object with those keys in that order. CSV output follows 
 | `ERA_NOT_DEFINED` | format | The template has `{era}`, and no era of the scheme labels the period's fiscal year, because its number is before the first era's `first_year` ([Eras](definition-v1.md#eras)). |
 | `LABEL_NOT_RECOGNISED` | parse | No template matches the label. |
 | `AMBIGUOUS_LABEL` | parse | More than one period matches; candidates in `details`. |
+| `INTERNAL` | C ABI | An unwinding panic was caught at the C ABI boundary. |

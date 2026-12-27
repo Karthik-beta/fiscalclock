@@ -1,4 +1,5 @@
 {
+  "$id": "https://fiscalclock.karthik.nz/schema/definition-v1.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "fiscalclock calendar definition, spec version 1",
   "description": "A fiscalclock calendar definition, spec version 1\n(https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md).\nA definition that passes this schema can still fail `validate`: the rules\nbetween fields are checked only by the library.",

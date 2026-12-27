@@ -1,0 +1,1459 @@
+{
+  "name": "infer-week-based",
+  "description": "infer from the year and quarter ends of the NRF 4-5-4 calendar, whose fiscal 2023 has 53 weeks: one year end, three year ends, and quarter ends without and with the 53-week year's; describe returns the calendar_id (its wording is not part of the API).",
+  "source": {
+    "kind": "oracle",
+    "citation": "Independent implementation of the spec in conformance/generators/fiscal_oracle.py, written with Python datetime and no fiscalclock code",
+    "url": null,
+    "checked_by": "infer_vectors.py: brute-force search of the covered space with Python's datetime"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "week_based",
+      "anchor": {
+        "edge": "end",
+        "month": 1,
+        "day": "last",
+        "rule": "nearest"
+      }
+    },
+    "week": {
+      "starts_on": "sunday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "week_pattern",
+      "periods": [
+        4,
+        5,
+        4,
+        4,
+        5,
+        4,
+        4,
+        5,
+        4,
+        4,
+        5,
+        4
+      ],
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "extra_week": {
+        "period": 12
+      }
+    },
+    "naming": {
+      "default": "nrf",
+      "schemes": {
+        "nrf": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}",
+            "quarter": "FY{yyyy} Q{q}",
+            "period": "FY{yyyy} P{pp}",
+            "week": "FY{yyyy} W{ww}"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "efc8868a4b19eaab",
+        "canonical": "{\"naming\":{\"default\":\"nrf\",\"schemes\":{\"nrf\":{\"century_pivot\":null,\"offset\":0,\"templates\":{\"period\":\"FY{yyyy} P{pp}\",\"quarter\":\"FY{yyyy} Q{q}\",\"week\":\"FY{yyyy} W{ww}\",\"year\":\"FY{yyyy}\"},\"year_number\":\"start\"}}},\"spec_version\":1,\"subdivision\":{\"extra_week\":{\"period\":12},\"periods\":[4,5,4,4,5,4,4,5,4,4,5,4],\"quarters\":[3,3,3,3],\"type\":\"week_pattern\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"sunday\"},\"year\":{\"anchor\":{\"day\":\"last\",\"edge\":\"end\",\"month\":1,\"rule\":\"nearest\"},\"type\":\"week_based\"}}"
+      }
+    },
+    {
+      "op": "describe",
+      "args": {},
+      "expect_subset": {
+        "calendar_id": "efc8868a4b19eaab"
+      }
+    },
+    {
+      "op": "infer",
+      "args": {
+        "year_ends": [
+          "2023-01-28"
+        ]
+      },
+      "expect": {
+        "candidates": [
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "last"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision"
+            ],
+            "diverges": null
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision"
+            ],
+            "diverges": {
+              "date": "2024-01-27",
+              "level": "year",
+              "this_candidate": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "infer",
+      "args": {
+        "year_ends": [
+          "2022-01-29",
+          "2023-01-28",
+          "2024-02-03"
+        ]
+      },
+      "expect": {
+        "candidates": [
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision"
+            ],
+            "diverges": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "infer",
+      "args": {
+        "year_ends": [
+          "2023-01-28"
+        ],
+        "quarter_ends": []
+      },
+      "expect": {
+        "candidates": [
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "last"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision"
+            ],
+            "diverges": null
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision"
+            ],
+            "diverges": {
+              "date": "2024-01-27",
+              "level": "year",
+              "this_candidate": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "infer",
+      "args": {
+        "year_ends": [
+          "2023-01-28",
+          "2024-02-03"
+        ],
+        "quarter_ends": [
+          "2022-04-30",
+          "2022-07-30",
+          "2022-10-29"
+        ]
+      },
+      "expect": {
+        "candidates": [
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": null
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 3
+                },
+                "periods": [
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2023-04-29",
+              "level": "quarter",
+              "this_candidate": false
+            }
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 6
+                },
+                "periods": [
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2023-07-29",
+              "level": "quarter",
+              "this_candidate": false
+            }
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 9
+                },
+                "periods": [
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2023-10-28",
+              "level": "quarter",
+              "this_candidate": false
+            }
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2022-06-25",
+              "level": "period",
+              "this_candidate": false
+            }
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 3
+                },
+                "periods": [
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2022-06-25",
+              "level": "period",
+              "this_candidate": false
+            }
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 6
+                },
+                "periods": [
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2022-06-25",
+              "level": "period",
+              "this_candidate": false
+            }
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 9
+                },
+                "periods": [
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2022-06-25",
+              "level": "period",
+              "this_candidate": false
+            }
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2022-05-28",
+              "level": "period",
+              "this_candidate": false
+            }
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 3
+                },
+                "periods": [
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2022-05-28",
+              "level": "period",
+              "this_candidate": false
+            }
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 6
+                },
+                "periods": [
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2022-05-28",
+              "level": "period",
+              "this_candidate": false
+            }
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 9
+                },
+                "periods": [
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2022-05-28",
+              "level": "period",
+              "this_candidate": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "infer",
+      "args": {
+        "year_ends": [
+          "2024-02-03",
+          "2023-01-28"
+        ],
+        "quarter_ends": [
+          "2023-10-28",
+          "2023-04-29",
+          "2023-07-29"
+        ]
+      },
+      "expect": {
+        "candidates": [
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": null
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2023-03-25",
+              "level": "period",
+              "this_candidate": false
+            }
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 1,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": {
+              "date": "2023-02-25",
+              "level": "period",
+              "this_candidate": false
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

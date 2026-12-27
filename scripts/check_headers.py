@@ -19,15 +19,16 @@ COPYRIGHT = "SPDX-FileCopyrightText: The fiscalclock contributors"
 LICENSE = "SPDX-License-Identifier: MIT OR Apache-2.0"
 # REUSE-IgnoreEnd
 SLASH = (".rs", ".ts", ".mjs", ".js")
+BLOCK = (".css", ".c", ".h")
 HASH = (".py", ".pyi", ".sh")
-SUFFIXES = SLASH + HASH + (".css", ".astro")
+SUFFIXES = SLASH + HASH + BLOCK + (".astro",)
 GENERATED = "Do not edit."
 
 
 def header(path):
     if path.suffix in HASH:
         return [f"# {COPYRIGHT}", f"# {LICENSE}"]
-    if path.suffix == ".css":
+    if path.suffix in BLOCK:
         return [f"/* {COPYRIGHT} */", f"/* {LICENSE} */"]
     return [f"// {COPYRIGHT}", f"// {LICENSE}"]
 

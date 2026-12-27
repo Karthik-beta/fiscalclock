@@ -9,10 +9,13 @@
 import {
   FiscalCalendar,
   FiscalclockError,
+  infer,
   validate,
+  type Description,
   type DimensionRow,
   type ErrorCode,
   type Explanation,
+  type InferResult,
   type Level,
   type Location,
   type Period,
@@ -74,6 +77,22 @@ export function namedResults(cal: FiscalCalendar): void {
   console.log(asText, labelNumber, stepLevel);
   // @ts-expect-error Misspelt field.
   console.log(explained.step);
+
+  const described: Description = cal.describe();
+  const text: string = described.description;
+  const inferred: InferResult = infer(["2025-02-28", "2026-02-28"], ["2025-05-31"]);
+  const candidate = inferred.candidates[0];
+  if (candidate.definition.year.type === "week_based") {
+    const month: number = candidate.definition.year.anchor.month;
+    console.log(month);
+  }
+  console.log(text, candidate.diverges?.date, new FiscalCalendar(candidate.definition));
+  // @ts-expect-error Dates are ISO strings or Temporal.PlainDate.
+  infer([2025]);
+  // @ts-expect-error The dates always decide the year block.
+  candidate.undetermined.push("year");
+  // @ts-expect-error The first candidate has no divergence.
+  console.log(candidate.diverges.date);
 
   const result: ValidateResult = validate("{}");
   if ("errors" in result) {

@@ -1,0 +1,346 @@
+{
+  "name": "infer-december",
+  "description": "infer for years that end on the Saturday nearest 31 December, in thirteen four-week periods. The year end can fall in either calendar year, so the placeholder scheme numbers by majority.",
+  "source": {
+    "kind": "oracle",
+    "citation": "Independent implementation of the spec in conformance/generators/fiscal_oracle.py, written with Python datetime and no fiscalclock code",
+    "url": null,
+    "checked_by": "infer_vectors.py: brute-force search of the covered space with Python's datetime"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "week_based",
+      "anchor": {
+        "edge": "end",
+        "month": 12,
+        "day": "last",
+        "rule": "nearest"
+      }
+    },
+    "week": {
+      "starts_on": "sunday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "week_pattern",
+      "periods": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "quarters": [
+        3,
+        3,
+        3,
+        4
+      ],
+      "extra_week": {
+        "period": 13
+      }
+    },
+    "naming": {
+      "default": "fy",
+      "schemes": {
+        "fy": {
+          "year_number": "majority",
+          "templates": {
+            "year": "FY{yyyy}"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "7897a6538988045f",
+        "canonical": "{\"naming\":{\"default\":\"fy\",\"schemes\":{\"fy\":{\"century_pivot\":null,\"offset\":0,\"templates\":{\"year\":\"FY{yyyy}\"},\"year_number\":\"majority\"}}},\"spec_version\":1,\"subdivision\":{\"extra_week\":{\"period\":13},\"periods\":[4,4,4,4,4,4,4,4,4,4,4,4,4],\"quarters\":[3,3,3,4],\"type\":\"week_pattern\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"sunday\"},\"year\":{\"anchor\":{\"day\":\"last\",\"edge\":\"end\",\"month\":12,\"rule\":\"nearest\"},\"type\":\"week_based\"}}"
+      }
+    },
+    {
+      "op": "infer",
+      "args": {
+        "year_ends": [
+          "2022-12-31"
+        ]
+      },
+      "expect": {
+        "candidates": [
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "end"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "month_start_day": 1,
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "calendar_months"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "monday"
+              },
+              "year": {
+                "short_month": null,
+                "start": {
+                  "day": 1,
+                  "month": 1
+                },
+                "type": "fixed_date"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision",
+              "week.starts_on"
+            ],
+            "diverges": null
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "majority"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 12,
+                  "rule": "last"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision"
+            ],
+            "diverges": {
+              "date": "2023-12-30",
+              "level": "year",
+              "this_candidate": true
+            }
+          },
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "majority"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 12
+                },
+                "periods": [
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5,
+                  4,
+                  4,
+                  5
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  3
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 12,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision"
+            ],
+            "diverges": {
+              "date": "2023-12-30",
+              "level": "year",
+              "this_candidate": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "infer",
+      "args": {
+        "year_ends": [
+          "2019-12-28",
+          "2021-01-02"
+        ],
+        "quarter_ends": [
+          "2020-03-21",
+          "2020-06-13",
+          "2020-09-05"
+        ]
+      },
+      "expect": {
+        "candidates": [
+          {
+            "definition": {
+              "naming": {
+                "default": "fy",
+                "schemes": {
+                  "fy": {
+                    "century_pivot": null,
+                    "offset": 0,
+                    "templates": {
+                      "year": "FY{yyyy}"
+                    },
+                    "year_number": "majority"
+                  }
+                }
+              },
+              "spec_version": 1,
+              "subdivision": {
+                "extra_week": {
+                  "period": 13
+                },
+                "periods": [
+                  4,
+                  4,
+                  4,
+                  4,
+                  4,
+                  4,
+                  4,
+                  4,
+                  4,
+                  4,
+                  4,
+                  4,
+                  4
+                ],
+                "quarters": [
+                  3,
+                  3,
+                  3,
+                  4
+                ],
+                "type": "week_pattern"
+              },
+              "week": {
+                "numbering": "contains_start",
+                "starts_on": "sunday"
+              },
+              "year": {
+                "anchor": {
+                  "day": "last",
+                  "edge": "end",
+                  "month": 12,
+                  "rule": "nearest"
+                },
+                "type": "week_based"
+              }
+            },
+            "undetermined": [
+              "naming",
+              "subdivision.extra_week.period"
+            ],
+            "diverges": null
+          }
+        ]
+      }
+    }
+  ]
+}

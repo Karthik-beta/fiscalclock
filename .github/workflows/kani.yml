@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Kani (https://model-checking.github.io/kani/) proves the harnesses in
+# crates/core/src/date/proofs.rs for every supported date (ADR-0040, Gate F).
+# Kani does not run on Windows, so this workflow is where the proofs run.
+name: kani
+
+on:
+  pull_request:
+    paths: ["crates/core/src/date.rs", "crates/core/src/date/**", ".github/workflows/kani.yml"]
+  schedule:
+    - cron: "17 3 * * 4"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  kani:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      KANI_VERSION: "0.69.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust and Kani
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          cargo install kani-verifier --version "$KANI_VERSION" --locked
+          cargo kani setup
+      - name: Prove the date.rs harnesses
+        run: cargo kani -p fiscalclock

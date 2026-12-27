@@ -66,6 +66,7 @@ impl FiscalCalendar {
     fn to_date(&self, level: Level, date: Date) -> Result<ToDate, Error>
     fn trailing(&self, level: Level, date: Date, n: u32) -> Result<Vec<Period>, Error>
     fn explain(&self, date: Date) -> Result<Explanation, Error>
+    fn describe(&self) -> String
     fn label_columns(&self) -> Vec<String>
     fn call_json(&self, op: &str, args: &str) -> String
 }
@@ -85,6 +86,13 @@ let args = r#"{"period":{"level":"quarter","year":2023,"index":4}}"#;
 let out = fiscalclock::json::call(definition, "format", args);
 assert_eq!(out, r#"{"label":"Q4 FY2023","scheme":"fy"}"#);
 assert_eq!(cal.call_json("format", args), out);
+```
+
+`fiscalclock::json::infer(args)` takes no definition. From the last days of known fiscal years, and of quarters if you have them, it returns every definition of the shapes it covers that gives all of those dates, and lists the fields that the dates cannot decide:
+
+```rust
+let out = fiscalclock::json::infer(r#"{"year_ends":["2023-01-28","2024-02-03"]}"#);
+assert!(out.contains(r#""undetermined":["naming","subdivision"]"#));
 ```
 
 ## Errors

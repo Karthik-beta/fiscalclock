@@ -1,1 +1,0 @@
-- The documentation site runs its examples and playground against the stable 0.4.0 packages. The install guide and security policy link to the release and explain how to verify downloads.
