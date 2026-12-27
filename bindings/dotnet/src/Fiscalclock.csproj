@@ -27,7 +27,8 @@
   </PropertyGroup>
 
   <!-- The native library that `cargo build` made for this machine. It is renamed because
-       fiscalclock.dll and Fiscalclock.dll are one file name on Windows. -->
+       fiscalclock.dll and Fiscalclock.dll are one file name on Windows. The release passes NativeRuntimes
+       instead: a folder with the renamed library of every platform, as <rid>/native/<file>. -->
   <PropertyGroup>
     <NativeDir Condition="'$(NativeDir)' == ''">$(MSBuildThisFileDirectory)../../../target/release</NativeDir>
     <NativeFile>libfiscalclock.so</NativeFile>
@@ -36,9 +37,14 @@
     <NativeName>$(NativeFile.Replace('fiscalclock', 'fiscalclock_native'))</NativeName>
   </PropertyGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(NativeRuntimes)' == ''">
     <None Include="$(NativeDir)/$(NativeFile)" Link="$(NativeName)" CopyToOutputDirectory="PreserveNewest"
           Pack="true" PackagePath="runtimes/$(NETCoreSdkPortableRuntimeIdentifier)/native/$(NativeName)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(NativeRuntimes)' != ''">
+    <None Include="$(NativeRuntimes)/**" Pack="true" PackagePath="runtimes/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="../README.md" Pack="true" PackagePath="/" />
     <None Include="../../../LICENSE-MIT;../../../LICENSE-APACHE" Pack="true" PackagePath="/" />
   </ItemGroup>

@@ -78,3 +78,5 @@ wfail
 leanchecker
 nocapture
 TMPDIR
+nuget
+vcruntime

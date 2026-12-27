@@ -8,15 +8,29 @@ All computation happens in the fiscalclock Rust core, called through its [C ABI]
 
 ## Install
 
-The package is not on NuGet yet. To build it for the machine you are on, you need Rust 1.85 or later and the .NET 10 SDK. From a clone of the repository:
+The first release with this package is 0.6. From NuGet, once that release is there (as of 27 Dec 2026 it is not):
+
+```sh
+dotnet add package Fiscalclock
+```
+
+A release candidate needs `--prerelease` as well. Each [GitHub release](https://github.com/Karthik-beta/fiscalclock/releases) from 0.6 also carries the package as `Fiscalclock.<version>.nupkg`. Save it in a folder and add `--source <folder>` to the command. [Verify a release download](https://github.com/Karthik-beta/fiscalclock/blob/main/SECURITY.md#verify-a-release-download) explains how to check where it was built.
+
+It needs .NET 10 or later, and has no NuGet dependencies. It holds the native library for these platforms, and CI runs its tests on each:
+
+| Platform | Needs |
+| --- | --- |
+| Linux x86_64 and arm64 | glibc 2.34 or later, so not Alpine Linux, which uses musl |
+| macOS arm64 | |
+| Windows x86_64 | |
+
+To build it from source for the machine you are on, you need Rust 1.85 or later and the .NET 10 SDK. From a clone of the repository:
 
 ```sh
 cargo build --release --locked -p fiscalclock-ffi
 cd bindings/dotnet
 dotnet pack src --configuration Release --output packages
 ```
-
-It needs .NET 10 or later, and has no NuGet dependencies. CI tests it on Linux x86_64 and arm64 (glibc), macOS arm64 and Windows x86_64.
 
 ## Example
 
