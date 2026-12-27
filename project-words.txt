@@ -67,3 +67,7 @@ cbindgen
 libfiscalclock
 staticlib
 stdint
+leanprover
+zstd
+wfail
+leanchecker
