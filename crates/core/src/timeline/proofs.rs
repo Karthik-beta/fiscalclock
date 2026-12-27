@@ -3,6 +3,11 @@
 //! Kani proofs of the year boundaries and weeks in `timeline.rs` (ADR-0054). Run
 //! by `.github/workflows/kani.yml`. The properties are those of
 //! `spec/definition-v1.md`, for every rule that validation accepts.
+//!
+//! The harnesses marked `should_panic` are negative controls: each runs the
+//! assertions of the proof above it with one thing made wrong, and passes only
+//! if Kani finds an input for which an assertion fails. They show that the
+//! assumptions leave inputs to check and that the assertions can fail.
 
 use super::*;
 
@@ -117,10 +122,9 @@ fn anchor_targets_are_365_or_366_days_apart() {
 // A weekday falls once in any seven days in a row, so the weekday and the
 // distance together leave one possible date: the latest on or before the
 // target, the earliest on or after it, or the closest to it.
-#[kani::proof]
-fn pick_weekday_is_the_day_the_rule_describes() {
-    let (target, qualifying, rule) = (any_day(), any_weekday(), any_rule());
-    let picked = pick_weekday(target, qualifying, rule);
+fn check_pick(rule: Rule, applied: Rule) {
+    let (target, qualifying) = (any_day(), any_weekday());
+    let picked = pick_weekday(target, qualifying, applied);
     assert!(picked.weekday() == qualifying);
     let distance = target.days_until(picked);
     assert!(match rule {
@@ -128,6 +132,18 @@ fn pick_weekday_is_the_day_the_rule_describes() {
         Rule::First => (0..=6).contains(&distance),
         Rule::Nearest => (-3..=3).contains(&distance),
     });
+}
+
+#[kani::proof]
+fn pick_weekday_is_the_day_the_rule_describes() {
+    let rule = any_rule();
+    check_pick(rule, rule);
+}
+
+#[kani::proof]
+#[kani::should_panic]
+fn control_nearest_rounded_as_first() {
+    check_pick(Rule::Nearest, Rule::First);
 }
 
 #[kani::proof]
@@ -140,13 +156,24 @@ fn the_day_before_week_start_ends_a_week() {
 
 // With the targets 365 or 366 days apart, this gives every week-based year
 // 364 or 371 days.
+fn check_year_between_picks(rule: Rule, next_rule: Rule) {
+    let (target, qualifying) = (any_day(), any_weekday());
+    let next = target.add(if kani::any() { 365 } else { 366 });
+    let days = pick_weekday(target, qualifying, rule)
+        .days_until(pick_weekday(next, qualifying, next_rule));
+    assert!(matches!(days, 364 | 371));
+}
+
 #[kani::proof]
 fn picks_a_year_apart_are_364_or_371_days_apart() {
-    let (target, qualifying, rule) = (any_day(), any_weekday(), any_rule());
-    let next = target.add(if kani::any() { 365 } else { 366 });
-    let days =
-        pick_weekday(target, qualifying, rule).days_until(pick_weekday(next, qualifying, rule));
-    assert!(matches!(days, 364 | 371));
+    let rule = any_rule();
+    check_year_between_picks(rule, rule);
+}
+
+#[kani::proof]
+#[kani::should_panic]
+fn control_year_ends_rounded_by_different_rules() {
+    check_year_between_picks(Rule::Last, Rule::First);
 }
 
 // `search_key` always finds the year that contains the date, also when it
@@ -161,8 +188,9 @@ fn picks_a_year_apart_are_364_or_371_days_apart() {
 //
 // The proofs above show that the years meet and are not empty.
 
-#[kani::proof]
-fn search_key_finds_the_date_when_five_years_cover_it() {
+/// `hidden`, relative to `y`, is a year that `search_key` is told is empty, so
+/// that it searches as if that candidate were missing.
+fn check_search_key(hidden: Option<i32>) {
     let date = {
         let days: i32 = kani::any();
         kani::assume((0..=Date::MIN.days_until(Date::MAX)).contains(&days));
@@ -180,8 +208,26 @@ fn search_key_finds_the_date_when_five_years_cover_it() {
         let i = (k - (y - 2)) as usize;
         (starts[i], starts[i + 1])
     };
-    let (start, end) = bounds(search_key(bounds, date));
+    let seen = |k: i32| {
+        if hidden == Some(k - y) {
+            (Date::MAX, Date::MIN)
+        } else {
+            bounds(k)
+        }
+    };
+    let (start, end) = bounds(search_key(seen, date));
     assert!(start <= date && date < end);
+}
+
+#[kani::proof]
+fn search_key_finds_the_date_when_five_years_cover_it() {
+    check_search_key(None);
+}
+
+#[kani::proof]
+#[kani::should_panic]
+fn control_search_key_without_y_minus_2() {
+    check_search_key(Some(-2));
 }
 
 #[kani::proof]
@@ -253,10 +299,8 @@ fn week_1_starts_with_the_year_and_ends_before_the_next_week_start() {
 }
 
 // With week 1 above, this makes the weeks tile the year.
-#[kani::proof]
-fn later_weeks_follow_on_week_start_and_have_7_days_except_the_last() {
-    let (dates, week_start) = (any_year_dates(), any_weekday());
-    let fy = year_with_weeks(dates, week_start);
+fn check_later_weeks(week_start: Weekday, counted_from: Weekday) {
+    let fy = year_with_weeks(any_year_dates(), counted_from);
     let (w, weeks): (u32, u32) = (kani::any(), fy.count(Level::Week));
     kani::assume(2 <= w && w <= weeks);
     let (start, end) = fy.week_bounds(w);
@@ -271,13 +315,39 @@ fn later_weeks_follow_on_week_start_and_have_7_days_except_the_last() {
 }
 
 #[kani::proof]
-fn week_of_is_the_only_week_that_contains_the_date() {
+fn later_weeks_follow_on_week_start_and_have_7_days_except_the_last() {
+    let week_start = any_weekday();
+    check_later_weeks(week_start, week_start);
+}
+
+#[kani::proof]
+#[kani::should_panic]
+fn control_weeks_counted_from_the_wrong_weekday() {
+    let week_start = any_weekday();
+    check_later_weeks(week_start, week_start.plus(1));
+}
+
+/// `shift` moves the day that `week_of`, but not `week_bounds`, counts from.
+fn check_week_of(shift: i32) {
     let fy = year_with_weeks(any_year_dates(), any_weekday());
     let (date, w): (Date, u32) = (any_day(), kani::any());
     kani::assume(fy.start <= date && date < fy.end);
     kani::assume(1 <= w && w <= fy.count(Level::Week));
-    let found = fy.week_of(date);
+    let mut shifted = fy;
+    shifted.origin = fy.origin.add(shift);
+    let found = shifted.week_of(date);
     assert!(1 <= found && found <= fy.count(Level::Week));
     let (start, end) = fy.week_bounds(w);
     assert!((start <= date && date < end) == (w == found));
+}
+
+#[kani::proof]
+fn week_of_is_the_only_week_that_contains_the_date() {
+    check_week_of(0);
+}
+
+#[kani::proof]
+#[kani::should_panic]
+fn control_week_of_counts_from_a_day_late() {
+    check_week_of(1);
 }
