@@ -2,11 +2,21 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Lean (https://lean-lang.org/) checks the theorems about the calendar model in
 # formal/ (ADR-0054). The proofs are about that model, not about the Rust code.
+# The last steps test the Rust core against the model on random definitions and
+# dates: a small set on pull requests, a large one weekly and on demand.
 name: lean
 
 on:
   pull_request:
-    paths: ["formal/**", ".github/workflows/lean.yml"]
+    paths:
+      - "formal/**"
+      - ".github/workflows/lean.yml"
+      - "crates/core/src/calendar.rs"
+      - "crates/core/src/date.rs"
+      - "crates/core/src/definition.rs"
+      - "crates/core/src/timeline.rs"
+      - "crates/core/tests/lean_model.rs"
+      - "crates/core/tests/common/**"
   schedule:
     - cron: "43 3 * * 4"
   workflow_dispatch:
@@ -50,3 +60,17 @@ jobs:
       - name: Replay the proofs through the kernel
         working-directory: formal
         run: lake env leanchecker --verbose FiscalModel
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - name: Build the model's side of the comparison
+        working-directory: formal
+        run: lake build --wfail compare
+      - name: Compare the Rust core with the model
+        env:
+          CARGO_TERM_COLOR: always
+          LEAN_COMPARE_LARGE: ${{ github.event_name != 'pull_request' && '1' || '0' }}
+        run: |
+          LEAN_COMPARE_BIN="$GITHUB_WORKSPACE/formal/.lake/build/bin/compare" \
+            cargo test --release -p fiscalclock --locked --test lean_model -- --ignored --nocapture
