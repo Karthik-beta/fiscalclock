@@ -1,0 +1,21 @@
+{
+  "spec_version": 1,
+  "year": { "type": "fixed_date", "start": { "month": 4, "day": 1 } },
+  "week": { "starts_on": "monday", "numbering": "contains_start" },
+  "subdivision": { "type": "calendar_months", "month_start_day": 1, "quarters": [3, 3, 3, 3] },
+  "naming": {
+    "default": "by_end",
+    "schemes": {
+      "by_end": {
+        "year_number": "end",
+        "century_pivot": 2069,
+        "templates": { "year": "FY{yy}", "quarter": "FY{yy} Q{q}" }
+      },
+      "by_start": {
+        "year_number": "start",
+        "century_pivot": 2069,
+        "templates": { "year": "FY{yy}", "quarter": "FY{yy} Q{q}" }
+      }
+    }
+  }
+}
