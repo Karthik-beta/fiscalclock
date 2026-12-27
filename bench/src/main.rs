@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Times the JSON API calls that every binding makes and prints a Markdown table.
 //!
-//! Report-only: it has no thresholds and always exits 0 unless a call fails.
+//! It exits 0 unless a call fails; scripts/check_bench.py compares two builds.
 //! Run with `cargo run --release -p fiscalclock-bench`.
 
 use std::hint::black_box;
