@@ -22,6 +22,7 @@ The source of truth for behaviour is the [PDR](https://github.com/Karthik-beta/f
 | `bindings/js/` | The wasm-bindgen wrapper and TypeScript layer: conversion between JS types and the core's JSON API. | Calendar arithmetic or validation logic. |
 | `bench/` | The report-only benchmark of the core's JSON API that CI runs: a workspace member that depends only on the core. | Thresholds; a dependency of `crates/core`. |
 | `fuzz/` | The cargo-fuzz targets for the definition and label parsers, outside the Cargo workspace, and their CPU-hour log. | Expected values; a dependency of `crates/core`. |
+| `formal/` | The Lean model of the calendar, written from `spec/` alone, and the proofs about it ([ADR-0054](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0054-machine-checked-proofs)). | Anything taken from the Rust code; dependencies; `sorry` or new axioms. |
 | `cli/` | The command-line interface, crate `fiscalclock-cli` ([ADR-0044](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0044-command-line-interface-and-export-formats)). | Logic that is not also reachable through the core's JSON API. |
 | `spec/` | The normative definition format and API contract. | Implementation notes. |
 | `conformance/` | Shared vectors loaded by every test suite, their JSON Schema, and the independent generators. | Expected values produced by running fiscalclock. |
@@ -103,6 +104,7 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 | `crates/mcp/` | `rust mcp python js transcripts fuzz` |
 | `cli/` | `rust cli fuzz` |
 | `fuzz/` | `fuzz` |
+| `formal/` | `docs`; the proofs run only in CI (`lean.yml`) |
 | `bench/`, `deny.toml` | `rust python` |
 | `conformance/` | `rust cli mcp python js c transcripts evidence website` |
 | `bindings/python/` | `rust mcp python transcripts` |
