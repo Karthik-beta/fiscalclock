@@ -3,7 +3,7 @@
 # Miri (https://github.com/rust-lang/miri) runs the tests of the Python
 # binding's `unsafe` code that reads and writes Arrow data (ADR-0057), and fails
 # on undefined behaviour, a double free or a leak. It runs no Python, so it does
-# not cover capsule.rs, nor how pyarrow or Polars use the structs; the tests in
+# not cover capsule.rs, nor how pyarrow or Polars read the result; the tests in
 # bindings/python/tests/arrow/ do, without a memory checker.
 name: miri
 
