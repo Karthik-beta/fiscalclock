@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, javascript-typescript, python, rust]
+        language: [actions, csharp, javascript-typescript, python, rust]
         build-mode: [none]
         include:
           # CodeQL has no build-mode none for Go.

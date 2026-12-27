@@ -4,7 +4,8 @@
 # crates/core/src/date/proofs.rs (ADR-0040) and crates/core/src/timeline/proofs.rs
 # (ADR-0054).
 # The harnesses marked should_panic are negative controls: they pass only if Kani
-# finds the failure they contain. ASSURANCE.md lists what is proved.
+# finds the failure they contain. kani-controls.yml breaks the code under each
+# proof. ASSURANCE.md lists what is proved.
 # Kani does not run on Windows, so this workflow is where the proofs run.
 name: kani
 
@@ -22,6 +23,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: kani-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   kani:
     runs-on: ubuntu-24.04
@@ -35,6 +40,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Every proof has a negative control that fits the code
+        run: python3 -I scripts/kani_controls.py --check
       - name: Install Rust and Kani
         run: |
           rustup toolchain install stable --profile minimal --no-self-update

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COPYRIGHT = "SPDX-FileCopyrightText: The fiscalclock contributors"
 LICENSE = "SPDX-License-Identifier: MIT OR Apache-2.0"
 # REUSE-IgnoreEnd
-SLASH = (".rs", ".ts", ".mjs", ".js", ".go")
+SLASH = (".rs", ".ts", ".mjs", ".js", ".cs", ".go")
 BLOCK = (".css", ".c", ".h")
 HASH = (".py", ".pyi", ".sh")
 DASH = (".lean",)
