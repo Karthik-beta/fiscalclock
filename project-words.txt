@@ -59,6 +59,7 @@ glibc
 esac
 prerelease
 pkgid
+varchar
 cfgs
 Kani
 sboms
@@ -69,6 +70,9 @@ staticlib
 stdint
 dotnet
 csharp
+createdb
+createuser
+Postgres
 lakehouse
 runtimes
 Snowsight
