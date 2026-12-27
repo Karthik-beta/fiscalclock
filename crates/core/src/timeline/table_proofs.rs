@@ -113,3 +113,10 @@ fn listed_periods_tile_the_year() {
 fn period_of_is_the_only_listed_period_that_contains_the_date() {
     check_listed_periods(check_period_of);
 }
+
+#[kani::proof]
+#[kani::unwind(28)]
+#[kani::solver(kissat)]
+fn trial_period_of_listed_kissat() {
+    check_listed_periods(check_period_of);
+}

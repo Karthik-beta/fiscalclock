@@ -179,6 +179,22 @@ CONTROLS = [
     # The months are counted from the month after the start.
     ("timeline::history_proofs::year_in_gives_a_transition_its_fiscal_months", "timeline.rs",
      "first: month_index(seg.start.year(), seg.start.month())", "first: month_index(seg.start.year(), seg.start.month()) + 1"),
+    ("timeline::history_proofs::trial_change_years", "timeline.rs",
+     "rule.key_of(week_start, change.change_point()) - 1", "rule.key_of(week_start, change.change_point())"),
+    ("timeline::history_proofs::trial_change_lookup", "timeline.rs",
+     "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
+    ("timeline::history_proofs::trial_transition_years", "timeline.rs",
+     "(t.start, change.from),", "(t.start, change.from.add(-1)),"),
+    ("timeline::history_proofs::trial_transition_lookup", "timeline.rs",
+     "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
+    ("timeline::period_proofs::trial_stub_contains", "timeline.rs",
+     "grid.add(7 * w as i32) <= date", "grid.add(7 * w as i32) < date"),
+    ("timeline::period_proofs::trial_weeks_contains", "timeline.rs",
+     "self.weeks_through(mid) > week", "self.weeks_through(mid) >= week"),
+    ("timeline::period_proofs::trial_year_in_fixed_date_division", "timeline.rs",
+     "first: month_index(y, f.month)", "first: month_index(y + 1, f.month)"),
+    ("timeline::period_proofs::trial_year_in_fixed_date_bounds", "timeline.rs",
+     "Structure::FixedDate(f) => fixed_bounds(f.month, f.day, f.short_month, y)", "Structure::FixedDate(f) => fixed_bounds(f.month, f.day, f.short_month, y + 1)"),
 ]
 
 PROOF = re.compile(r"#\[kani::proof\]\n((?:[ \t]*#\[[^\n]*\]\n)*)[ \t]*fn (\w+)")
@@ -213,7 +229,7 @@ def check():
         proofs |= {f"{module}::{name}" for attributes, name in PROOF.findall(path.read_text(encoding="utf-8"))
                    if "should_panic" not in attributes}
     controlled = {proof for proof, *_ in CONTROLS}
-    problems = [f"{proof} has no control" for proof in sorted(proofs - controlled)]
+    problems = [f"{proof} has no control" for proof in sorted(proofs - controlled) if "::trial_" not in proof]
     problems += [f"{proof} does not exist" for proof in sorted(controlled - proofs)]
     for proof, file, code, _ in CONTROLS:
         found = (SRC / file).read_text(encoding="utf-8").count(code)

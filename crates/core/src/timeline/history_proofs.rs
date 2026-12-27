@@ -83,6 +83,10 @@ fn definition(structure: Structure, history: Vec<Change>, week_start: Weekday) -
 /// date: so every day from the first listed day of the first rule to the last
 /// of the last rule is in exactly one fiscal year.
 fn check_history<const N: usize>(transitions: [bool; N]) {
+    check_history_parts(transitions, true, true);
+}
+
+fn check_history_parts<const N: usize>(transitions: [bool; N], years: bool, lookup: bool) {
     let week_start = any_weekday();
     let top = any_table();
     let first_day = top.table_range().map(|(first, _)| first);
@@ -100,31 +104,34 @@ fn check_history<const N: usize>(transitions: [bool; N]) {
 
     let segments = timeline.segments();
     let count = segments.len();
-    assert!(Some(segments[0].start) == first_day);
-    assert!(Some(segments[count - 1].end) == last_end);
-    for i in 0..count {
-        let segment = &segments[i];
-        assert!(segment.first <= segment.last);
-        if i + 1 < count {
-            assert!(segment.end == segments[i + 1].start);
-            assert!(segment.last.0 + 1 == segments[i + 1].first.0);
+    if years {
+        assert!(Some(segments[0].start) == first_day);
+        assert!(Some(segments[count - 1].end) == last_end);
+        for i in 0..count {
+            let segment = &segments[i];
+            assert!(segment.first <= segment.last);
+            if i + 1 < count {
+                assert!(segment.end == segments[i + 1].start);
+                assert!(segment.last.0 + 1 == segments[i + 1].first.0);
+            }
+            // A segment has one or two years: a table lists two.
+            assert!(segment.last.0 - segment.first.0 <= 1);
+            let (first, last) = (
+                timeline.year_in(i, segment.first),
+                timeline.year_in(i, segment.last),
+            );
+            assert!(first.start == segment.start && first.start < first.end);
+            assert!(last.end == segment.end && last.start < last.end);
+            assert!(segment.first == segment.last || first.end == last.start);
         }
-        // A segment has one or two years: a table lists two.
-        assert!(segment.last.0 - segment.first.0 <= 1);
-        let (first, last) = (
-            timeline.year_in(i, segment.first),
-            timeline.year_in(i, segment.last),
-        );
-        assert!(first.start == segment.start && first.start < first.end);
-        assert!(last.end == segment.end && last.start < last.end);
-        assert!(segment.first == segment.last || first.end == last.start);
     }
-
-    let date = any_day();
-    let covered = segments[0].start <= date && date < segments[count - 1].end;
-    match timeline.year_at(date) {
-        Some(fy) => assert!(covered && fy.start <= date && date < fy.end),
-        None => assert!(!covered),
+    if lookup {
+        let date = any_day();
+        let covered = segments[0].start <= date && date < segments[count - 1].end;
+        match timeline.year_at(date) {
+            Some(fy) => assert!(covered && fy.start <= date && date < fy.end),
+            None => assert!(!covered),
+        }
     }
     // Their destructors have nothing to do with the property.
     core::mem::forget((timeline, def));
@@ -188,6 +195,10 @@ fn check_supported_years(rule: Structure) {
 #[kani::proof]
 #[kani::unwind(12)]
 fn a_fixed_date_rule_has_every_supported_year() {
+    check_fixed_date_years();
+}
+
+fn check_fixed_date_years() {
     let (month, day, short_month) = any_fixed_start();
     check_supported_years(Structure::FixedDate(FixedDate {
         month,
@@ -201,6 +212,10 @@ fn a_fixed_date_rule_has_every_supported_year() {
 #[kani::proof]
 #[kani::unwind(12)]
 fn a_week_based_rule_has_every_supported_year() {
+    check_week_based_years();
+}
+
+fn check_week_based_years() {
     check_supported_years(Structure::WeekBased(WeekBased {
         edge: any_edge(),
         month: any_month(),
@@ -240,4 +255,51 @@ fn year_in_gives_a_transition_its_fiscal_months() {
     assert!((fy.start, fy.end) == (start, from));
     assert!(fy.start == month_start(d, None, first));
     assert!(fy.end == month_start(d, None, first + months));
+}
+
+// Trials: the two halves of the history proofs, and another solver.
+
+#[kani::proof]
+#[kani::unwind(12)]
+fn trial_change_years() {
+    check_history_parts([false], true, false);
+}
+
+#[kani::proof]
+#[kani::unwind(12)]
+fn trial_change_lookup() {
+    check_history_parts([false], false, true);
+}
+
+#[kani::proof]
+#[kani::unwind(12)]
+fn trial_transition_years() {
+    check_history_parts([true], true, false);
+}
+
+#[kani::proof]
+#[kani::unwind(12)]
+fn trial_transition_lookup() {
+    check_history_parts([true], false, true);
+}
+
+#[kani::proof]
+#[kani::unwind(12)]
+#[kani::solver(kissat)]
+fn trial_change_kissat() {
+    check_history([false]);
+}
+
+#[kani::proof]
+#[kani::unwind(12)]
+#[kani::solver(kissat)]
+fn trial_fixed_date_supported_kissat() {
+    check_fixed_date_years();
+}
+
+#[kani::proof]
+#[kani::unwind(12)]
+#[kani::solver(kissat)]
+fn trial_week_based_supported_kissat() {
+    check_week_based_years();
 }

@@ -165,6 +165,10 @@ fn every_date_is_within_its_calendar_month() {
 // proofs above show for every date and month, not a condition on the input.
 #[kani::proof]
 fn period_of_is_the_fiscal_month_that_contains_the_date() {
+    check_period_of_months();
+}
+
+fn check_period_of_months() {
     let date = any_day();
     any_year_of_months((any_day(), any_day()), |fy, first, n| {
         let Division::Months {
@@ -503,4 +507,51 @@ fn trial_weeks_period_of_kissat() {
 #[kani::unwind(15)]
 fn trial_weeks_contains() {
     check_week_pattern(check_period_of_contains);
+}
+
+/// The one year that `year_in` makes of a `fixed_date` rule, to check in parts.
+fn with_fixed_date_year(check: impl Fn(&FiscalYear<'_>, (i32, u32, u32, Option<ShortMonth>))) {
+    let (month, day, short_month) = any_fixed_start();
+    let y = any_year();
+    let rule = Structure::FixedDate(FixedDate {
+        month,
+        day,
+        short_month,
+        quarters: Vec::new(),
+        special_periods: 0,
+    });
+    let timeline = one_year_of_rule(rule, y, Weekday::Monday);
+    check(&timeline.year_in(0, Key(0)), (y, month, day, short_month));
+    core::mem::forget(timeline);
+}
+
+#[kani::proof]
+#[kani::unwind(14)]
+fn trial_year_in_fixed_date_division() {
+    with_fixed_date_year(|fy, (y, month, day, short_month)| {
+        let Division::Months {
+            first,
+            day: d,
+            short_month: s,
+        } = fy.division
+        else {
+            panic!("not fiscal months");
+        };
+        assert!((first, d, s) == (month_index(y, month), day, short_month));
+        assert!(first + 12 == month_index(y + 1, month));
+    });
+}
+
+#[kani::proof]
+#[kani::unwind(14)]
+fn trial_year_in_fixed_date_bounds() {
+    with_fixed_date_year(|fy, (y, month, day, short_month)| {
+        assert!((fy.start, fy.end) == fixed_bounds(month, day, short_month, y));
+    });
+}
+
+#[kani::proof]
+#[kani::solver(kissat)]
+fn trial_period_of_fiscal_month_kissat() {
+    check_period_of_months();
 }
