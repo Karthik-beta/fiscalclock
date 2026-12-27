@@ -368,7 +368,7 @@ def Calendar.locateYear (c : Calendar) (n : Int) : Option Int :=
   match c.year with
   | .rule block => some ((Definition.mk block c.startsOn).locateYear n)
   | .table [] => none
-  | .table (a :: r) => (findPiece n a r).map fun k => (k : Int)
+  | .table (a :: r) => (findPiece n a r).map Int.ofNat
 
 /-- The fiscal year, regular period and week of day `n`, or `none` where the spec says
 `OUT_OF_RANGE`. -/

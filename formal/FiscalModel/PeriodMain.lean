@@ -377,7 +377,7 @@ theorem locateYear_sound (c : Calendar) (h : c.BlockValid) {n y : Int}
     obtain ⟨k, hk, ek⟩ := Option.map_eq_some_iff.1 hl
     subst ek
     obtain ⟨i, hi, ci⟩ := findPiece_sound hk
-    simp only [Calendar.yearBounds, e, tableYear, Int.toNat_natCast, hi, Option.getD_some]
+    simp only [Calendar.yearBounds, e, tableYear, Int.ofNat_eq_natCast, Int.toNat_natCast, hi, Option.getD_some]
     exact ci
 
 theorem locateYear_complete (c : Calendar) (h : c.BlockValid) {n y : Int} (py : c.Produces y)
@@ -396,7 +396,7 @@ theorem locateYear_complete (c : Calendar) (h : c.BlockValid) {n y : Int} (py : 
     simp only [Calendar.yearBounds, e] at hc
     simp only [Calendar.locateYear, e,
       findPiece_eq hi (tableYear_piece (y := y) (by omega)) hc, Option.map_some,
-      Option.some.injEq]
+      Option.some.injEq, Int.ofNat_eq_natCast]
     omega
 
 /-- `locate` returns year `y`, period `k` and week `w` exactly when `y` is a supported fiscal

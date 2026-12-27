@@ -12,7 +12,7 @@ namespace FiscalModel
 def Calendar.candidates (c : Calendar) : List Int :=
   match c.year with
   | .rule _ => (List.range 10003).map fun i => (i : Int) - 1
-  | .table b => (List.range b.length).map fun i => (i : Int)
+  | .table b => (List.range b.length).map Int.ofNat
 
 theorem mem_candidates (c : Calendar) (h : c.BlockValid) {y : Int} (py : c.Produces y)
     (hy : (dayNumber 1 1 2 ≤ (c.yearBounds y).start ∧
@@ -34,7 +34,7 @@ theorem mem_candidates (c : Calendar) (h : c.BlockValid) {y : Int} (py : c.Produ
   | table b =>
     simp only [Calendar.Produces, e] at py
     simp only [Calendar.candidates, e]
-    exact List.mem_map.2 ⟨y.toNat, List.mem_range.2 (by omega), by omega⟩
+    exact List.mem_map.2 ⟨y.toNat, List.mem_range.2 (by omega), Int.toNat_of_nonneg py.1⟩
 
 def decideAll (l : List Int) (G Q : Int → Prop) [DecidablePred G] [DecidablePred Q]
     (hG : ∀ y, G y → y ∈ l) : Decidable (∀ y, G y → Q y) :=
