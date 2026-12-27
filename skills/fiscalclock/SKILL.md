@@ -5,7 +5,7 @@ description: Compute fiscal years, quarters, periods and weeks (fixed-date, 4-4-
 
 # Use fiscalclock from a coding agent
 
-This guide is for a coding agent working in a project that uses fiscalclock, and for the person checking its work. It describes fiscalclock 0.4.0. It is also an [Agent Skill](https://github.com/Karthik-beta/fiscalclock/blob/main/skills/fiscalclock/SKILL.md): `npx skills add Karthik-beta/fiscalclock` installs it.
+This guide is for a coding agent working in a project that uses fiscalclock, and for the person checking its work. It describes fiscalclock 0.5.0. It is also an [Agent Skill](https://github.com/Karthik-beta/fiscalclock/blob/main/skills/fiscalclock/SKILL.md): `npx skills add Karthik-beta/fiscalclock` installs it.
 
 fiscalclock computes fiscal calendars from a JSON definition. One Rust core backs the Rust crate, the Python package and the npm package, and all three return the same JSON for the same input.
 
@@ -15,12 +15,15 @@ fiscalclock computes fiscal calendars from a JSON definition. One Rust core back
 - Node.js 22 or later, or a browser: `npm install fiscalclock`
 - Rust 1.85 or later: `cargo add fiscalclock`
 
+The Python and npm packages also include an [MCP server](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/mcp.md), for an agent that looks up dates without writing code.
+
 ## 1. Get the definition, never guess it
 
 There are no built-in or named calendars. A company's name, industry or country does not tell you its calendar.
 
 - Look for a definition already in the project.
 - Otherwise ask the user for the organisation's own statement of its calendar (an annual report, a filing, a finance policy), or find one and cite it. Record the source next to the definition.
+- If you have only the organisation's year ends, `infer` lists the definitions that fit them and the fields they leave open. Its candidates are a starting point to check against a source, not an answer.
 - If the source does not settle a choice, ask. The format gives organisation-specific choices no defaults, such as `naming.schemes.<name>.year_number` (does "FY2024" mean the year that starts or ends in 2024?) and, for week-based years, `subdivision.extra_week`.
 - Do not copy an example definition as the organisation's calendar. The two below are illustrative.
 
@@ -100,7 +103,7 @@ subdivision.extra_week EXTRA_WEEK_MISSING
 
 ## 3. Confirm it with the user
 
-A valid definition can still describe the wrong calendar. Before you rely on it, show the user real dates computed from it and ask them to compare these with the organisation's published period end dates. Include a year with 53 weeks if the calendar has them.
+A valid definition can still describe the wrong calendar. Before you rely on it, show the user real dates computed from it and ask them to compare these with the organisation's published period end dates. Include a year with 53 weeks if the calendar has them. `cal.describe()` also gives the whole definition as one paragraph of English, in `description`, for the user to confirm.
 
 ```python
 from pathlib import Path

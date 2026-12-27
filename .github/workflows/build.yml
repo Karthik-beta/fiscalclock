@@ -459,6 +459,9 @@ jobs:
           sparse-checkout: |
             scripts
             .github/requirements
+            crates/core
+            cli
+            bindings
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artefacts
@@ -466,6 +469,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.10"
+      - name: Every package has all its files and its whole README
+        run: python -I scripts/check_packages.py artefacts
       # Each install below names the file it installs: pip download picks the
       # wheel for this platform from the local artefacts, and nothing comes
       # from an index except the hash-locked build backend.
