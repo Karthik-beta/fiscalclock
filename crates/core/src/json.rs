@@ -447,12 +447,10 @@ fn arg_index(a: &Map<String, Value>, name: &str, level: Level) -> Result<Option<
 
 /// One row of `check`. The paths of its errors are relative to the row.
 fn arg_row(row: &Value) -> Result<CheckRow<'_>, Error> {
+    let invalid =
+        |path: &str, message: &str| Err(Error::new(ErrorCode::InvalidArgument, path, message));
     let Value::Object(r) = row else {
-        return Err(Error::new(
-            ErrorCode::InvalidArgument,
-            "",
-            "a row must be an object",
-        ));
+        return invalid("", "a row must be an object");
     };
     let given = |name: &str| r.get(name).is_some_and(|v| !v.is_null());
     let name = match (given("label"), given("level")) {
@@ -474,18 +472,13 @@ fn arg_row(row: &Value) -> Result<CheckRow<'_>, Error> {
             }
         }
         (true, true) => {
-            return Err(Error::new(
-                ErrorCode::InvalidArgument,
+            return invalid(
                 "label",
                 "a row names its period by label or by level, not both",
-            ));
+            );
         }
         (false, false) => {
-            return Err(Error::new(
-                ErrorCode::InvalidArgument,
-                "",
-                "a row needs a label, or a level and year",
-            ));
+            return invalid("", "a row needs a label, or a level and year");
         }
     };
     Ok(CheckRow {
