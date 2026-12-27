@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+version: 2
+
+models:
+  - name: fiscalclock_dates
+    description: >
+      One row per civil date of one calendar, as fiscalclock's `dimension`
+      operation returns it. The columns are described in spec/api-v1.md.
+    columns:
+      - name: date
+        description: The civil date. Unique.
+        data_tests: [not_null, unique]
+      - name: calendar_id
+        description: Identifies the definition that made the row.
+        data_tests: [not_null]
+      - name: fiscal_year
+        data_tests: [not_null]
+      - name: day_of_year
+        data_tests: [not_null]
+      - name: year_start
+        data_tests: [not_null]
+      - name: year_last_day
+        data_tests: [not_null]
+      - name: year_has_extra_week
+        description: True on every day of a fiscal year that has an extra week.
+        data_tests: [not_null]
