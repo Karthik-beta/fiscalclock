@@ -54,16 +54,19 @@ jobs:
           HARNESSES: ${{ inputs.harnesses }}
           LIMIT: ${{ inputs.timeout }}
         run: |
-          # Below the runner's memory, so that a proof that needs more fails
-          # by itself and the runner survives.
-          ulimit -v 13500000
+          # Swap for proofs that need more than the runner's memory, and a limit
+          # below the two together, so that the runner survives.
+          df -h / /mnt; free -g
+          sudo fallocate -l 32G /trial-swap && sudo chmod 600 /trial-swap
+          sudo mkswap /trial-swap > /dev/null && sudo swapon /trial-swap || true
+          total=$(free -k | awk '/^Mem|^Swap/ {t += $2} END {print t}')
+          ulimit -v $((total - 3000000))
           cargo kani -p fiscalclock --only-codegen > /dev/null
           for h in $HARNESSES; do
             echo "=== $h"
             /usr/bin/time -f "=== $h: %e s, %M KB" -o "$RUNNER_TEMP/time" \
-              cargo kani -p fiscalclock --exact --harness "$h" --output-format=old \
+              cargo kani -p fiscalclock --exact --harness "$h" --output-format=terse \
               -Z unstable-options --harness-timeout "$LIMIT" > "$RUNNER_TEMP/out" 2>&1 && r=PROVED || r=FAILED
-            grep -aE ": FAILURE|size of program|variables|^Runtime|VERIFICATION|timed out|[Mm]emory|^error" "$RUNNER_TEMP/out" | tail -25
-            [ $r = PROVED ] || tail -4 "$RUNNER_TEMP/out"
+            grep -aE "Failed Checks|^ File|VERIFICATION:-|Verification Time|CBMC|unwinding|memory|^error" "$RUNNER_TEMP/out" || tail -30 "$RUNNER_TEMP/out"
             echo "::notice::$r $(tail -1 "$RUNNER_TEMP/time")"
           done

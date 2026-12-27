@@ -138,37 +138,37 @@ fn check_history_parts<const N: usize>(transitions: [bool; N], years: bool, look
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(6)]
 fn years_tile_time_across_a_change_of_rule() {
     check_history([false]);
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(6)]
 fn years_tile_time_across_a_transition() {
     check_history([true]);
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(7)]
 fn years_tile_time_across_two_changes_of_rule() {
     check_history([false, false]);
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(7)]
 fn years_tile_time_across_a_change_of_rule_and_then_a_transition() {
     check_history([false, true]);
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(7)]
 fn years_tile_time_across_a_transition_and_then_a_change_of_rule() {
     check_history([true, false]);
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(7)]
 fn years_tile_time_across_two_transitions() {
     check_history([true, true]);
 }
@@ -260,31 +260,31 @@ fn year_in_gives_a_transition_its_fiscal_months() {
 // Trials: the two halves of the history proofs, and another solver.
 
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(6)]
 fn trial_change_years() {
     check_history_parts([false], true, false);
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(6)]
 fn trial_change_lookup() {
     check_history_parts([false], false, true);
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(6)]
 fn trial_transition_years() {
     check_history_parts([true], true, false);
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(6)]
 fn trial_transition_lookup() {
     check_history_parts([true], false, true);
 }
 
 #[kani::proof]
-#[kani::unwind(12)]
+#[kani::unwind(6)]
 #[kani::solver(kissat)]
 fn trial_change_kissat() {
     check_history([false]);
