@@ -1,5 +1,5 @@
 {
-  "last_reviewed": "2026-12-09",
+  "last_reviewed": "2026-12-27",
   "cspell_ignore": [
     "Sakura",
     "Akaunting",
@@ -1366,6 +1366,126 @@
       "method": "fetched page",
       "status": "verified",
       "verified_on": "2026-11-21"
+    },
+    {
+      "id": "E094",
+      "topic": "libraries",
+      "claim": "pandas FY5253Quarter sets the end month, the quarter with the extra week and the nearest or last rule",
+      "source_label": "pandas documentation",
+      "source_url": "https://pandas.pydata.org/docs/reference/api/pandas.tseries.offsets.FY5253Quarter.html",
+      "quote": [
+        "The month in which fiscal years end",
+        "The quarter number that has the leap or 14 week when needed.",
+        "\"nearest\" means year end is weekday closest to last day of month in year.",
+        "year_has_extra_week",
+        "get_weeks"
+      ],
+      "evidence": "\"The month in which fiscal years end\"; \"The quarter number that has the leap or 14 week when needed.\"; \"\"nearest\" means year end is weekday closest to last day of month in year.\"; \"year_has_extra_week\"; \"get_weeks\"",
+      "check": null,
+      "method": "fetched page",
+      "status": "verified",
+      "verified_on": "2026-12-27"
+    },
+    {
+      "id": "E095",
+      "topic": "libraries",
+      "claim": "fiscalyear keeps its calendar in module-level variables",
+      "source_label": "fiscalyear source",
+      "source_url": "https://raw.githubusercontent.com/adamjstewart/fiscalyear/main/fiscalyear/__init__.py",
+      "quote": [
+        "START_YEAR = \"previous\"",
+        "START_MONTH = 10",
+        "START_DAY = 1",
+        "def setup_fiscal_calendar(",
+        "global START_YEAR, START_MONTH, START_DAY"
+      ],
+      "evidence": "\"START_YEAR = \"previous\"\"; \"START_MONTH = 10\"; \"START_DAY = 1\"; \"def setup_fiscal_calendar(\"; \"global START_YEAR, START_MONTH, START_DAY\"",
+      "check": null,
+      "method": "fetched page",
+      "status": "verified",
+      "verified_on": "2026-12-27"
+    },
+    {
+      "id": "E096",
+      "topic": "libraries",
+      "claim": "fiscalyear extends Python's datetime",
+      "source_label": "PyPI",
+      "source_url": "https://pypi.org/project/fiscalyear/",
+      "fetch_url": "https://pypi.org/pypi/fiscalyear/json",
+      "quote": "It is designed as an extension of the built-in",
+      "evidence": "\"It is designed as an extension of the built-in\"",
+      "check": null,
+      "method": "fetched page",
+      "status": "verified",
+      "verified_on": "2026-12-27"
+    },
+    {
+      "id": "E097",
+      "topic": "libraries",
+      "claim": "dbt-date's get_fiscal_periods builds a 4-5-4 calendar, and the package is no longer supported",
+      "source_label": "dbt-date README",
+      "source_url": "https://github.com/calogica/dbt-date",
+      "quote": [
+        "Returns a query to build a fiscal period calendar based on the 4-5-4 week retail period concept.",
+        "This package is no longer actively supported."
+      ],
+      "evidence": "\"Returns a query to build a fiscal period calendar based on the 4-5-4 week retail period concept.\"; \"This package is no longer actively supported.\"",
+      "check": null,
+      "method": "fetched page",
+      "status": "verified",
+      "verified_on": "2026-12-27"
+    },
+    {
+      "id": "E098",
+      "topic": "libraries",
+      "claim": "retail-calendar generates 4-5-4 and 4-4-5 calendars and by default leaves week 53 out of every month",
+      "source_label": "npm registry",
+      "source_url": "https://www.npmjs.com/package/retail-calendar",
+      "fetch_url": "https://registry.npmjs.org/retail-calendar",
+      "quote": [
+        "including NRF 4-5-4 calendar, 4-4-5 calendar or Gregorian calendar.",
+        "LAST week of year is \"dropped\" for 53-week years. This is the default behavior."
+      ],
+      "evidence": "\"including NRF 4-5-4 calendar, 4-4-5 calendar or Gregorian calendar.\"; \"LAST week of year is \"dropped\" for 53-week years. This is the default behavior.\"",
+      "check": null,
+      "method": "fetched page",
+      "status": "verified",
+      "verified_on": "2026-12-27"
+    },
+    {
+      "id": "E099",
+      "topic": "libraries",
+      "claim": "ThreeTen-Extra builds Java accounting calendars with a chosen end weekday, month-end rule and leap-week month",
+      "source_label": "ThreeTen-Extra Javadoc",
+      "source_url": "https://www.threeten.org/threeten-extra/apidocs/org.threeten.extra/org/threeten/extra/chrono/AccountingChronologyBuilder.html",
+      "quote": [
+        "Sets the day-of-week on which a given Accounting calendar year ends.",
+        "Sets the Gregorian/ISO month-end which a given Accounting calendar year ends nearest to.",
+        "Sets the month in which the leap-week occurs."
+      ],
+      "evidence": "\"Sets the day-of-week on which a given Accounting calendar year ends.\"; \"Sets the Gregorian/ISO month-end which a given Accounting calendar year ends nearest to.\"; \"Sets the month in which the leap-week occurs.\"",
+      "check": null,
+      "method": "fetched page",
+      "status": "verified",
+      "verified_on": "2026-12-27"
+    },
+    {
+      "id": "E100",
+      "topic": "libraries",
+      "claim": "Power BI's calendar-based time intelligence is a preview that works on calendars mapped to a date table's columns, including retail patterns",
+      "source_label": "Microsoft Learn",
+      "source_url": "https://learn.microsoft.com/en-us/power-bi/transform-model/desktop-time-intelligence",
+      "quote": [
+        "calendar-based time intelligence (preview)",
+        "On the Date table, we defined calendars with these mappings",
+        "Retail (445, 454, 544 patterns)",
+        "Calendar-based time intelligence makes no assumptions about the underlying dates."
+      ],
+      "evidence": "\"calendar-based time intelligence (preview)\"; \"On the Date table, we defined calendars with these mappings\"; \"Retail (445, 454, 544 patterns)\"; \"Calendar-based time intelligence makes no assumptions about the underlying dates.\"",
+      "check": null,
+      "method": "fetched page",
+      "status": "verified",
+      "verified_on": "2026-12-27"
     }
   ]
 }

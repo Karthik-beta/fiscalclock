@@ -14,7 +14,8 @@ tags, decoding entities, applying Unicode NFKC, mapping curly quotes to
 straight quotes and collapsing whitespace. The normalisation is used for
 comparison only; the register keeps the quote as the source prints it.
 
-Exit status is 1 when any quote is NOT FOUND or claims.json is malformed.
+Exit status is 1 when any quote is NOT FOUND, claims.json is malformed, or the
+website's comparison page links to a page that no claim cites.
 FETCH FAILED (a network error, or a host that refuses automated clients) is
 reported but does not fail the run, because it says nothing about the quote.
 """
@@ -39,6 +40,8 @@ USER_AGENT = "fiscalclock-evidence-check (+https://github.com/Karthik-beta/fisca
 HERE = Path(__file__).resolve().parent
 CLAIMS = HERE / "claims.json"
 CHECKS_README = HERE.parent / "verification" / "README.md"
+COMPARISON = HERE.parents[1] / "website" / "src" / "content" / "docs" / "start-here" / "compared.mdx"
+OWN_LINKS = "https://github.com/Karthik-beta/"
 STATUSES = {"verified", "quote corrected", "fetch failed", "unverified"}
 METHODS = {"fetched page", "script check", "filing", "secondary"}
 LAYOUTS = {"claims", "checks", "open"}
@@ -257,6 +260,13 @@ def validate(register) -> list[str]:
     return problems
 
 
+def unregistered_links(claims, page: str) -> list[str]:
+    """The comparison page's links to other projects that no claim cites."""
+    cited = {c.get("source_url") for c in claims if isinstance(c, dict)}
+    links = re.findall(r"\]\((https?://[^)\s]+)\)", page)
+    return sorted({u for u in links if not u.startswith(OWN_LINKS) and u not in cited})
+
+
 def not_fetched_reason(url: str) -> str:
     host = urllib.parse.urlsplit(url).hostname or ""
     for domain, reason in NOT_FETCHED.items():
@@ -279,6 +289,9 @@ def main() -> int:
 
     register = json.loads(args.claims.read_text(encoding="utf-8"))
     problems = validate(register)
+    cited = register.get("claims", []) if isinstance(register, dict) else []
+    problems += [f"{COMPARISON.name}: no claim cites {url}"
+                 for url in unregistered_links(cited, COMPARISON.read_text(encoding="utf-8"))]
     for problem in problems:
         print(f"[INVALID] {problem}")
     claims = register.get("claims", []) if isinstance(register, dict) else []

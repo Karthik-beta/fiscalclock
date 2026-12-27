@@ -3,7 +3,7 @@ title: Compared with other tools
 description: When to use fiscalclock and when pandas FY5253 offsets, dbt-date, the fiscalyear package or Power BI fit better, with the source for each point.
 ---
 
-Other tools handle parts of fiscal calendar work, and for some jobs one of them is the simpler choice. This page compares fiscalclock with the ones people ask about most. Facts about other tools were checked on 8 Dec 2026 against the linked pages unless the row says otherwise; the [Analysis](https://github.com/Karthik-beta/fiscalclock/wiki/Analysis) page on the wiki surveys more of them.
+Other tools handle parts of fiscal calendar work, and for some jobs one of them is the simpler choice. This page compares fiscalclock with the ones people ask about most. What it says about another tool was read on the linked page on 27 Dec 2026; a [script](https://github.com/Karthik-beta/fiscalclock/blob/main/research/evidence/README.md) rechecks the quoted passages every week. The [Analysis](https://github.com/Karthik-beta/fiscalclock/wiki/Analysis) page on the wiki surveys more tools.
 
 ## What fiscalclock does differently
 
@@ -22,21 +22,38 @@ pandas has date offsets for 52/53-week years. [`FY5253Quarter`](https://pandas.p
 
 ## dbt-date
 
-[dbt-date](https://github.com/calogica/dbt-date) is a package of dbt macros. Its `get_fiscal_periods(dates, year_end_month, week_start_day, shift_year=1)` macro "Returns a query to build a fiscal period calendar based on the 4-5-4 week retail period concept". As of 8 Dec 2026, its README begins: "Note: This package is no longer actively supported."
+[dbt-date](https://github.com/calogica/dbt-date) is a package of dbt macros. Its `get_fiscal_periods` macro "Returns a query to build a fiscal period calendar based on the 4-5-4 week retail period concept." Its README says: "This package is no longer actively supported."
 
 - **Use dbt-date** when your warehouse models already depend on it and a 4-5-4 retail calendar is what you need.
-- **Use fiscalclock** to build the date table for any of your calendars, then load it into the warehouse: `dimension_csv` writes CSV that most databases import ([Date dimension](/guides/date-dimension/)).
+- **Use fiscalclock** to build the date table for any of your calendars, then load it into the warehouse ([Date tables in DuckDB, Postgres and Snowflake](/guides/date-tables-sql/); [moving from dbt-date](/guides/moving-from/#dbt-date)).
 
 ## The fiscalyear package
 
-[fiscalyear](https://github.com/adamjstewart/fiscalyear) extends Python's `datetime` with fiscal years, quarters, months and days for years that start on a fixed date. Its settings are module-level variables (`START_YEAR`, `START_MONTH` and `START_DAY`) that `setup_fiscal_calendar` changes, so one process works with one calendar at a time. Its source has no week-based years. As of 8 Dec 2026 its latest release on [PyPI](https://pypi.org/project/fiscalyear/) is 0.4.0, uploaded on 17 Feb 2022.
+[fiscalyear](https://pypi.org/project/fiscalyear/) is designed as an extension of Python's `datetime`. You set where the year starts, and the setting is held in the module-level variables `START_YEAR`, `START_MONTH` and `START_DAY`, which [`setup_fiscal_calendar`](https://raw.githubusercontent.com/adamjstewart/fiscalyear/main/fiscalyear/__init__.py) changes. So one process works with one calendar at a time.
 
 - **Use fiscalyear** for a small script with one fixed-date calendar.
-- **Use fiscalclock** for 52/53-week years, several calendars in one program, or labels in your organisation's own format.
+- **Use fiscalclock** for 52/53-week years, several calendars in one program, or labels in your organisation's own format ([moving from fiscalyear](/guides/from-fiscalyear/)).
+
+## retail-calendar (JavaScript)
+
+[retail-calendar](https://www.npmjs.com/package/retail-calendar) generates retail calendars "including NRF 4-5-4 calendar, 4-4-5 calendar or Gregorian calendar." Its README says that in a 53-week year the last week is left out of every month by default.
+
+- **Use retail-calendar** when that is how your organisation treats week 53: fiscalclock always puts the week in a period.
+- **Use fiscalclock** when you need labels, fixed-date years, or the same answers outside JavaScript.
+
+## ThreeTen-Extra (Java)
+
+ThreeTen-Extra's [`AccountingChronologyBuilder`](https://www.threeten.org/threeten-extra/apidocs/org.threeten.extra/org/threeten/extra/chrono/AccountingChronologyBuilder.html) builds Java calendar systems from the weekday a year ends on, a month-end rule and the month that gets the leap week.
+
+- **Use ThreeTen-Extra** in a Java program. fiscalclock has no Java package; the [Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap) plans one for 0.8.
+- **Use fiscalclock** when the same calendar must give the same answers in Rust, Python and JavaScript.
 
 ## Power BI
 
-As of 31 Oct 2026 the [Analysis](https://github.com/Karthik-beta/fiscalclock/wiki/Analysis#the-existing-landscape) page records that Power BI's calendar-based time intelligence, a preview feature announced in September 2025, works with retail calendars such as 4-4-5, but needs a date table built elsewhere. fiscalclock can build that table: download a ready-made one from [Calendar tables](/calendars/tables/), download any year of your own definition from the [playground](/playground/), or write it with `dimension_csv`.
+Power BI's [calendar-based time intelligence](https://learn.microsoft.com/en-us/power-bi/transform-model/desktop-time-intelligence), a preview feature, works on calendars that you map to the columns of a date table, including 4-4-5, 4-5-4 and 5-4-4 retail patterns.
+
+- **Use Power BI** for measures such as year-to-date and comparisons with last year. fiscalclock does not compute measures.
+- **Use fiscalclock** to build the date table that they read: download a ready-made one from [Calendar tables](/calendars/tables/), download any year of your own definition from the [playground](/playground/), or write it with `dimension_csv`.
 
 ## Something missing?
 
