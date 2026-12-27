@@ -9,8 +9,8 @@ fiscalclock is a library. It takes a calendar definition (JSON), dates, labels a
 So the security requirements are:
 
 1. **Availability.** No input makes a call panic, hang, recurse without bound or allocate without bound. Every failure is an error object with a code from [spec/api-v1.md](spec/api-v1.md).
-2. **Integrity of results.** A valid input gives the result the specification defines, the same in Rust, Python and JavaScript; an input with more than one reading is an error, never a guess.
-3. **Integrity of the packages.** What users install from crates.io, PyPI and npm is what this repository's reviewed source built.
+2. **Integrity of results.** A valid input gives the result the specification defines, the same in Rust, Python, JavaScript, C and .NET; an input with more than one reading is an error, never a guess.
+3. **Integrity of the packages.** What users install from crates.io, PyPI, npm and GitHub releases, and from NuGet once it is set up, is what this repository's reviewed source built.
 4. **The documentation site** at <https://fiscalclock.karthik.nz> runs no script it did not ship, even when a playground URL carries a crafted definition.
 
 ## Threat model
@@ -27,8 +27,8 @@ Out of scope: an attacker who controls the process that calls fiscalclock, and w
 ## Trust boundaries
 
 1. **The public API.** Every argument crossing into the core through `fiscalclock::json` or the typed API is untrusted. The core validates it before computing anything.
-2. **The bindings.** The Python and JavaScript bindings convert host-language values to the core's JSON API and return its JSON unchanged (design rule 9). They hold no calendar logic, so they cannot bypass validation. They reject timestamps and other non-civil date types with `TIMESTAMP_REJECTED` (design rule 4).
-3. **The build and release pipeline.** Source on `main` → GitHub Actions → crates.io, PyPI, npm and GitHub releases. Only reviewed, CI-passing commits reach `main`, and only the maintainer can create release tags.
+2. **The bindings.** The Python, JavaScript and .NET bindings convert host-language values to the core's JSON API and return its JSON unchanged (design rule 9). They hold no calendar logic, so they cannot bypass validation. They reject timestamps and other non-civil date types (design rule 4): with `TIMESTAMP_REJECTED` in Python and JavaScript, and at compile time in .NET.
+3. **The build and release pipeline.** Source on `main` → GitHub Actions → crates.io, PyPI, npm, GitHub releases and, once it is set up, NuGet. Only reviewed, CI-passing commits reach `main`, and only the maintainer can create release tags.
 4. **The website.** A static site; definitions run in the visitor's browser through the WebAssembly build, and no server receives them.
 
 ## Secure design principles applied
@@ -43,7 +43,7 @@ Out of scope: an attacker who controls the process that calls fiscalclock, and w
 
 | Weakness (CWE) | Countermeasure | Evidence |
 | --- | --- | --- |
-| Memory safety (CWE-119 family) | The core is safe Rust only. The C ABI, `crates/ffi`, uses `unsafe` only to read the pointers it is given and to free what it returned; each use states why it is sound. | `#![forbid(unsafe_code)]` in [crates/core/src/lib.rs](crates/core/src/lib.rs); the boundary tests in `crates/ffi/src/lib.rs`. |
+| Memory safety (CWE-119 family) | The core is safe Rust only. The C ABI, `crates/ffi`, uses `unsafe` only to read the pointers it is given and to free what it returned; each use states why it is sound. The .NET package calls it with NUL-terminated copies of its text, and a `SafeHandle` frees each calendar once. | `#![forbid(unsafe_code)]` in [crates/core/src/lib.rs](crates/core/src/lib.rs); the boundary tests in `crates/ffi/src/lib.rs`; [bindings/dotnet/src/Native.cs](bindings/dotnet/src/Native.cs) and its tests. |
 | Uncontrolled recursion (CWE-674) | The label parser matches templates without recursion. | [#74](https://github.com/Karthik-beta/fiscalclock/pull/74); fuzz target `parse_label`. |
 | Uncontrolled resource consumption (CWE-400) | Bounded inputs: offsets within ±1,000,000,000, `years` at most 10,000 years, a date dimension at most 146,097 days and 128 MiB of label text; `check` at most 10,000 rows and 100,000 candidates; at most 32 naming schemes, and 256 characters per label template or era text; dates end at 9999-12-31. | `OFFSET_LIMIT`, `MAX_SCHEMES` and `MAX_TEXT_CHARS` in [definition.rs](crates/core/src/definition.rs); `MAX_YEARS`, `MAX_DIMENSION_DAYS` and `MAX_LABEL_BYTES` in [calendar.rs](crates/core/src/calendar.rs); `MAX_ROWS` and `MAX_CANDIDATES` in [check.rs](crates/core/src/check.rs); `INVALID_ARGUMENT` rows in [spec/api-v1.md](spec/api-v1.md). |
 | Integer overflow (CWE-190) | Inputs too large for the internal types return `OUT_OF_RANGE` or `PERIOD_NOT_FOUND` instead of wrapping. | [#44](https://github.com/Karthik-beta/fiscalclock/pull/44) (shifting by `i64::MIN`); unit and property tests in `crates/core/tests/`. |

@@ -80,7 +80,7 @@ FiscalCalendar cal = new(Definition);
         Equal(ErrorCode.LabelNotRecognised, result.Rows[2].Code!.Value);
         Equal(new CheckCounts(1, 1, 1, 0), result.Counts);
         Equal(1, cal.Check([good], CheckEnds.Exclusive).Counts.Mismatch);
-        Throws(ErrorCode.InvalidArgument, "ends", () => cal.Check([good], (CheckEnds)9));
+        Throws(ErrorCode.InvalidArgument, "ends", () => cal.Check([good], default));
         Throws(ErrorCode.InvalidArgument, "rows", () => cal.Check(null!, CheckEnds.Inclusive));
         Throws(ErrorCode.InvalidArgument, "rows[1]", () => cal.Check([good, null!], CheckEnds.Inclusive));
         Throws(ErrorCode.InvalidDate, "rows[1].end", () => cal.Check([good, new("FY2023", start, "2024-02-30")], CheckEnds.Inclusive));

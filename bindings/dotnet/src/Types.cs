@@ -157,8 +157,9 @@ public sealed record Candidate(Period Period, string Scheme, Level Level);
 /// <summary>Which day the <c>End</c> of every row of <see cref="FiscalCalendar.Check"/> is.</summary>
 public enum CheckEnds
 {
+    // Not 0, so that a value nobody set is an error from the core instead of a silent choice.
     /// <summary>The period's last day.</summary>
-    Inclusive,
+    Inclusive = 1,
 
     /// <summary>The day after the period's last day.</summary>
     Exclusive,
