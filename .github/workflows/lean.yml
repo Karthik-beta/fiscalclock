@@ -7,8 +7,6 @@
 name: lean
 
 on:
-  push:
-    branches: [test/lean-compare-periods]
   pull_request:
     paths:
       - "formal/**"
