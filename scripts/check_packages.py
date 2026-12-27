@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LICENCES = {"LICENSE-APACHE", "LICENSE-MIT"}
 CRATE = {".cargo_vcs_info.json", "Cargo.lock", "Cargo.toml", "Cargo.toml.orig", "README.md", "src/", *LICENCES}
 PYTHON = {"__init__.py", "_fiscalclock.pyi", "_mcp.py", "compat/__init__.py", "compat/fiscalyear.py",
-          "definition-v1.schema.json", "py.typed"}
+          "definition-v1.schema.json", "polars.py", "py.typed"}
 # File name pattern, the README it carries, the file that holds it, and every file in the package.
 # A folder of source files counts as one entry, such as "src/".
 PACKAGES = [

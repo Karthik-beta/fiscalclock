@@ -72,35 +72,44 @@ class Exports:
         return type("Exports", (), {name: lambda self, requested_schema=None: export()})()
 
 
+def conformance_dates():
+    """For the definition of every ``locate`` conformance case: the calendar, the
+    dates it locates, and each date it refuses with the error."""
+    by_definition = {}
+    with CASES.open(encoding="utf-8") as stream:
+        for case in map(json.loads, stream):
+            if case["op"] == "locate":
+                by_definition.setdefault(case["definition"], []).append(json.loads(case["args"]).get("date"))
+    for definition, texts in by_definition.items():
+        if "errors" in fiscalclock.validate(definition):
+            continue
+        cal = fiscalclock.FiscalCalendar(definition)
+        good, bad = [], []
+        for text in texts:
+            try:
+                date = dt.date.fromisoformat(text)
+            except (TypeError, ValueError):
+                continue  # Not a date, so no Arrow column can hold it.
+            try:
+                cal.locate(date)
+            except fiscalclock.FiscalclockError as error:
+                bad.append((date, error.errors[0]))
+            else:
+                good.append(date)
+        yield cal, good, bad
+
+
 class SameAsPerValue(unittest.TestCase):
     def test_every_conformance_case(self):
-        by_definition = {}
-        with CASES.open(encoding="utf-8") as stream:
-            for case in map(json.loads, stream):
-                if case["op"] == "locate":
-                    by_definition.setdefault(case["definition"], []).append(json.loads(case["args"]).get("date"))
         located = failed = 0
-        for definition, dates in by_definition.items():
-            if "errors" in fiscalclock.validate(definition):
-                continue
-            cal = fiscalclock.FiscalCalendar(definition)
-            good = []
-            for text in dates:
-                try:
-                    date = dt.date.fromisoformat(text)
-                except (TypeError, ValueError):
-                    continue  # Not a date, so no Arrow column can hold it.
-                try:
-                    cal.locate(date)
-                except fiscalclock.FiscalclockError as error:
-                    with self.assertRaises(fiscalclock.FiscalclockError) as raised:
-                        cal.locate_arrow(date32([None, date]))
-                    self.assertEqual(raised.exception.errors, [{**error.errors[0], "path": "dates[1]"}])
-                    failed += 1
-                else:
-                    good.append(date)
+        for cal, good, bad in conformance_dates():
             self.assertEqual(rows(cal.locate_arrow(date32(good))), expected(cal, good))
+            for date, error in bad:
+                with self.assertRaises(fiscalclock.FiscalclockError) as raised:
+                    cal.locate_arrow(date32([None, date]))
+                self.assertEqual(raised.exception.errors, [{**error, "path": "dates[1]"}])
             located += len(good)
+            failed += len(bad)
         self.assertGreater(located, 3000)
         self.assertGreater(failed, 0)
 
@@ -148,15 +157,6 @@ class SameAsPerValue(unittest.TestCase):
         self.assertEqual(frame.rows(named=True), expected(CAL, DATES))
         sliced = CAL.locate_arrow(series.append(series)[4:9])
         self.assertEqual(pl.DataFrame(sliced).rows(named=True), expected(CAL, (DATES * 2)[4:9]))
-
-    def test_polars_lazy_expression(self):
-        dtype = pl.Struct(pl.DataFrame(CAL.locate_arrow(pl.Series([], dtype=pl.Date))).schema)
-        located = pl.col("d").map_batches(
-            lambda s: pl.Series(CAL.locate_arrow(s)), return_dtype=dtype, is_elementwise=True
-        )
-        query = pl.LazyFrame({"d": DATES}).select(located.alias("f")).unnest("f")
-        for engine in ("in-memory", "streaming"):
-            self.assertEqual(query.collect(engine=engine).rows(named=True), expected(CAL, DATES))
 
 
 class Rejected(unittest.TestCase):

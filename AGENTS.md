@@ -108,7 +108,7 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 | `formal/` | `docs`; the proofs run only in CI (`lean.yml`) |
 | `bench/`, `deny.toml` | `rust python` |
 | `conformance/` | `rust cli mcp python js c transcripts evidence website` |
-| `bindings/python/` | `rust mcp python transcripts` |
+| `bindings/python/` | `rust mcp python transcripts`, and `fuzz` for `src/arrow*.rs`, which CI also runs under Miri (`miri.yml`) |
 | `bindings/js/` | `rust mcp js transcripts` |
 | `research/`, `scripts/` | `evidence docs workflows` |
 | `spec/`, `CHANGELOG.md`, `changelog.d/` | `docs website evidence` |

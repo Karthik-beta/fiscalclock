@@ -134,6 +134,23 @@ The rows are in the order of the dates, and a null date gives a row of nulls. Th
 
 A timestamp column raises `TIMESTAMP_REJECTED`, and any other type `INVALID_ARGUMENT`, both at `dates`. Convert the column to the dates you mean first. The first date outside the calendar's supported range raises `OUT_OF_RANGE` at `dates[i]`, where `i` is its row, counted from 0 across all chunks. There are no label columns: join the rows of `dimension` on the date for those.
 
+### Polars
+
+`pip install "fiscalclock[polars]"` adds a `fiscalclock` namespace to Polars Series and expressions. It is registered when you import `fiscalclock.polars`; `import fiscalclock` alone never imports Polars. It needs Python 3.11 or later, as Polars 2.2 does. The calendar is passed on each use:
+
+```python
+import fiscalclock.polars
+
+rows = sold_on.fiscalclock.locate(cal)
+
+sales = pl.LazyFrame({"sold_on": sold_on})
+at = pl.col("sold_on").fiscalclock.locate(cal)
+weeks = sales.with_columns(at.struct.field("fiscal_year", "week")).collect()
+assert weeks["week"].to_list() == [1, None, 53]
+```
+
+On a Series, `locate` gives the table above as a DataFrame. On an expression it gives one struct column with the same fields, in eager and lazy frames. Polars may pass a lazy column in parts, and then `i` in `dates[i]` counts from the start of the part. Type checkers cannot see the namespace, so typed code can write `fiscalclock.polars.FiscalExpr(pl.col("sold_on")).locate(cal)`, and `FiscalSeries` for a Series.
+
 ## Coming from fiscalyear
 
 `fiscalclock.compat.fiscalyear` has the classes of the [fiscalyear](https://github.com/adamjstewart/fiscalyear) package, computed by fiscalclock. There is no global setup: you make a calendar and use its classes.
