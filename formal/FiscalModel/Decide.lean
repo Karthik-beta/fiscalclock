@@ -11,7 +11,7 @@ namespace FiscalModel
 /-- Every year of the `year` block with a boundary between 0001-01-02 and 9999-12-31. -/
 def Calendar.candidates (c : Calendar) : List Int :=
   match c.year with
-  | .rule _ => (List.range 10003).map fun i => (i : Int) - 1
+  | .rule _ => (List.range 10003).map fun i : Nat => (i : Int) - 1
   | .table b => (List.range b.length).map Int.ofNat
 
 theorem mem_candidates (c : Calendar) (h : c.BlockValid) {y : Int} (py : c.Produces y)

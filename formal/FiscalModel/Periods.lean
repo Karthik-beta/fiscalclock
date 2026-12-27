@@ -330,8 +330,9 @@ def Calendar.AnchoredOk (c : Calendar) (y : Int) : Prop :=
   lastCut (c.yearBounds y).start (c.periodEnds y) = (c.yearBounds y).endExclusive ∧
     Incr (c.yearBounds y).start (c.periodEnds y)
 
-/-- How many listed periods start in the interval, leaving out one that starts on the
-table's last entry, which starts no period. -/
+/-- How many listed periods the fiscal year `i` holds, counted by the entries from its first
+day to its last. The table's last entry starts no period, and it is never before the end of
+a year that lies inside the table. -/
 def listedIn (b : List Int) (i : Interval) : Nat :=
   ((b.filter fun e => i.start ≤ e).filter fun e => e < i.endExclusive).length
 
