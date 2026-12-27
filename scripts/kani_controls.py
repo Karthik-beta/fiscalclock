@@ -86,9 +86,17 @@ CONTROLS = [
     # The last day of each week is in the next one.
     ("timeline::proofs::week_of_is_the_only_week_that_contains_the_date", "timeline.rs",
      "self.origin.days_until(date) / 7", "(self.origin.days_until(date) + 1) / 7"),
-    # Every month starts a day late.
-    ("timeline::period_proofs::fiscal_months_tile_the_year", "timeline.rs",
+    # In a short month, the start moves on to that of the next month.
+    ("timeline::period_proofs::fiscal_months_start_in_order", "timeline.rs",
+     "Date::civil(year, month, len).add(1)", "Date::civil(year, month, day).add(28)"),
+    # Every period starts a day late.
+    ("timeline::period_proofs::periods_of_months_run_from_one_month_start_to_the_next", "timeline.rs",
      "(at(k - 1), end)", "(at(k - 1).add(1), end)"),
+    ("timeline::period_proofs::fiscal_months_start_within_their_calendar_month_or_right_after_it", "timeline.rs",
+     "Date::civil(year, month, len).add(1)", "Date::civil(year, month, len).add(2)"),
+    # February belongs to the year before.
+    ("timeline::period_proofs::every_date_is_within_its_calendar_month", "date.rs",
+     "era * 400 + if month <= 2", "era * 400 + if month <= 1"),
     # The first day of each month is in the one before.
     ("timeline::period_proofs::period_of_is_the_fiscal_month_that_contains_the_date", "timeline.rs",
      "if date >= month_start(day, short_month, first + m)",

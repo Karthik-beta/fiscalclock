@@ -78,46 +78,115 @@ pub(super) fn check_period_of(fy: &FiscalYear<'_>) {
 }
 
 // Fiscal months. The number of months is not bounded, so these proofs cover
-// `calendar_months` transitions as well as the 12 periods of a rule.
+// `calendar_months` transitions as well as the 12 periods of a rule. One proof
+// over whole years did not finish in 15 minutes, so they are in parts:
+//
+// 1. each fiscal month starts before the next one;
+// 2. period k starts with fiscal month k and ends where the next one starts, and
+//    the last one ends with the year, which is where the month after it starts;
+// 3. a fiscal month starts within its calendar month, or on the first day of
+//    the next one;
+// 4. a date is within its calendar month;
+// 5. from 3 and 4, `period_of` returns the fiscal month that contains the date.
+//
+// 1 and 2 make the periods tile the year, so the one in 5 is the only one.
 
-/// A year of any number of fiscal months, from any month on, that starts and
-/// ends on a month's start.
-fn check_months(check: impl Fn(&FiscalYear<'_>)) {
-    let (month, day, short_month) = any_fixed_start();
-    let first = month_index(any_year(), month);
-    let last = month_index(any_year(), any_month());
-    kani::assume(first < last);
-    let dates = (
-        month_start(day, short_month, first),
-        month_start(day, short_month, last),
-    );
+fn any_month_index() -> i32 {
+    month_index(any_year(), any_month())
+}
+
+fn first_of_month(index: i32) -> Date {
+    Date::civil(index.div_euclid(12), index.rem_euclid(12) as u32 + 1, 1)
+}
+
+#[kani::proof]
+fn fiscal_months_start_in_order() {
+    let (_, day, short_month) = any_fixed_start();
+    let index = any_month_index();
+    assert!(month_start(day, short_month, index) < month_start(day, short_month, index + 1));
+}
+
+/// Any year of `n` fiscal months from month `first` on.
+fn any_year_of_months(dates: (Date, Date), check: impl Fn(&FiscalYear<'_>, i32, i32)) {
+    let (_, day, short_month) = any_fixed_start();
+    let first = any_month_index();
+    let n: i32 = kani::any_where(|n| (1..=120_120).contains(n));
     let division = Division::Months {
         first,
         day,
         short_month,
     };
-    check(&year_of_periods(
-        dates,
-        &[0, (last - first) as u32],
-        division,
-    ));
+    check(&year_of_periods(dates, &[0, n as u32], division), first, n);
 }
 
 #[kani::proof]
-fn fiscal_months_tile_the_year() {
-    check_months(check_periods_tile);
+fn periods_of_months_run_from_one_month_start_to_the_next() {
+    any_year_of_months((Date::MIN, any_day()), |fy, first, n| {
+        let Division::Months {
+            day, short_month, ..
+        } = fy.division
+        else {
+            return;
+        };
+        let k: i32 = kani::any_where(|k| (1..=n).contains(k));
+        kani::assume(first + k <= month_index(10_005, 12));
+        let (start, end) = fy.period_bounds(k as u32);
+        assert!(start == month_start(day, short_month, first + k - 1));
+        if k == n {
+            assert!(end == fy.end);
+        } else {
+            assert!(end == month_start(day, short_month, first + k));
+        }
+    });
 }
 
-// The periods tile the year, so the one that contains the date is the only one.
+fn starts_within_its_month(day: u32, short_month: Option<ShortMonth>, index: i32) -> bool {
+    let start = month_start(day, short_month, index);
+    first_of_month(index) <= start && start <= first_of_month(index + 1)
+}
+
+#[kani::proof]
+fn fiscal_months_start_within_their_calendar_month_or_right_after_it() {
+    let (_, day, short_month) = any_fixed_start();
+    assert!(starts_within_its_month(day, short_month, any_month_index()));
+}
+
+fn is_within_its_month(date: Date) -> bool {
+    let index = month_index(date.year(), date.month());
+    first_of_month(index) <= date && date < first_of_month(index + 1)
+}
+
+#[kani::proof]
+fn every_date_is_within_its_calendar_month() {
+    assert!(is_within_its_month(any_day()));
+}
+
+// What is assumed about the date and the months around it is what the two
+// proofs above show for every date and month, not a condition on the input.
 #[kani::proof]
 fn period_of_is_the_fiscal_month_that_contains_the_date() {
-    check_months(|fy| {
-        let date = any_day();
-        kani::assume(fy.start <= date && date < fy.end);
-        let found = fy.period_of(date);
-        assert!(1 <= found && found <= fy.count(Level::Period));
-        let (start, end) = fy.period_bounds(found);
-        assert!(start <= date && date < end);
+    let date = any_day();
+    any_year_of_months((any_day(), any_day()), |fy, first, n| {
+        let Division::Months {
+            day, short_month, ..
+        } = fy.division
+        else {
+            return;
+        };
+        let index = month_index(date.year(), date.month());
+        kani::assume(is_within_its_month(date));
+        kani::assume(starts_within_its_month(day, short_month, index - 1));
+        kani::assume(starts_within_its_month(day, short_month, index + 1));
+        // The date is in the year: from the first month's start to the end of
+        // the last one. Months start in order, so this puts its own month there.
+        let in_month = |i: i32| {
+            month_start(day, short_month, i) <= date && date < month_start(day, short_month, i + 1)
+        };
+        let own = if in_month(index) { index } else { index - 1 };
+        kani::assume(first <= own && own < first + n);
+        let found = fy.period_of(date) as i32;
+        assert!(1 <= found && found <= n);
+        assert!(in_month(first + found - 1));
     });
 }
 
@@ -155,6 +224,7 @@ fn one_year_of_rule(rule: Structure, first_rule_key: i32, week_start: Weekday) -
 }
 
 #[kani::proof]
+#[kani::unwind(14)]
 fn year_in_gives_a_fixed_date_year_its_fiscal_months() {
     let (month, day, short_month) = any_fixed_start();
     let y = any_year();
@@ -178,6 +248,7 @@ fn year_in_gives_a_fixed_date_year_its_fiscal_months() {
     assert!(d == day && s == short_month);
     assert!(fy.start == month_start(d, s, first));
     assert!(fy.end == month_start(d, s, first + 12));
+    core::mem::forget(timeline);
 }
 
 // Runs of weeks. The year is `7 * total` days, or 7 more with an extra week,
@@ -212,6 +283,7 @@ fn period_of_is_the_only_week_pattern_period_that_contains_the_date() {
 }
 
 #[kani::proof]
+#[kani::unwind(14)]
 fn year_in_gives_a_371_day_week_based_year_its_extra_week() {
     let extra: u32 = kani::any();
     let rule = Structure::WeekBased(WeekBased {
@@ -236,6 +308,7 @@ fn year_in_gives_a_371_day_week_based_year_its_extra_week() {
     };
     assert!(extra_period == Some(extra));
     assert!(has_extra == (fy.start.days_until(fy.end) == 371));
+    core::mem::forget(timeline);
 }
 
 // Stub years. Validation (`STUB_OUT_OF_BOUNDS`) checks in every supported year
@@ -270,6 +343,7 @@ fn period_of_is_the_only_stub_year_period_that_contains_the_date() {
 
 // `stub_errors` checks this year and this anchor.
 #[kani::proof]
+#[kani::unwind(14)]
 fn year_in_ends_the_first_stub_period_at_the_anchor() {
     let (month, day, short_month) = any_fixed_start();
     let (y, week_start) = (any_year(), any_weekday());
@@ -293,6 +367,7 @@ fn year_in_ends_the_first_stub_period_at_the_anchor() {
     };
     assert!((fy.start, fy.end) == fixed_bounds(month, day, short_month, y));
     assert!(grid.add(7 * weeks as i32) == stub_anchor(&stub(), week_start, fy.start).add(1));
+    core::mem::forget(timeline);
 }
 
 // Anchored periods. Validation (`RULE_CONFLICT`) checks in every supported year
@@ -348,6 +423,7 @@ fn year_in_starts_the_first_anchored_period_with_the_year() {
         panic!("not anchored periods");
     };
     assert!(starts[0] == fy.start);
+    core::mem::forget(timeline);
 }
 
 // Quarters are runs of periods, so they need no dates. `running_totals` gives
