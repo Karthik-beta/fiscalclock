@@ -1,12 +1,13 @@
 # SPDX-FileCopyrightText: The fiscalclock contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Builds the trial DuckDB extension in integrations/duckdb/ and compares it with
-# the fiscalclock command (ADR-0058).
+# the fiscalclock command (ADR-0058). Also builds it for DuckDB-wasm's wasm_eh
+# platform, which nothing loads yet.
 name: duckdb
 
 on:
   pull_request:
-    paths: ["integrations/duckdb/**"]
+    paths: ["integrations/duckdb/**", ".github/workflows/duckdb.yml"]
   workflow_dispatch:
 
 permissions: {}
@@ -57,3 +58,43 @@ jobs:
             "$RUNNER_TEMP/duckdb-$version/bin/python" -m pip install --require-hashes -r "integrations/duckdb/test/requirements-duckdb-$version.txt"
             "$RUNNER_TEMP/duckdb-$version/bin/python" -I integrations/duckdb/test/compare.py target/release/fiscalclock integrations/duckdb/build/release/fiscalclock.duckdb_extension
           done
+
+  # The versions that extension-ci-tools builds wasm_eh with at the commit below:
+  # https://github.com/duckdb/extension-ci-tools/blob/e97b2bf7210a29f58546bbdce4e8ac169316377c/.github/workflows/_extension_distribution.yml
+  wasm_eh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: duckdb/extension-ci-tools
+          ref: e97b2bf7210a29f58546bbdce4e8ac169316377c # v2.0-cyanoptera
+          path: integrations/duckdb/extension-ci-tools
+          persist-credentials: false
+      - uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
+        with:
+          version: 6.0.9
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.97.1 --profile minimal --no-self-update --target wasm32-unknown-emscripten
+          rustup default 1.97.1
+      - name: Build the extension
+        working-directory: integrations/duckdb
+        run: |
+          python3 -m venv configure/venv
+          echo wasm_eh > configure/platform.txt
+          echo trial > configure/extension_version.txt
+          DUCKDB_PLATFORM=wasm_eh make release
+          git diff --exit-code Cargo.lock
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fiscalclock-wasm_eh
+          path: integrations/duckdb/build/wasm_eh/release/fiscalclock.duckdb_extension.wasm
+          if-no-files-found: error

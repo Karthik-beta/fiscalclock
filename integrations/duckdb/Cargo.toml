@@ -14,6 +14,13 @@ rust-version = "1.88"
 name = "fiscalclock"
 crate-type = ["cdylib"]
 
+# The same source as a static library, which DuckDB's makefile links into the
+# WebAssembly build. Cargo cannot choose the crate type by target.
+[[example]]
+name = "fiscalclock"
+path = "src/lib.rs"
+crate-type = ["staticlib"]
+
 [dependencies]
 # Raw bindings to DuckDB's version 1 C API; loadable-extension links no DuckDB.
 # Not the safe `duckdb` crate: it brings arrow and so chrono, which RustSec

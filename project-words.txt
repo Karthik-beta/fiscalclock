@@ -83,3 +83,5 @@ wfail
 leanchecker
 nocapture
 TMPDIR
+emscripten
+emsdk

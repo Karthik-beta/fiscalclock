@@ -4,6 +4,7 @@
 //!
 //! - `fiscal_dimension(definition, start, end_exclusive)`: the rows of the core's `dimension`.
 //! - `fiscal_period_json(definition, date)`: the period of the core's `locate`, as its JSON.
+//! - `fiscal_describe(definition)`: the text of the core's `describe`.
 //!
 //! All calendar logic is the core's. This crate converts between DuckDB's types
 //! and the core's JSON API.
@@ -234,27 +235,40 @@ unsafe extern "C" fn dimension_scan(
     }
 }
 
-/// Writes the period of each (definition, date) row; NULL in gives NULL out.
-unsafe fn write_periods(
+/// One member of a core result, as the JSON text the core wrote.
+fn member(result: &str, name: &str) -> Result<String, String> {
+    let members: HashMap<&str, &RawValue> =
+        serde_json::from_str(result).map_err(|e| e.to_string())?;
+    let value = members
+        .get(name)
+        .ok_or_else(|| format!("the core returned no {name}"))?;
+    Ok(value.get().to_string())
+}
+
+/// Writes `answer(calendar, row)` for each row whose first argument is the
+/// definition; a NULL argument gives NULL out.
+unsafe fn write_scalar(
     input: ffi::duckdb_data_chunk,
     output: ffi::duckdb_vector,
+    answer: impl Fn(&FiscalCalendar, usize) -> Result<String, String>,
 ) -> Result<(), String> {
     unsafe {
         let len = ffi::duckdb_data_chunk_get_size(input) as usize;
+        let columns = ffi::duckdb_data_chunk_get_column_count(input);
         let definitions = ffi::duckdb_data_chunk_get_vector(input, 0);
-        let dates = ffi::duckdb_data_chunk_get_vector(input, 1);
-        let valid = |vector, row| {
+        let valid = |column, row| {
+            let vector = ffi::duckdb_data_chunk_get_vector(input, column);
             ffi::duckdb_validity_row_is_valid(ffi::duckdb_vector_get_validity(vector), row)
         };
         // Validating a definition costs more than a lookup, and a query usually
         // has one, so keep the last one for this chunk.
         let mut last: Option<(String, FiscalCalendar)> = None;
         for i in 0..len {
-            if !valid(definitions, i as u64) || !valid(dates, i as u64) {
+            if !(0..columns).all(|column| valid(column, i as u64)) {
                 set_null(output, i);
                 continue;
             }
-            // The signature gives a VARCHAR and a DATE vector of `len` rows.
+            // The signature gives a VARCHAR vector of `len` rows.
             let mut text = *ffi::duckdb_vector_get_data(definitions)
                 .cast::<ffi::duckdb_string_t>()
                 .add(i);
@@ -263,9 +277,6 @@ unsafe fn write_periods(
                 ffi::duckdb_string_t_length(text) as usize,
             );
             let definition = String::from_utf8_lossy(bytes).into_owned();
-            let date = *ffi::duckdb_vector_get_data(dates)
-                .cast::<ffi::duckdb_date>()
-                .add(i);
             let cal = match &mut last {
                 Some((previous, cal)) if *previous == definition => cal,
                 _ => {
@@ -273,13 +284,7 @@ unsafe fn write_periods(
                     &mut last.insert((definition, cal)).1
                 }
             };
-            let location = call(cal, "locate", serde_json::json!({"date": iso_date(date)}))?;
-            let location: HashMap<&str, &RawValue> =
-                serde_json::from_str(&location).map_err(|e| e.to_string())?;
-            let period = location
-                .get("period")
-                .ok_or("the core returned no period")?;
-            write_string(output, i, period.get());
+            write_string(output, i, &answer(cal, i)?);
         }
     }
     Ok(())
@@ -291,9 +296,59 @@ unsafe extern "C" fn period_json(
     output: ffi::duckdb_vector,
 ) {
     unsafe {
-        if let Err(e) = write_periods(input, output) {
+        let dates = ffi::duckdb_data_chunk_get_vector(input, 1);
+        let answer = |cal: &FiscalCalendar, row: usize| -> Result<String, String> {
+            // The signature gives a DATE vector, and the row is in the chunk.
+            let date = *ffi::duckdb_vector_get_data(dates)
+                .cast::<ffi::duckdb_date>()
+                .add(row);
+            let location = call(cal, "locate", serde_json::json!({"date": iso_date(date)}))?;
+            member(&location, "period")
+        };
+        if let Err(e) = write_scalar(input, output, answer) {
             ffi::duckdb_scalar_function_set_error(info, c_string(&e).as_ptr());
         }
+    }
+}
+
+unsafe extern "C" fn describe(
+    info: ffi::duckdb_function_info,
+    input: ffi::duckdb_data_chunk,
+    output: ffi::duckdb_vector,
+) {
+    let answer = |cal: &FiscalCalendar, _: usize| -> Result<String, String> {
+        let described = call(cal, "describe", serde_json::json!({}))?;
+        serde_json::from_str(&member(&described, "description")?).map_err(|e| e.to_string())
+    };
+    unsafe {
+        if let Err(e) = write_scalar(input, output, answer) {
+            ffi::duckdb_scalar_function_set_error(info, c_string(&e).as_ptr());
+        }
+    }
+}
+
+/// Registers a scalar function that returns VARCHAR.
+unsafe fn register_scalar(
+    connection: ffi::duckdb_connection,
+    name: &CStr,
+    parameters: &[ffi::duckdb_type],
+    function: ffi::duckdb_scalar_function_t,
+) -> bool {
+    unsafe {
+        let mut scalar = ffi::duckdb_create_scalar_function();
+        ffi::duckdb_scalar_function_set_name(scalar, name.as_ptr());
+        for kind in parameters {
+            with_type(*kind, |t| {
+                ffi::duckdb_scalar_function_add_parameter(scalar, t)
+            });
+        }
+        with_type(ffi::DUCKDB_TYPE_DUCKDB_TYPE_VARCHAR, |t| {
+            ffi::duckdb_scalar_function_set_return_type(scalar, t);
+        });
+        ffi::duckdb_scalar_function_set_function(scalar, function);
+        let registered = ffi::duckdb_register_scalar_function(connection, scalar);
+        ffi::duckdb_destroy_scalar_function(&mut scalar);
+        registered == ffi::DuckDBSuccess
     }
 }
 
@@ -314,21 +369,17 @@ unsafe fn register(connection: ffi::duckdb_connection) -> Result<(), &'static st
             return Err("could not register fiscal_dimension");
         }
 
-        let mut scalar = ffi::duckdb_create_scalar_function();
-        ffi::duckdb_scalar_function_set_name(scalar, c"fiscal_period_json".as_ptr());
-        for kind in [VARCHAR, DATE] {
-            with_type(kind, |t| {
-                ffi::duckdb_scalar_function_add_parameter(scalar, t)
-            });
-        }
-        with_type(VARCHAR, |t| {
-            ffi::duckdb_scalar_function_set_return_type(scalar, t);
-        });
-        ffi::duckdb_scalar_function_set_function(scalar, Some(period_json));
-        let registered = ffi::duckdb_register_scalar_function(connection, scalar);
-        ffi::duckdb_destroy_scalar_function(&mut scalar);
-        if registered != ffi::DuckDBSuccess {
+        let parameters = [VARCHAR, DATE];
+        if !register_scalar(
+            connection,
+            c"fiscal_period_json",
+            &parameters,
+            Some(period_json),
+        ) {
             return Err("could not register fiscal_period_json");
+        }
+        if !register_scalar(connection, c"fiscal_describe", &[VARCHAR], Some(describe)) {
+            return Err("could not register fiscal_describe");
         }
     }
     Ok(())

@@ -64,8 +64,24 @@ def main(command, extension):
             empty = one(f"SELECT count(*) FROM fiscal_dimension({quote(definition)}, DATE '{start}', DATE '{start}')")
             assert empty == 0, (name, empty)
 
+            db.execute(f"SET VARIABLE fiscal = {quote(definition)}")
+            for call, ends in [
+                ("SELECT * FROM fiscal_dimension({}, DATE '2024-01-01', DATE '2027-01-01')", "ORDER BY date"),
+                ("SELECT fiscal_period_json({}, DATE '2024-02-29')", ""),
+            ]:
+                literal = db.execute(f"{call.format(quote(definition))} {ends}").fetchall()
+                variable = db.execute(f"{call.format('getvariable(\'fiscal\')')} {ends}").fetchall()
+                assert literal and variable == literal, (name, call)
+
+            got = one("SELECT fiscal_describe(getvariable('fiscal'))")
+            assert got == json.loads(cli("describe"))["description"], (name, got)
+            rows = db.execute(f"SELECT fiscal_describe(d) IS NULL FROM"
+                              f" (VALUES ({quote(definition)}), (NULL), ({quote(definition)})) t(d)").fetchall()
+            assert rows == [(False,), (True,), (False,)], (name, rows)
+
     for sql, code in [
         ("SELECT fiscal_period_json('{}', DATE '2024-01-01')", "MISSING_FIELD"),
+        ("SELECT fiscal_describe('{}')", "MISSING_FIELD"),
         ("SELECT * FROM fiscal_dimension('{}', DATE '2024-01-01', DATE '2024-02-01')", "MISSING_FIELD"),
         (f"SELECT fiscal_period_json({quote(definition)}, DATE 'infinity')", "INVALID_DATE"),
     ]:
