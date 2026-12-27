@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-25
+## [0.5.0] - 2026-12-27
 
 This release adds an MCP server, `describe` and `infer`, a C ABI, and a compatibility module for the fiscalyear package.
 
