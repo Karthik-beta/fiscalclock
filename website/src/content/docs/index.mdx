@@ -65,7 +65,7 @@ Every page has a plain Markdown copy, so an agent can read the docs without pars
 - Errors are objects with a stable `code`, a JSON `path` into the definition, a `message` and, where one helps, a `hint`, listed in the [API spec](/reference/spec/api-v1/). An agent can act on the code instead of parsing a sentence.
 - Ambiguous input is an error that lists every candidate reading. fiscalclock never picks one silently.
 
-Version 0.4 has a [command-line interface](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/cli.md) that prints the same JSON. As of 23 Dec 2026, an MCP server is planned for version 0.5, as the [roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap) describes.
+From version 0.5, the Python and npm packages include an [MCP server](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/mcp.md) that an agent can call to validate a calendar and look up dates and periods. The [command-line interface](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/cli.md) prints the same JSON.
 
 ## Why you can check the results
 
@@ -80,7 +80,7 @@ These statements are taken from the [project README](https://github.com/Karthik-
 
 ## Packages
 
-All three packages are built from the same Rust core and return the same JSON for the same input. As of 19 Dec 2026, [0.4.0](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.4.0) is the latest stable release. The website runs version {site.FISCALCLOCK_VERSION}. The definition format and API are version 1 drafts that may change before 1.0. See [Supported versions](/start-here/install/#supported-versions) for package requirements and sources.
+All three packages are built from the same Rust core and return the same JSON for the same input. As of 27 Dec 2026, [0.5.0](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.5.0) is the latest stable release. The website runs version {site.FISCALCLOCK_VERSION}. The definition format and API are version 1 drafts that may change before 1.0. See [Supported versions](/start-here/install/#supported-versions) for package requirements and sources.
 
 | Package | Install | Supports |
 | --- | --- | --- |

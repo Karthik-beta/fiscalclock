@@ -69,3 +69,12 @@ staticlib
 stdint
 dotnet
 csharp
+lakehouse
+runtimes
+Snowsight
+leanprover
+zstd
+wfail
+leanchecker
+nocapture
+TMPDIR

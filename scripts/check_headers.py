@@ -21,7 +21,8 @@ LICENSE = "SPDX-License-Identifier: MIT OR Apache-2.0"
 SLASH = (".rs", ".ts", ".mjs", ".js", ".cs")
 BLOCK = (".css", ".c", ".h")
 HASH = (".py", ".pyi", ".sh")
-SUFFIXES = SLASH + HASH + BLOCK + (".astro",)
+DASH = (".lean",)
+SUFFIXES = SLASH + HASH + BLOCK + DASH + (".astro",)
 GENERATED = "Do not edit."
 
 
@@ -30,6 +31,8 @@ def header(path):
         return [f"# {COPYRIGHT}", f"# {LICENSE}"]
     if path.suffix in BLOCK:
         return [f"/* {COPYRIGHT} */", f"/* {LICENSE} */"]
+    if path.suffix in DASH:
+        return [f"-- {COPYRIGHT}", f"-- {LICENSE}"]
     return [f"// {COPYRIGHT}", f"// {LICENSE}"]
 
 
@@ -70,4 +73,6 @@ if __name__ == "__main__":
     assert fixed(Path("a.py"), ["#!/usr/bin/env python3", "x"])[1] == f"# {COPYRIGHT}"
     assert fixed(Path("a.astro"), ["---", "import x"])[1] == f"// {COPYRIGHT}"
     assert fixed(Path("a.rs"), ["//! doc"])[2] == "//! doc"
+    assert fixed(Path("a.lean"), ["import A"]) == [f"-- {COPYRIGHT}", f"-- {LICENSE}", "import A"]
+    assert ".lean" in SUFFIXES
     sys.exit(main())
