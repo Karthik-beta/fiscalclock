@@ -52,7 +52,7 @@ __all__ = [
     "validate_json",
 ]
 
-__version__ = "0.5.0rc1"
+__version__ = "0.5.0"
 
 Level = Literal["year", "quarter", "period", "week"]
 """A level of the fiscal hierarchy."""
