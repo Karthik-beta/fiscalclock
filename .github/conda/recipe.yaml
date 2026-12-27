@@ -28,7 +28,6 @@ build:
     env:
       CARGO_PROFILE_RELEASE_STRIP: symbols
       CARGO_PROFILE_RELEASE_LTO: fat
-      MATURIN_PEP517_ARGS: --locked
     content:
       - ${{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
       - cargo-bundle-licenses --format yaml --output THIRDPARTY.yml
