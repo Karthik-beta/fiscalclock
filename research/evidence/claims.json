@@ -846,15 +846,19 @@
       "id": "E052",
       "topic": "tooling",
       "claim": "NAPI-RS v3 was released in July 2025",
-      "source_label": "NAPI-RS blog",
-      "source_url": "https://napi.rs/blog/announce-v3",
-      "quote": "NAPI-RS v3 - WebAssembly! Safer API design and new cross compilation features.",
-      "evidence": "\"NAPI-RS v3 - WebAssembly! Safer API design and new cross compilation features.\", dated 2025/07/07. The post announces v3; the word \"released\" was not found.",
+      "source_label": "NAPI-RS blog source",
+      "source_url": "https://github.com/napi-rs/website/blob/fab3f49d7aec03d2192fab4e43c506a2da15dedb/pages/en/blog/announce-v3.md",
+      "fetch_url": "https://raw.githubusercontent.com/napi-rs/website/fab3f49d7aec03d2192fab4e43c506a2da15dedb/pages/en/blog/announce-v3.md",
+      "quote": [
+        "title: 'Announcing NAPI-RS v3'",
+        "date: '2025-07-07'"
+      ],
+      "evidence": "\"title: 'Announcing NAPI-RS v3'\"; \"date: '2025-07-07'\". The post announces v3; it uses the word \"released\" only for v2.",
       "check": null,
       "method": "fetched page",
       "status": "verified",
       "status_note": "as an announcement",
-      "verified_on": "2026-11-01"
+      "verified_on": "2026-12-27"
     },
     {
       "id": "E053",
