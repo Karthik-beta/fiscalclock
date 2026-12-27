@@ -11,8 +11,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -97,6 +101,44 @@ func TestOperations(t *testing.T) {
 	equal(t, must(cal.Describe())(t).Text != "", true)
 }
 
+func TestCheck(t *testing.T) {
+	cal := calendar(t)
+	good := CheckRow{Label: "FY2023", Start: "2023-01-29", End: "2024-02-03"}
+	unknown := CheckRow{Label: "nope", Start: "2023-01-29", End: "2024-02-03"}
+	blank := CheckRow{Start: "2023-01-29", End: "2024-02-03"}
+	q4 := PeriodRef{LevelQuarter, 2023, 4}
+	out := must(cal.Check([]CheckRow{
+		good,
+		{PeriodRef: PeriodRef{Level: LevelYear, Year: 2023}, Start: "2023-01-29", End: "2024-02-03"},
+		{PeriodRef: q4, Start: "2023-10-29", End: "2024-02-02"},
+		unknown,
+		blank,
+	}, EndsInclusive))(t)
+	statuses := make([]CheckStatus, len(out.Rows))
+	for i, row := range out.Rows {
+		statuses[i] = row.Status
+	}
+	equal(t, statuses, []CheckStatus{StatusMatch, StatusMatch, StatusMismatch, StatusUnknown, StatusUnknown})
+	equal(t, out.Counts, CheckCounts{Match: 2, Mismatch: 1, Unknown: 2})
+	equal(t, out.Rows[2].Period.PeriodRef, q4)
+	equal(t, out.Rows[2].Period.LastDay, Date("2024-02-03"))
+	equal(t, out.Rows[3].Period == nil, true)
+	equal(t, out.Rows[3].Code, CodeLabelNotRecognised)
+	equal(t, must(cal.Check([]CheckRow{good}, EndsExclusive))(t).Counts, CheckCounts{Mismatch: 1})
+	equal(t, must(cal.Check(nil, EndsInclusive))(t).Counts, CheckCounts{})
+
+	_, err := cal.Check([]CheckRow{good}, "")
+	fails(t, err, CodeInvalidArgument, "ends")
+	both := good
+	both.PeriodRef = q4
+	_, err = cal.Check([]CheckRow{good, both}, EndsInclusive)
+	fails(t, err, CodeInvalidArgument, "rows[1].label")
+	_, err = cal.Check([]CheckRow{{PeriodRef: PeriodRef{Year: 2023}, Start: good.Start, End: good.End}}, EndsInclusive)
+	fails(t, err, CodeInvalidArgument, "rows[0].level")
+	_, err = cal.Check([]CheckRow{{Label: "FY2023", Start: good.Start, End: "2024-02-30"}}, EndsInclusive)
+	fails(t, err, CodeInvalidDate, "rows[0].end")
+}
+
 func refs(periods []Period) string {
 	texts := make([]string, len(periods))
 	for i, p := range periods {
@@ -167,6 +209,26 @@ func TestTimestampsAreNotDates(t *testing.T) {
 	fails(t, err, CodeInvalidDate, "date")
 }
 
+// AGENTS.md design rule 11: the lines marked to fail still fail.
+func TestWrongTypesDoNotCompile(t *testing.T) {
+	source := must(os.ReadFile(filepath.Join("typecheck", "wrong.go")))(t)
+	var want []string
+	for i, line := range strings.Split(string(source), "\n") {
+		if strings.HasPrefix(line, "\t// wrong: ") {
+			want = append(want, strconv.Itoa(i+2)) // the next line, counted from 1
+		}
+	}
+	// -e reports every error, not only the first ten.
+	output, _ := exec.Command("go", "build", "-gcflags=-e", "-tags=typecheck", "./typecheck").CombinedOutput()
+	var got []string
+	for _, match := range regexp.MustCompile(`wrong\.go:(\d+):`).FindAllStringSubmatch(string(output), -1) {
+		got = append(got, match[1])
+	}
+	if got = slices.Compact(got); len(want) == 0 || !slices.Equal(got, want) {
+		t.Errorf("errors on lines %v, want %v:\n%s", got, want, output)
+	}
+}
+
 func TestGoroutinesShareACalendar(t *testing.T) {
 	cal := calendar(t)
 	var wait sync.WaitGroup
@@ -216,7 +278,7 @@ var results = map[string]func() any{
 	"dimension_csv": func() any { return new(string) }, "overlapping": func() any { return new([]Period) },
 	"to_date": func() any { return new(ToDate) }, "trailing": func() any { return new([]Period) },
 	"explain": func() any { return new(Explanation) }, "describe": func() any { return new(Description) },
-	"infer": func() any { return new(InferResult) },
+	"infer": func() any { return new(InferResult) }, "check": func() any { return new(CheckResult) },
 }
 
 func TestConformanceReplay(t *testing.T) {

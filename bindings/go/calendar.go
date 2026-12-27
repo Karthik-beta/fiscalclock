@@ -186,6 +186,17 @@ func (c *Calendar) Trailing(level Level, date Date, n int) ([]Period, error) {
 	return call[[]Period](c, "trailing", `{"level":%s,"date":%s,"n":%d}`, quote(level), quote(date), n)
 }
 
+// Check compares the start and end of each row with the period the row names.
+// ends says whether each row's End is the period's last day or the day after it.
+// A label that names no period, or several, is a result and not an error.
+func (c *Calendar) Check(rows []CheckRow, ends Ends) (CheckResult, error) {
+	texts := make([]string, len(rows))
+	for i, row := range rows {
+		texts[i] = row.text()
+	}
+	return call[CheckResult](c, "check", `{"ends":%s,"rows":[%s]}`, quote(ends), strings.Join(texts, ","))
+}
+
 // Explain returns the rules applied to locate a date, step by step.
 func (c *Calendar) Explain(date Date) (Explanation, error) {
 	return call[Explanation](c, "explain", `{"date":%s}`, quote(date))
@@ -242,9 +253,26 @@ func quoteAll(dates []Date) string {
 }
 
 func coordinates(period PeriodRef) string {
+	return "{" + coordinateKeys(period) + "}"
+}
+
+func coordinateKeys(period PeriodRef) string {
 	index := strconv.Itoa(period.Index)
 	if period.Level == LevelYear && period.Index == 0 {
 		index = "null"
 	}
-	return fmt.Sprintf(`{"level":%s,"year":%d,"index":%s}`, quote(period.Level), period.Year, index)
+	return fmt.Sprintf(`"level":%s,"year":%d,"index":%s`, quote(period.Level), period.Year, index)
+}
+
+// text writes a row with every name it has: the core rejects a row with two. A
+// row with none has an empty label, as in a dataset with a blank cell.
+func (row CheckRow) text() string {
+	var name string
+	if row.PeriodRef != (PeriodRef{}) {
+		name = coordinateKeys(row.PeriodRef) + ","
+	}
+	if row.Label != "" || name == "" {
+		name += `"label":` + quote(row.Label) + ","
+	}
+	return "{" + name + `"start":` + quote(row.Start) + `,"end":` + quote(row.End) + "}"
 }

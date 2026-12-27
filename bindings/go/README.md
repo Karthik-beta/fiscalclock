@@ -57,6 +57,7 @@ label, err := cal.Format(here.Quarter.PeriodRef) // "Q4 FY2023"
 | `Overlapping(level, start, endExclusive)` | The `Period`s at `level` that share a day with the range. |
 | `ToDate(level, date)` | The `Period` containing a date, and its days up to and including that date. |
 | `Trailing(level, date, n)` | The `n` `Period`s ending with the one that contains a date, oldest first. |
+| `Check(rows, ends)` | A `CheckResult`: whether the `Start` and `End` of each `CheckRow` are those of the period that its `Label` or `PeriodRef` names. `ends` is `EndsInclusive` or `EndsExclusive` and has no default. |
 | `Explain(date)` | The rules applied to locate a date, step by step. |
 | `Describe()` | The whole definition as one paragraph of English, for a person to confirm. |
 | `ID()`, `CanonicalJSON()` | The definition's identity and canonical form. |

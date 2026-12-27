@@ -77,6 +77,63 @@ type ToDate struct {
 	Days         int    `json:"days"`
 }
 
+// Ends says what the End of a CheckRow is. It has no default.
+type Ends string
+
+const (
+	EndsInclusive Ends = "inclusive" // the period's last day
+	EndsExclusive Ends = "exclusive" // the day after it
+)
+
+// CheckRow is a row of a dataset for Check: a period, and the bounds that the
+// dataset gives it. Name the period by its Label or by its PeriodRef, not both.
+type CheckRow struct {
+	Label string
+	PeriodRef
+	Start Date
+	End   Date
+}
+
+// CheckStatus is the outcome of Check for one row.
+type CheckStatus string
+
+const (
+	// The row's bounds are the period's.
+	StatusMatch CheckStatus = "match"
+	// The start, the end or both differ.
+	StatusMismatch CheckStatus = "mismatch"
+	// The label or coordinates name no period.
+	StatusUnknown CheckStatus = "unknown"
+	// The label names more than one period.
+	StatusAmbiguous CheckStatus = "ambiguous"
+)
+
+// CheckResult has one result for each row, in the order of the rows.
+type CheckResult struct {
+	Rows   []CheckRowResult `json:"rows"`
+	Counts CheckCounts      `json:"counts"`
+}
+
+// CheckRowResult is the result of Check for one row.
+type CheckRowResult struct {
+	Status CheckStatus `json:"status"`
+	// The period that the row names, for StatusMatch and StatusMismatch, or nil.
+	Period *Period `json:"period"`
+	// Why the row names no single period, for StatusUnknown and StatusAmbiguous,
+	// or empty.
+	Code ErrorCode `json:"code"`
+	// Every period that the label could mean, for StatusAmbiguous.
+	Candidates []Candidate `json:"candidates"`
+}
+
+// CheckCounts is the number of rows with each status.
+type CheckCounts struct {
+	Match     int `json:"match"`
+	Mismatch  int `json:"mismatch"`
+	Unknown   int `json:"unknown"`
+	Ambiguous int `json:"ambiguous"`
+}
+
 // Explanation lists the rules applied to locate a date.
 type Explanation struct {
 	Date       Date          `json:"date"`
