@@ -67,3 +67,6 @@ cbindgen
 libfiscalclock
 staticlib
 stdint
+lakehouse
+runtimes
+Snowsight
