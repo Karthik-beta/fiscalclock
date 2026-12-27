@@ -3,6 +3,7 @@ Canva
 intoto
 Karthik
 loglevel
+miri
 modelcontextprotocol
 ossf
 Parameshwara
