@@ -143,6 +143,11 @@ class BeyondTheExamples(unittest.TestCase):
             with self.assertRaises(FiscalclockError):
                 case()
 
+    def test_today_does_not_read_the_clock(self) -> None:
+        with self.assertRaises(FiscalclockError) as caught:
+            fy.FiscalDate.today()
+        self.assertEqual(caught.exception.code, "INVALID_ARGUMENT")
+
     def test_timestamps_are_rejected(self) -> None:
         with self.assertRaises(FiscalclockError) as caught:
             dt.datetime(2017, 4, 8) in fy.FiscalYear(2017)

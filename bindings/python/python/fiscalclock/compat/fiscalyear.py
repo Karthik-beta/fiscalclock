@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import datetime as _dt
 from dataclasses import dataclass
-from typing import ClassVar, Literal, Optional, TypeVar, Union, cast, final
+from typing import ClassVar, Literal, NoReturn, Optional, TypeVar, Union, cast, final
 
 from .. import ErrorCode, FiscalCalendar, FiscalclockError, Location, _date_arg
 
@@ -243,6 +243,11 @@ class FiscalDay(_Span):
 
 class FiscalDate(_dt.date, _Bound):
     """A ``datetime.date`` that knows where it falls in its calendar."""
+
+    @classmethod
+    def today(cls) -> NoReturn:
+        """Always raises: ``datetime.date.today`` would read the clock."""
+        raise _error("INVALID_ARGUMENT", "", "today() reads the clock; make a FiscalDate from your own date")
 
     def _location(self) -> Location:
         return self._owner()._engine.locate(self.isoformat())

@@ -71,3 +71,7 @@ createdb
 createuser
 Postgres
 Snowsight
+leanprover
+zstd
+wfail
+leanchecker
