@@ -142,6 +142,31 @@ CONTROLS = [
     ("timeline::table_proofs::period_of_is_the_only_listed_period_that_contains_the_date", "timeline.rs",
      "Division::Table { starts } => {\n                starts[..periods as usize].partition_point(|&d| d <= date)",
      "Division::Table { starts } => {\n                starts[..periods as usize].partition_point(|&d| d < date)"),
+    # The old rule keeps the year that starts on the day of the change.
+    ("timeline::history_proofs::years_tile_time_across_a_change_of_rule", "timeline.rs",
+     "rule.key_of(week_start, change.change_point()) - 1", "rule.key_of(week_start, change.change_point())"),
+    # The transition ends a day before the new rule starts.
+    ("timeline::history_proofs::years_tile_time_across_a_transition", "timeline.rs",
+     "(t.start, change.from),", "(t.start, change.from.add(-1)),"),
+    # The day of a change is in the segment before it.
+    ("timeline::history_proofs::years_tile_time_across_two_changes_of_rule", "timeline.rs",
+     "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
+    ("timeline::history_proofs::years_tile_time_across_a_change_of_rule_and_then_a_transition", "timeline.rs",
+     "(t.start, change.from),", "(t.start, change.from.add(-1)),"),
+    ("timeline::history_proofs::years_tile_time_across_a_transition_and_then_a_change_of_rule", "timeline.rs",
+     "rule.key_of(week_start, change.change_point()) - 1", "rule.key_of(week_start, change.change_point())"),
+    # The new rule starts from the start of the transition.
+    ("timeline::history_proofs::years_tile_time_across_two_transitions", "timeline.rs",
+     "rule.key_of(week_start, change.from),", "rule.key_of(week_start, change.change_point()),"),
+    # A year that starts on 0001-01-02 is left out.
+    ("timeline::history_proofs::a_fixed_date_rule_has_every_supported_year", "timeline.rs",
+     ">= first_day", "> first_day"),
+    # A year that ends on 9999-12-30 is left out.
+    ("timeline::history_proofs::a_week_based_rule_has_every_supported_year", "timeline.rs",
+     "rule.bounds(week_start, k).1 <= Date::MAX", "rule.bounds(week_start, k).1 < Date::MAX"),
+    # The months are counted from the month after the start.
+    ("timeline::history_proofs::year_in_gives_a_transition_its_fiscal_months", "timeline.rs",
+     "first: month_index(seg.start.year(), seg.start.month())", "first: month_index(seg.start.year(), seg.start.month()) + 1"),
 ]
 
 PROOF = re.compile(r"#\[kani::proof\]\n((?:[ \t]*#\[[^\n]*\]\n)*)[ \t]*fn (\w+)")
