@@ -1,0 +1,23 @@
+# Words for cspell, in alphabetical order
+Brepro
+cooldown
+cyclonedx
+ecosyste
+esac
+intoto
+languagetool
+linkcheck
+lycheeverse
+ossf
+ruleset
+sarif
+SAST
+SBOM
+sboms
+sharding
+sigstore
+SLSA
+streetsidesoftware
+Swatinem
+truthy
+zizmor

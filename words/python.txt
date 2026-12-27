@@ -1,0 +1,8 @@
+# Words for cspell, in alphabetical order
+docstrings
+fiscalyear
+manylinux
+musllinux
+mypy
+pypa
+pypistats

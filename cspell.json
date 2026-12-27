@@ -13,13 +13,58 @@
     "!typescript",
     "rust",
     "python",
-    "project-words"
+    "project-words",
+    "words-c",
+    "words-ci",
+    "words-data",
+    "words-dotnet",
+    "words-go",
+    "words-js",
+    "words-proofs",
+    "words-python",
+    "words-rust"
   ],
   "dictionaryDefinitions": [
     {
       "name": "project-words",
       "path": "./project-words.txt",
       "addWords": true
+    },
+    {
+      "name": "words-c",
+      "path": "./words/c.txt"
+    },
+    {
+      "name": "words-ci",
+      "path": "./words/ci.txt"
+    },
+    {
+      "name": "words-data",
+      "path": "./words/data.txt"
+    },
+    {
+      "name": "words-dotnet",
+      "path": "./words/dotnet.txt"
+    },
+    {
+      "name": "words-go",
+      "path": "./words/go.txt"
+    },
+    {
+      "name": "words-js",
+      "path": "./words/js.txt"
+    },
+    {
+      "name": "words-proofs",
+      "path": "./words/proofs.txt"
+    },
+    {
+      "name": "words-python",
+      "path": "./words/python.txt"
+    },
+    {
+      "name": "words-rust",
+      "path": "./words/rust.txt"
     }
   ],
   "files": [
