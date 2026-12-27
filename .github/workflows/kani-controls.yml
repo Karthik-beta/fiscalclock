@@ -13,6 +13,10 @@ on:
   schedule:
     - cron: "17 5 * * 4"
   workflow_dispatch:
+    inputs:
+      harnesses:
+        description: Full harness names, separated by spaces
+        required: true
 
 permissions: {}
 
@@ -37,4 +41,8 @@ jobs:
           cargo install kani-verifier --version "$version" --locked
           cargo kani setup
       - name: Each mistake makes its proof fail
-        run: python3 -I scripts/kani_controls.py
+        env:
+          HARNESSES: ${{ inputs.harnesses }}
+        run: |
+          ulimit -v 13500000
+          python3 -I scripts/kani_controls.py $HARNESSES

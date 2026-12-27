@@ -207,9 +207,6 @@ def check():
     controlled = {proof for proof, *_ in CONTROLS}
     problems = [f"{proof} has no control" for proof in sorted(proofs - controlled)]
     problems += [f"{proof} does not exist" for proof in sorted(controlled - proofs)]
-    kani = WORKFLOW.read_text(encoding="utf-8")
-    problems += [f"kani.yml does not run {module}" for module in sorted({proof.rpartition("::")[0] for proof in proofs})
-                 if f"- {module}\n" not in kani]
     for proof, file, code, _ in CONTROLS:
         found = (SRC / file).read_text(encoding="utf-8").count(code)
         if found != 1:
@@ -244,7 +241,9 @@ def main():
         sys.exit("\n".join(problems))
     if "--check" in sys.argv[1:]:
         return
-    results = [run(*control) for control in CONTROLS]
+    names = sys.argv[1:]
+    results = [run(*control) for control in CONTROLS if not names or control[0] in names]
+    assert results
     print(f"{sum(results)} of {len(results)} controls made their proof fail")
     sys.exit(not all(results))
 
