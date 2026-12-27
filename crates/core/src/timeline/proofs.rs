@@ -148,3 +148,66 @@ fn picks_a_year_apart_are_364_or_371_days_apart() {
         pick_weekday(target, qualifying, rule).days_until(pick_weekday(next, qualifying, rule));
     assert!(matches!(days, 364 | 371));
 }
+
+// `search_key` always finds the year that contains the date, so it never
+// falls back to a year that does not. One proof over whole rules did not
+// finish in 25 minutes, so it is in three parts:
+//
+// 1. for any rule whose years meet and are not empty, `search_key` finds the
+//    year of every date from the start of year y - 2 to the end of year
+//    y + 2, where y is the date's calendar year;
+// 2. every date is between 1 January and 31 December of its calendar year;
+// 3. for every valid rule, those five fiscal years cover that calendar year.
+//
+// The proofs above show that the years meet and are not empty.
+
+#[kani::proof]
+fn search_key_finds_the_date_when_five_years_cover_it() {
+    let date = {
+        let days: i32 = kani::any();
+        kani::assume((0..=Date::MIN.days_until(Date::MAX)).contains(&days));
+        Date::MIN.add(days)
+    };
+    let y = date.year();
+    // starts[i] is the first day of year y - 2 + i.
+    let mut starts = [Date::MIN; 6];
+    for start in &mut starts {
+        *start = any_day();
+    }
+    kani::assume(starts.windows(2).all(|w| w[0] < w[1]));
+    kani::assume(starts[0] <= date && date < starts[5]);
+    let bounds = |k: i32| {
+        let i = (k - (y - 2)) as usize;
+        (starts[i], starts[i + 1])
+    };
+    let (start, end) = bounds(search_key(bounds, date));
+    assert!(start <= date && date < end);
+}
+
+#[kani::proof]
+fn every_date_is_in_its_calendar_year() {
+    let days: i32 = kani::any();
+    kani::assume((0..=Date::MIN.days_until(Date::MAX)).contains(&days));
+    let date = Date::MIN.add(days);
+    let y = date.year();
+    assert!(Date::civil(y, 1, 1) <= date && date <= Date::civil(y, 12, 31));
+}
+
+#[kani::proof]
+fn fixed_date_years_start_in_their_calendar_year() {
+    let (month, day, short_month) = any_fixed_start();
+    let y = any_year();
+    let start = fixed_bounds(month, day, short_month, y).0;
+    assert!(Date::civil(y, 1, 1) <= start && start <= Date::civil(y, 12, 31));
+}
+
+// A week-based year y starts at most 6 days before the target of year y - 1
+// and at most 7 days after the target of year y (`pick_weekday` moves at most
+// 6 days, and `edge: "end"` adds 1). So year y - 2 starts by 7 January of
+// y - 1, and year y + 2 ends no earlier than 26 December of y + 1.
+#[kani::proof]
+fn anchor_targets_are_in_their_calendar_year() {
+    let (y, month, day) = (any_year(), any_month(), any_anchor_day());
+    let target = anchor_target(y, month, day);
+    assert!(Date::civil(y, 1, 1) <= target && target <= Date::civil(y, 12, 31));
+}
