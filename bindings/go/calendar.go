@@ -13,8 +13,7 @@ package fiscalclock
 
 import (
 	"encoding/json"
-	"fmt"
-	"strconv"
+	"errors"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -59,7 +58,7 @@ func Validate(definition string) (Identity, error) {
 // candidate are placeholders that the dates cannot decide: decide them before
 // use.
 func Infer(yearEnds, quarterEnds []Date) (InferResult, error) {
-	return decode[InferResult](InferJSON(fmt.Sprintf(`{"year_ends":%s,"quarter_ends":%s}`, quoteAll(yearEnds), quoteAll(quarterEnds))))
+	return decode[InferResult](InferJSON(object{"year_ends": dates(yearEnds), "quarter_ends": dates(quarterEnds)}.text()))
 }
 
 // Calendar is a validated definition. It never changes, and it is safe for
@@ -111,105 +110,105 @@ func (c *Calendar) CallJSON(op, args string) string {
 
 // Locate returns the year, quarter, period and week containing a date.
 func (c *Calendar) Locate(date Date) (Location, error) {
-	return call[Location](c, "locate", `{"date":%s}`, quote(date))
+	return call[Location](c, "locate", object{"date": checked(date)})
 }
 
 // Period returns the period with these coordinates.
 func (c *Calendar) Period(period PeriodRef) (Period, error) {
-	return call[Period](c, "period", "%s", coordinates(period))
+	return call[Period](c, "period", coordinates(period))
 }
 
 // Shift returns the period n steps away at the same level.
 func (c *Calendar) Shift(period PeriodRef, n int) (Period, error) {
-	return call[Period](c, "shift", `{"period":%s,"n":%d}`, coordinates(period), n)
+	return call[Period](c, "shift", object{"period": coordinates(period), "n": n})
 }
 
 // Parent returns the enclosing period one level up.
 func (c *Calendar) Parent(period PeriodRef) (Period, error) {
-	return call[Period](c, "parent", `{"period":%s}`, coordinates(period))
+	return call[Period](c, "parent", object{"period": coordinates(period)})
 }
 
 // Children returns the periods at a level inside a period, in order.
 func (c *Calendar) Children(period PeriodRef, level Level) ([]Period, error) {
-	return call[[]Period](c, "children", `{"period":%s,"level":%s}`, coordinates(period), quote(level))
+	return call[[]Period](c, "children", object{"period": coordinates(period), "level": checked(level)})
 }
 
 // Years returns the fiscal years numbered first to last, inclusive.
 func (c *Calendar) Years(first, last int) ([]Period, error) {
-	return call[[]Period](c, "years", `{"from":%d,"to":%d}`, first, last)
+	return call[[]Period](c, "years", object{"from": first, "to": last})
 }
 
 // Format returns the label of a period under the default naming scheme.
 func (c *Calendar) Format(period PeriodRef) (string, error) {
-	result, err := call[label](c, "format", `{"period":%s}`, coordinates(period))
+	result, err := call[label](c, "format", object{"period": coordinates(period)})
 	return result.Label, err
 }
 
 // FormatScheme returns the label of a period under a named scheme.
 func (c *Calendar) FormatScheme(period PeriodRef, scheme string) (string, error) {
-	result, err := call[label](c, "format", `{"period":%s,"scheme":%s}`, coordinates(period), quote(scheme))
+	result, err := call[label](c, "format", object{"period": coordinates(period), "scheme": checked(scheme)})
 	return result.Label, err
 }
 
 // Parse returns the period that a label names. A label with several meanings is
 // CodeAmbiguousLabel, with every one of them in Details.Candidates.
 func (c *Calendar) Parse(label string) (Period, error) {
-	return call[Period](c, "parse", `{"label":%s}`, quote(label))
+	return call[Period](c, "parse", object{"label": checked(label)})
 }
 
 // Dimension returns one row for each day from start up to, but not including,
 // endExclusive.
 func (c *Calendar) Dimension(start, endExclusive Date) ([]DimensionRow, error) {
-	return call[[]DimensionRow](c, "dimension", `{"start":%s,"end_exclusive":%s}`, quote(start), quote(endExclusive))
+	return call[[]DimensionRow](c, "dimension", object{"start": checked(start), "end_exclusive": checked(endExclusive)})
 }
 
 // DimensionCSV returns the rows of Dimension as CSV text (RFC 4180).
 func (c *Calendar) DimensionCSV(start, endExclusive Date) (string, error) {
-	return call[string](c, "dimension_csv", `{"start":%s,"end_exclusive":%s}`, quote(start), quote(endExclusive))
+	return call[string](c, "dimension_csv", object{"start": checked(start), "end_exclusive": checked(endExclusive)})
 }
 
 // Overlapping returns the periods at a level that share a day with the range
 // from start up to, but not including, endExclusive, in order.
 func (c *Calendar) Overlapping(level Level, start, endExclusive Date) ([]Period, error) {
-	return call[[]Period](c, "overlapping", `{"level":%s,"start":%s,"end_exclusive":%s}`, quote(level), quote(start), quote(endExclusive))
+	return call[[]Period](c, "overlapping", object{"level": checked(level), "start": checked(start), "end_exclusive": checked(endExclusive)})
 }
 
 // ToDate returns the period at a level containing a date, and its part up to and
 // including that date.
 func (c *Calendar) ToDate(level Level, date Date) (ToDate, error) {
-	return call[ToDate](c, "to_date", `{"level":%s,"date":%s}`, quote(level), quote(date))
+	return call[ToDate](c, "to_date", object{"level": checked(level), "date": checked(date)})
 }
 
 // Trailing returns the n periods at a level that end with the one containing a
 // date, oldest first.
 func (c *Calendar) Trailing(level Level, date Date, n int) ([]Period, error) {
-	return call[[]Period](c, "trailing", `{"level":%s,"date":%s,"n":%d}`, quote(level), quote(date), n)
+	return call[[]Period](c, "trailing", object{"level": checked(level), "date": checked(date), "n": n})
 }
 
 // Check compares the start and end of each row with the period the row names.
 // ends says whether each row's End is the period's last day or the day after it.
 // A label that names no period, or several, is a result and not an error.
 func (c *Calendar) Check(rows []CheckRow, ends Ends) (CheckResult, error) {
-	texts := make([]string, len(rows))
+	objects := make([]object, len(rows))
 	for i, row := range rows {
-		texts[i] = row.text()
+		objects[i] = row.object()
 	}
-	return call[CheckResult](c, "check", `{"ends":%s,"rows":[%s]}`, quote(ends), strings.Join(texts, ","))
+	return call[CheckResult](c, "check", object{"ends": checked(ends), "rows": objects})
 }
 
 // Explain returns the rules applied to locate a date, step by step.
 func (c *Calendar) Explain(date Date) (Explanation, error) {
-	return call[Explanation](c, "explain", `{"date":%s}`, quote(date))
+	return call[Explanation](c, "explain", object{"date": checked(date)})
 }
 
 // Describe states the whole definition as one paragraph of English, for a person
 // to confirm.
 func (c *Calendar) Describe() (Description, error) {
-	return call[Description](c, "describe", "{}")
+	return call[Description](c, "describe", object{})
 }
 
-func call[T any](c *Calendar, op, format string, args ...any) (T, error) {
-	return decode[T](c.CallJSON(op, fmt.Sprintf(format, args...)))
+func call[T any](c *Calendar, op string, args object) (T, error) {
+	return decode[T](c.CallJSON(op, args.text()))
 }
 
 // decode reads the core's JSON as a T, or as the errors it holds.
@@ -230,49 +229,61 @@ func decode[T any](text string) (T, error) {
 	return result, nil
 }
 
-// quote writes a JSON string. encoding/json would replace invalid UTF-8, so it
-// is passed on as an invalid byte, which the core reports.
-func quote[S ~string](text S) string {
-	if !utf8.ValidString(string(text)) {
-		return "\"\xff\""
+// object is a JSON object of arguments.
+type object map[string]any
+
+// text writes the object. Its values are numbers, objects and checked strings,
+// so the only failure is a string that is not UTF-8. The core reports that one.
+func (o object) text() string {
+	text, err := json.Marshal(o)
+	if err != nil {
+		return "\xff"
 	}
-	quoted, _ := json.Marshal(string(text)) // a string never fails
-	return string(quoted)
+	return string(text)
 }
 
-// quoteAll writes a JSON array, or null for nil.
-func quoteAll(dates []Date) string {
-	if dates == nil {
-		return "null"
+// checked is a string that is not written if it is not UTF-8. encoding/json
+// would replace the invalid bytes, and the core would never see them.
+type checked string
+
+func (s checked) MarshalJSON() ([]byte, error) {
+	if !utf8.ValidString(string(s)) {
+		return nil, errors.New("not UTF-8")
 	}
-	quoted := make([]string, len(dates))
-	for i, date := range dates {
-		quoted[i] = quote(date)
-	}
-	return "[" + strings.Join(quoted, ",") + "]"
+	return json.Marshal(string(s))
 }
 
-func coordinates(period PeriodRef) string {
-	return "{" + coordinateKeys(period) + "}"
+// dates keeps nil, which is null in JSON.
+func dates(days []Date) []checked {
+	if days == nil {
+		return nil
+	}
+	texts := make([]checked, len(days))
+	for i, day := range days {
+		texts[i] = checked(day)
+	}
+	return texts
 }
 
-func coordinateKeys(period PeriodRef) string {
-	index := strconv.Itoa(period.Index)
+func coordinates(period PeriodRef) object {
+	o := object{"level": checked(period.Level), "year": period.Year, "index": period.Index}
 	if period.Level == LevelYear && period.Index == 0 {
-		index = "null"
+		o["index"] = nil
 	}
-	return fmt.Sprintf(`"level":%s,"year":%d,"index":%s`, quote(period.Level), period.Year, index)
+	return o
 }
 
-// text writes a row with every name it has: the core rejects a row with two. A
-// row with none has an empty label, as in a dataset with a blank cell.
-func (row CheckRow) text() string {
-	var name string
+// object holds every name the row has: the core rejects a row with two. A row
+// with none has an empty label, as in a dataset with a blank cell.
+func (row CheckRow) object() object {
+	o := object{}
 	if row.PeriodRef != (PeriodRef{}) {
-		name = coordinateKeys(row.PeriodRef) + ","
+		o = coordinates(row.PeriodRef)
 	}
-	if row.Label != "" || name == "" {
-		name += `"label":` + quote(row.Label) + ","
+	if row.Label != "" || len(o) == 0 {
+		o["label"] = checked(row.Label)
 	}
-	return "{" + name + `"start":` + quote(row.Start) + `,"end":` + quote(row.End) + "}"
+	o["start"] = checked(row.Start)
+	o["end"] = checked(row.End)
+	return o
 }
