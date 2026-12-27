@@ -144,7 +144,7 @@ fn resubdivided(rng: &mut Rng, shape: &Shape) -> Shape {
 }
 
 /// `total` split into `parts` positive integers.
-fn compose(rng: &mut Rng, total: u32, parts: u32) -> Vec<u32> {
+pub fn compose(rng: &mut Rng, total: u32, parts: u32) -> Vec<u32> {
     let mut cuts: Vec<u32> = Vec::new();
     while cuts.len() + 1 < parts as usize {
         let c = rng.range(1, total - 1);

@@ -62,7 +62,7 @@ const RUNNERS = {
       "pip install -r examples/python/requirements.txt",
     );
     const version = check(run(python, ["-c", "import fiscalclock; print(fiscalclock.__version__)"]), "importing fiscalclock").trim();
-    return { version, run: (name) => run(python, ["-I", join(examples, sourcePath(language, name))], { cwd: definitions }) };
+    return { version, python, run: (name) => run(python, ["-I", join(examples, sourcePath(language, name))], { cwd: definitions }) };
   },
   js(language) {
     const pkg = JSON.parse(readFileSync(join(website, "node_modules/fiscalclock/package.json"), "utf8"));
@@ -106,6 +106,22 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
+// The warehouse and notebook recipes are Python only: those tools run Python.
+function checkRecipes(runner) {
+  for (const file of readdirSync(join(examples, "recipes")).filter((f) => f.endsWith(".py"))) {
+    const name = `recipes/${file.slice(0, -3)}`;
+    const result = run(runner.python, ["-I", join(examples, `${name}.py`)], { cwd: definitions });
+    const expected = normalise(readFileSync(join(examples, `${name}.out`), "utf8"));
+    if (result.status === 0 && normalise(result.stdout) === expected) {
+      console.log(`Recipe ${name}.py prints its expected output`);
+      continue;
+    }
+    failures += 1;
+    console.error(`FAIL ${name}.py (exit ${result.status})`);
+    console.error(`--- expected (${name}.out)\n${expected}--- actual\n${normalise(result.stdout)}${result.stderr}`);
+  }
+}
+
 let failures = 0;
 for (const language of LANGUAGES) {
   const runner = RUNNERS[language.key](language);
@@ -123,5 +139,6 @@ for (const language of LANGUAGES) {
     console.error(`--- expected (${outputPath(language, name)})\n${expected}--- actual\n${actual}${result.stderr}`);
   }
   console.log(`${language.label}: fiscalclock ${runner.version}, ${passed} of ${names.size} examples print their expected output`);
+  if (language.key === "python") checkRecipes(runner);
 }
 process.exit(failures === 0 ? 0 : 1);

@@ -8,28 +8,30 @@
 
 [![CI](https://github.com/Karthik-beta/fiscalclock/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Karthik-beta/fiscalclock/actions/workflows/ci.yml)
 [![Documentation](https://img.shields.io/badge/docs-fiscalclock.karthik.nz-blue)](https://fiscalclock.karthik.nz/)
-[![docs](https://github.com/Karthik-beta/fiscalclock/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/Karthik-beta/fiscalclock/actions/workflows/docs.yml)
-[![Coverage](https://img.shields.io/codecov/c/github/Karthik-beta/fiscalclock/main?label=coverage)](https://codecov.io/gh/Karthik-beta/fiscalclock)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Karthik-beta/fiscalclock/badge)](https://scorecard.dev/viewer/?uri=github.com/Karthik-beta/fiscalclock)
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17766/badge)](https://www.bestpractices.dev/projects/17766)
-[![OpenSSF Baseline](https://www.bestpractices.dev/projects/17766/baseline)](https://www.bestpractices.dev/projects/17766)
-[![SLSA Build Level 3](https://img.shields.io/badge/SLSA-Build%20Level%203-blue)](RELEASING.md#3-what-runs-before-publishing)
-[![REUSE status](https://api.reuse.software/badge/github.com/Karthik-beta/fiscalclock)](https://api.reuse.software/info/github.com/Karthik-beta/fiscalclock)
-[![skills.sh](https://skills.sh/b/Karthik-beta/fiscalclock)](https://skills.sh/Karthik-beta/fiscalclock)
 [![crates.io](https://img.shields.io/crates/v/fiscalclock?label=crates.io)](https://crates.io/crates/fiscalclock)
-[![docs.rs](https://img.shields.io/docsrs/fiscalclock?label=docs.rs)](https://docs.rs/fiscalclock)
 [![PyPI](https://img.shields.io/pypi/v/fiscalclock?label=PyPI)](https://pypi.org/project/fiscalclock/)
 [![npm](https://img.shields.io/npm/v/fiscalclock?label=npm)](https://www.npmjs.com/package/fiscalclock)
-[![Archived in Software Heritage](https://archive.softwareheritage.org/badge/origin/https://github.com/Karthik-beta/fiscalclock/)](https://archive.softwareheritage.org/browse/origin/?origin_url=https://github.com/Karthik-beta/fiscalclock)
-[![Licence: MIT OR Apache-2.0](https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-blue)](#licence)
 
-fiscalclock is an open-source fiscal calendar engine. You describe your organisation's fiscal calendar as a JSON definition, and it tells you which fiscal year, quarter, period and week any date falls in, the bounds of every period, and the labels your organisation uses for them.
+Fiscal years, quarters and 53-week years differ between organisations, so the same date can fall in different quarters. fiscalclock computes them from a JSON definition of your calendar, with the same results in Rust, Python and JavaScript.
 
-**Status:** As of 19 Dec 2026, the latest stable release is [0.4.0](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.4.0). It adds dimension columns, range operations, a JSON Schema for definitions and the command-line interface. [Upgrading from 0.3 to 0.4](docs/upgrading-to-0.4.md) explains the breaking changes. The definition format and API are version 1 drafts and may change before 1.0. Changes are recorded in the [changelog](CHANGELOG.md), and the [wiki](https://github.com/Karthik-beta/fiscalclock/wiki) documents the design.
+With the [4-5-4 definition below](#what-a-definition-looks-like) saved as `nrf.json`:
 
-## Why it exists
+```python
+from pathlib import Path
 
-Real fiscal calendars vary in how the year is bounded (a fixed date, or a 52/53-week rule such as "the Saturday nearest 31 January"), how it is subdivided (calendar months, 4-4-5 week patterns, thirteen 4-week periods) and how it is named ("FY2026", "fiscal 2025", "FY 2025-26"). The [Analysis](https://github.com/Karthik-beta/fiscalclock/wiki/Analysis) page compares the tools it surveyed as of 31 Oct 2026. Java, Perl, Power BI, SAP and Elixir tools handle parts of this, but it found no open, data-defined engine shared across Rust, Python and JavaScript. fiscalclock aims to be that engine, with identical answers in all three languages.
+from fiscalclock import FiscalCalendar
+
+cal = FiscalCalendar(Path("nrf.json").read_text())
+here = cal.locate("2024-02-03")
+
+print(f"{cal.format(here.quarter)}, period {here.period.index}, week {here.week.index}")
+print(f"{cal.format(here.year)}: {here.year.start} to {here.year.last_day}, {here.year.weeks} weeks")
+```
+
+```text
+Q4 FY2023, period 12, week 53
+FY2023: 2023-01-29 to 2024-02-03, 53 weeks
+```
 
 ## Packages
 
@@ -41,9 +43,19 @@ All three packages are built from the same Rust core and return the same JSON fo
 | Python package | `pip install fiscalclock` | CPython 3.10 and later, and free-threaded 3.14; wheels for Linux, macOS and Windows | [`bindings/python`](bindings/python/README.md) |
 | npm package | `npm install fiscalclock` | Node.js 22 and later, and browsers (WebAssembly) | [`bindings/js`](bindings/js/README.md) |
 
-Install the command-line interface with `cargo install fiscalclock-cli --version 0.4.0 --locked` or download a prebuilt binary from the [0.4.0 release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.4.0). See the [CLI guide](docs/cli.md) for usage. From 0.5.0, releases will also carry a library and header for [C and C++](crates/ffi/README.md). The Python and npm packages will also carry an MCP server for AI agents: see the [MCP guide](docs/mcp.md).
+`cal.dimension("2024-02-04", "2025-02-02")` returns one row per day, ready for a data frame (364 rows with the definition below). The [Python](bindings/python/README.md) and [npm](bindings/js/README.md) guides list every operation.
+
+Install the command-line interface with `cargo install fiscalclock-cli --version 0.5.0 --locked` or download a prebuilt binary from the [0.5.0 release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.5.0). See the [CLI guide](docs/cli.md) for usage. From 0.5.0, each release also carries a library and header for [C and C++](crates/ffi/README.md), and the Python and npm packages include an MCP server for AI agents: see the [MCP guide](docs/mcp.md).
+
+0.5.0 also added `describe`, `infer` and a compatibility module for the fiscalyear package. If you are on 0.3, read [Upgrading from 0.3 to 0.4](docs/upgrading-to-0.4.md) first.
 
 The [Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap) lists what each release contains and the correctness gate it must pass.
+
+**Status:** [0.5.0](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.5.0) is the latest stable release as of 27 Dec 2026; the definition format and API are version 1 drafts that may change before 1.0 ([changelog](CHANGELOG.md), [design wiki](https://github.com/Karthik-beta/fiscalclock/wiki)).
+
+## Why it exists
+
+Real fiscal calendars vary in how the year is bounded (a fixed date, or a 52/53-week rule such as "the Saturday nearest 31 January"), how it is subdivided (calendar months, 4-4-5 week patterns, thirteen 4-week periods) and how it is named ("FY2026", "fiscal 2025", "FY 2025-26"). The [Analysis](https://github.com/Karthik-beta/fiscalclock/wiki/Analysis) page compares the tools it surveyed as of 31 Oct 2026. Java, Perl, Power BI, SAP and Elixir tools handle parts of this, but it found no open, data-defined engine shared across Rust, Python and JavaScript. fiscalclock aims to be that engine.
 
 ## What a definition looks like
 
@@ -69,28 +81,6 @@ This definition has the year and week structure of the NRF 4-5-4 retail calendar
 
 The format is specified in [`spec/definition-v1.md`](spec/definition-v1.md).
 
-## Using it from Python
-
-With that definition saved as `nrf.json`:
-
-```python
-import datetime as dt
-from pathlib import Path
-
-from fiscalclock import FiscalCalendar
-
-cal = FiscalCalendar(Path("nrf.json").read_text())
-
-here = cal.locate(dt.date(2024, 2, 3))
-assert cal.format(here.quarter) == "Q4 FY2023"
-assert cal.period("year", 2023).weeks == 53
-
-rows = cal.dimension("2024-02-04", "2025-02-02")  # one row per day, ready for a data frame
-assert len(rows) == 364
-```
-
-The [Python](bindings/python/README.md) and [npm](bindings/js/README.md) guides list every operation.
-
 ## For coding agents
 
 - **Skill:** `npx skills add Karthik-beta/fiscalclock` installs [`skills/fiscalclock/SKILL.md`](skills/fiscalclock/SKILL.md), which gives an agent the library's rules and working examples. The same text is the site's [guide for coding agents](https://fiscalclock.karthik.nz/guides/coding-agents/).
@@ -106,13 +96,41 @@ The [Python](bindings/python/README.md) and [npm](bindings/js/README.md) guides 
 - **Identical output in every language.** On every push to `main`, and on every pull request that changes a file the package jobs read, [CI](.github/workflows/ci.yml) runs all vectors through Rust and through the Python and npm packages on Linux, macOS and Windows, and requires the 14 raw outputs to match the Rust output byte for byte.
 - **Reproducible verification.** Every date-arithmetic claim in the design documents is reproduced by a standard-library script in [`research/verification/`](research/verification/README.md), which CI reruns on every pull request.
 
+## Project health
+
+Tests and documentation: the documentation checks, test coverage and the Rust API documentation.
+
+[![docs](https://github.com/Karthik-beta/fiscalclock/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/Karthik-beta/fiscalclock/actions/workflows/docs.yml)
+[![Coverage](https://img.shields.io/codecov/c/github/Karthik-beta/fiscalclock/main?label=coverage)](https://codecov.io/gh/Karthik-beta/fiscalclock)
+[![docs.rs](https://img.shields.io/docsrs/fiscalclock?label=docs.rs)](https://docs.rs/fiscalclock)
+
+Security: OpenSSF assessments of security practices.
+
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Karthik-beta/fiscalclock/badge)](https://scorecard.dev/viewer/?uri=github.com/Karthik-beta/fiscalclock)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17766/badge)](https://www.bestpractices.dev/projects/17766)
+[![OpenSSF Baseline](https://www.bestpractices.dev/projects/17766/baseline)](https://www.bestpractices.dev/projects/17766)
+
+Supply chain: the build level of releases and the source code archive.
+
+[![SLSA Build Level 3](https://img.shields.io/badge/SLSA-Build%20Level%203-blue)](RELEASING.md#3-what-runs-before-publishing)
+[![Archived in Software Heritage](https://archive.softwareheritage.org/badge/origin/https://github.com/Karthik-beta/fiscalclock/)](https://archive.softwareheritage.org/browse/origin/?origin_url=https://github.com/Karthik-beta/fiscalclock)
+
+Licensing: the licence, and whether every file states its own.
+
+[![Licence: MIT OR Apache-2.0](https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-blue)](#licence)
+[![REUSE status](https://api.reuse.software/badge/github.com/Karthik-beta/fiscalclock)](https://api.reuse.software/info/github.com/Karthik-beta/fiscalclock)
+
+Listing: the agent skill on skills.sh.
+
+[![skills.sh](https://skills.sh/b/Karthik-beta/fiscalclock)](https://skills.sh/Karthik-beta/fiscalclock)
+
 ## Supply chain
 
 - Releases are built and published only by the [release workflow](.github/workflows/release.yml), from a version tag on `main`. Each publish step needs the maintainer's approval in a protected GitHub environment.
 - Before publishing, the workflow installs the built wheel and npm tarball on Linux, macOS and Windows and runs a smoke test.
-- The [0.4.0 release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.4.0) includes build provenance attestations signed by `build.yml` for the wheels, source distribution, npm tarball, crates and CLI binaries. The [independent release verification](https://github.com/Karthik-beta/fiscalclock/actions/runs/50470634520) checked the attestations and confirmed that the registry files matched the release files.
+- The [0.5.0 release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.5.0) includes build provenance attestations signed by `build.yml` for the wheels, source distribution, npm tarball, crates, CLI binaries and C packages. The [independent release verification](https://github.com/Karthik-beta/fiscalclock/actions/runs/52060325147) checked the attestations and confirmed that the registry files matched the release files.
 - Each release from 0.4.0-rc.2 includes `fiscalclock-<version>.sigstore.json`. See [Verify a release download](SECURITY.md#verify-a-release-download) for GitHub and local bundle verification.
-- The [0.4.0 files on PyPI](https://pypi.org/project/fiscalclock/0.4.0/#files) and the npm tarball also have registry provenance (`npm view fiscalclock@0.4.0 dist.attestations`). The [independent release verification](https://github.com/Karthik-beta/fiscalclock/actions/runs/50470634520) checked both.
+- The [0.5.0 files on PyPI](https://pypi.org/project/fiscalclock/0.5.0/#files) and the npm tarball also have registry provenance (`npm view fiscalclock@0.5.0 dist.attestations`). The [independent release verification](https://github.com/Karthik-beta/fiscalclock/actions/runs/52060325147) checked both.
 - The release workflow publishes to all three registries with trusted publishing: it authenticates with short-lived OIDC credentials, and the repository stores no registry tokens. Version 0.1.0 was published to crates.io and npm with API tokens, which were removed before 0.2.0 ([#35](https://github.com/Karthik-beta/fiscalclock/issues/35)).
 - The core depends only on `serde`, `serde_json` and `sha2`, forbids `unsafe` code, and reads no clock, environment variable or global state.
 
