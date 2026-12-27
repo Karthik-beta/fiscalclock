@@ -16,15 +16,23 @@ definition whose labels contain ``'``, and an empty range, a single day and a
 ``DATE 'YYYY-MM-DD'`` literal, the reason the SQL output writes dates as
 plain strings.
 
+It also runs the website's date table guide: the commands in
+``website/examples/sql/export.sh``, then ``duckdb.sql`` and, with ``--postgres``,
+``postgres.sql`` with ``psql`` (the database that the ``PG*`` variables name),
+each of which must print ``quarters.out``.
+
 Run, from the repository root, after ``cargo build -p fiscalclock-cli``::
 
-    uv run --no-project --with duckdb==2.0.1 --with pyarrow==26.0.1 python -I cli/tests/load_check.py target/debug/fiscalclock
+    uv run --no-project --with duckdb==2.0.1 --with pyarrow==26.0.1 python -I cli/tests/load_check.py target/debug/fiscalclock [--postgres]
 """
 
 import csv
 import datetime
 import io
 import json
+import os
+import shlex
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -153,12 +161,46 @@ def check(binary, name, definition, start, end):
     return len(want)
 
 
+def check_guide(binary, postgres):
+    guide = ROOT / "website" / "examples" / "sql"
+    want = (guide / "quarters.out").read_text(encoding="utf-8")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        shutil.copy(ROOT / "docs" / "examples" / "retail-4-5-4.json", tmp)
+        for name in ("duckdb.sql", "postgres.sql"):
+            shutil.copy(guide / name, tmp)
+        # Each line is one command and a redirect, so no shell is needed.
+        for line in (guide / "export.sh").read_text(encoding="utf-8").splitlines():
+            if line.startswith("fiscalclock "):
+                command, target = line.split(" > ")
+                with open(tmp / target, "wb") as out:
+                    subprocess.run([binary, *shlex.split(command)[1:]], cwd=tmp, stdout=out, check=True)
+        before = os.getcwd()
+        os.chdir(tmp)
+        try:
+            duck = duckdb.connect()
+            rows = duck.execute((tmp / "duckdb.sql").read_text(encoding="utf-8")).fetchall()
+            duck.close()
+        finally:
+            os.chdir(before)
+        got = {"duckdb.sql": "".join(",".join(map(str, row)) + "\n" for row in rows)}
+        if postgres:
+            ran = subprocess.run(["psql", "-X", "-q", "--csv", "-t", "-v", "ON_ERROR_STOP=1", "-f", "postgres.sql"],
+                                 cwd=tmp, capture_output=True, text=True, check=True)
+            got["postgres.sql"] = ran.stdout
+    for name, text in got.items():
+        if text != want:
+            sys.exit(f"{name} printed:\n{text}expected:\n{want}")
+    print(f"the date table guide: {', '.join(got)} print quarters.out")
+
+
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3) or sys.argv[2:] not in ([], ["--postgres"]):
         sys.exit(__doc__)
     if (duckdb.__version__, pa.__version__) != (DUCKDB_VERSION, PYARROW_VERSION):
         sys.exit(f"needs duckdb {DUCKDB_VERSION} and pyarrow {PYARROW_VERSION}, found {duckdb.__version__} and {pa.__version__}")
     binary = Path(sys.argv[1]).resolve()
+    check_guide(binary, "--postgres" in sys.argv)
     try:
         sqlite3.connect(":memory:").execute("SELECT DATE '2024-01-01'")
         sys.exit("SQLite now accepts DATE '…' literals; the SQL output could use them (ADR-0044)")

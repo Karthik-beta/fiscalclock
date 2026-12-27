@@ -655,6 +655,54 @@ fn explain_has_one_step_per_level() {
 }
 
 #[test]
+fn check_output_and_row_limit() {
+    let row = json!({"level": "quarter", "year": 2023, "index": 4, "start": "2023-10-29", "end": "2024-02-03"});
+    let nope = json!({"label": "nope", "start": "2023-10-29", "end": "2024-02-03"});
+    assert_eq!(
+        call(
+            &nrf(),
+            "check",
+            json!({"ends": "inclusive", "rows": [row, nope]})
+        ),
+        r#"{"rows":[{"status":"match","period":{"level":"quarter","year":2023,"index":4,"start":"2023-10-29","end_exclusive":"2024-02-04","last_day":"2024-02-03","days":98,"weeks":14,"has_extra_week":true},"code":null,"candidates":[]},{"status":"unknown","period":null,"code":"LABEL_NOT_RECOGNISED","candidates":[]}],"counts":{"match":1,"mismatch":0,"unknown":1,"ambiguous":0}}"#
+    );
+    let most = call_ok(
+        &nrf(),
+        "check",
+        json!({"ends": "inclusive", "rows": vec![&row; 10_000]}),
+    );
+    assert_eq!(most["counts"]["match"], 10_000);
+    assert_err(
+        &nrf(),
+        "check",
+        json!({"ends": "inclusive", "rows": vec![&row; 10_001]}),
+        "INVALID_ARGUMENT",
+        "rows",
+    );
+}
+
+#[test]
+fn check_returns_at_most_100_000_candidates() {
+    // Eight schemes that each read "2020-01" at four levels: 32 candidates a
+    // row, so 3,125 rows have exactly 100,000.
+    let mut def = fixed_date(4, 1, None, "monday", &[3, 3, 3, 3], "start");
+    let templates = json!({"year": "{yyyy}-01", "quarter": "{yyyy}-0{q}", "period": "{yyyy}-{pp}", "week": "{yyyy}-{ww}"});
+    let schemes: serde_json::Map<String, Value> = (0..8)
+        .map(|i| {
+            let scheme = json!({"year_number": "start", "offset": i, "templates": templates});
+            (format!("s{i}"), scheme)
+        })
+        .collect();
+    def["naming"] = json!({"default": "s0", "schemes": schemes});
+    let row = json!({"label": "2020-01", "start": "2020-04-01", "end": "2021-03-31"});
+    let args = |n: usize| json!({"ends": "inclusive", "rows": vec![&row; n]});
+    let most = call_ok(&def, "check", args(3_125));
+    assert_eq!(most["counts"]["ambiguous"], 3_125);
+    assert_eq!(most["rows"][0]["candidates"].as_array().unwrap().len(), 32);
+    assert_err(&def, "check", args(3_126), "INVALID_ARGUMENT", "rows");
+}
+
+#[test]
 fn any_input_returns_json_and_never_panics() {
     let defs = [
         nrf().to_string(),

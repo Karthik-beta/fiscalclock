@@ -130,6 +130,30 @@ class Basics(unittest.TestCase):
             self.cal.trailing("week", "2024-02-04", 0)
         self.assertEqual((cm.exception.code, cm.exception.path), ("INVALID_ARGUMENT", "n"))
 
+    def test_check(self):
+        rows = [
+            {"label": "FY2023", "start": dt.date(2023, 1, 29), "end": "2024-02-03", "revenue": decimal.Decimal(1)},
+            types.MappingProxyType({"level": "quarter", "year": 2023, "index": 4, "start": "2023-10-29", "end": "2024-02-02"}),
+            {"label": "nope", "start": "2023-01-29", "end": "2024-02-03"},
+        ]
+        out = self.cal.check(rows, "inclusive")
+        self.assertEqual([r["status"] for r in out["rows"]], ["match", "mismatch", "unknown"])
+        self.assertEqual(out["rows"][1]["period"]["last_day"], "2024-02-03")
+        self.assertEqual(out["counts"], {"match": 1, "mismatch": 1, "unknown": 1, "ambiguous": 0})
+        self.assertEqual(self.cal.check(tuple(rows[:1]), "exclusive")["counts"]["mismatch"], 1)
+        good = {"label": "FY2023", "start": "2023-01-29", "end": "2024-02-03"}
+        for bad, ends, code, path in [
+            ([good], None, "INVALID_ARGUMENT", "ends"),
+            ("FY2023", "inclusive", "INVALID_ARGUMENT", "rows"),
+            (iter([good]), "inclusive", "INVALID_ARGUMENT", "rows"),
+            ([good, "FY2023"], "inclusive", "INVALID_ARGUMENT", "rows[1]"),
+            ([good, {**good, "end": "2024-02-30"}], "inclusive", "INVALID_DATE", "rows[1].end"),
+            ([{"label": "FY2023", "start": "2023-01-29"}], "inclusive", "INVALID_ARGUMENT", "rows[0].end"),
+        ]:
+            with self.assertRaises(FiscalclockError) as cm:
+                self.cal.check(bad, ends)
+            self.assertEqual((cm.exception.code, cm.exception.path), (code, path))
+
     def test_explain(self):
         out = self.cal.explain(dt.date(2024, 2, 3))
         self.assertEqual(out["calendar_id"], self.cal.calendar_id)
@@ -343,6 +367,8 @@ class TimestampsAreRejected(unittest.TestCase):
             self.assert_rejected(lambda: self.cal.to_date("week", value), "date")
             self.assert_rejected(lambda: self.cal.trailing("week", value, 2), "date")
             self.assert_rejected(lambda: self.cal.overlapping("week", value, "2024-03-01"), "start")
+            row = {"label": "FY2023", "start": "2023-01-29", "end": value}
+            self.assert_rejected(lambda: self.cal.check([row], "inclusive"), "rows[0].end")
 
     def test_datetime_subclass(self):
         class Stamp(dt.datetime):
