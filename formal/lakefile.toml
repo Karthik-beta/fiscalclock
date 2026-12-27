@@ -5,3 +5,8 @@ defaultTargets = ["FiscalModel"]
 
 [[lean_lib]]
 name = "FiscalModel"
+
+# Answers the queries of crates/core/tests/lean_model.rs.
+[[lean_exe]]
+name = "compare"
+root = "Compare"

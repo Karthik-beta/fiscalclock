@@ -2,7 +2,7 @@
 
 A model of [`spec/definition-v1.md`](../spec/definition-v1.md) in [Lean 4](https://lean-lang.org/), and proofs about it. It was written from the spec, without reading the Rust code, so it is a second reading of the spec ([ADR-0054](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0054-machine-checked-proofs)).
 
-**The theorems are about this model, not about the Rust code.** These properties are proved for the model. Nothing here proves that the Rust code computes the same results, and no test compares the two yet.
+**The theorems are about this model, not about the Rust code.** These properties are proved for the model. Nothing here proves that the Rust code computes the same results. A [test](#comparison-with-the-rust-core) compares the two on a sample.
 
 ## What is modelled
 
@@ -81,9 +81,21 @@ The model takes the most literal reading, and marks each place in `Model.lean` o
 3. **Week 1 of a year shorter than a week.** The text ends week 1 the day before the next `starts_on` day, which could be after the end of the year. The model ends it with the year. No `fixed_date` or `week_based` year is that short, but a table year can be: nothing in the spec sets a shortest table year.
 4. **An empty stub period.** `STUB_OUT_OF_BOUNDS` applies when a stub period "is empty". The model also rejects one that would end before it starts, which `RULE_CONFLICT` names separately for `anchored` periods.
 
+## Comparison with the Rust core
+
+[`crates/core/tests/lean_model.rs`](../crates/core/tests/lean_model.rs) asks the model and the crate the same questions and fails on any difference. **It is a test, not a proof:** it covers only the definitions and dates it tries.
+
+- **Questions.** A definition and a date. The answer is the fiscal year's `start` and `end_exclusive`, the week number and the week's `start` and `end_exclusive`, or `OUT_OF_RANGE`. [`Compare.lean`](Compare.lean) answers for the model, from `Definition.locate`, `yearBounds` and `weekBounds`, and reports a definition that `Definition.Valid` rejects.
+- **Definitions.** A pull request takes a random 400 `fixed_date` and 800 `week_based` definitions. The weekly and manual runs take all 2,856 `fixed_date` and all 14,616 `week_based` ones.
+- **Dates.** The ends of 0001-01-01 to 9999-12-31, the edges of the first and last supported fiscal years, the edges of random fiscal years and of their first and last weeks, and random dates. The seed is fixed and printed.
+- **Year numbering.** The crate also needs a `year_number`. The test takes the first of `"start"`, `"end"` and `"majority"` that validation accepts, and prints any definition for which it refuses all three.
+- **Negative control.** After a successful comparison, the test alters one of the model's answers and checks that the comparison then fails.
+
+Not compared: year numbers, periods, quarters, labels and everything [not modelled](#what-is-modelled).
+
 ## Checks
 
-[`lean.yml`](../.github/workflows/lean.yml) runs for each pull request that changes this directory, and weekly. It builds the proofs with warnings as errors, so an unfinished proof (`sorry`) fails, compares the output of [`Axioms.lean`](Axioms.lean) with `axioms.expected.txt`, and replays the proofs through the kernel with `leanchecker`.
+[`lean.yml`](../.github/workflows/lean.yml) runs for each pull request that changes this directory or the core files that decide the answers, weekly and on demand. It builds the proofs with warnings as errors, so an unfinished proof (`sorry`) fails, compares the output of [`Axioms.lean`](Axioms.lean) with `axioms.expected.txt`, replays the proofs through the kernel with `leanchecker`, and runs the comparison.
 
 With the Lean version that [`lean-toolchain`](lean-toolchain) names, the same checks run from this directory:
 
@@ -91,4 +103,6 @@ With the Lean version that [`lean-toolchain`](lean-toolchain) names, the same ch
 lake build --wfail
 lake env lean Axioms.lean | diff -u axioms.expected.txt -
 lake env leanchecker FiscalModel
+lake build --wfail compare
+cd .. && LEAN_COMPARE_BIN="$PWD/formal/.lake/build/bin/compare" cargo test --release -p fiscalclock --test lean_model -- --ignored --nocapture
 ```
