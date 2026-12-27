@@ -26,15 +26,6 @@ theorem daysBeforeYear_succ (y : Int) :
   have b : y % 400 = 0 → y % 100 = 0 := by omega
   unfold daysBeforeYear IsLeap
   rw [e]
-  generalize y / 4 = q4 at *
-  generalize y / 100 = q100 at *
-  generalize y / 400 = q400 at *
-  generalize (y - 1) / 4 = p4 at *
-  generalize (y - 1) / 100 = p100 at *
-  generalize (y - 1) / 400 = p400 at *
-  generalize y % 4 = r4 at *
-  generalize y % 100 = r100 at *
-  generalize y % 400 = r400 at *
   split <;> omega
 
 theorem daysBeforeMonth_succ (y : Int) {m : Int} (h1 : 1 ≤ m) (h2 : m < 12) :
@@ -119,7 +110,7 @@ theorem fixedStart_step (y : Int) {m d : Int} (short : Option ShortMonth)
   have hn := not_leap_twice y
   unfold fixedStart dayNumber
   by_cases hl : IsLeap y <;> by_cases hl' : IsLeap (y + 1) <;>
-    simp only [hl, hl', and_self, not_true_eq_false, if_true, if_false] at hs hn <;>
+    simp only [hl, hl', and_self, not_true_eq_false, ite_true, ite_false] at hs hn <;>
     rcases month_cases h1 h2 with
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     rcases short with _ | (_ | _) <;>
@@ -132,7 +123,7 @@ theorem targetDay_step (y : Int) {m : Int} (d : AnchorDay) (h1 : 1 ≤ m) (h2 : 
   have hs := daysBeforeYear_succ y
   have hn := not_leap_twice y
   by_cases hl : IsLeap y <;> by_cases hl' : IsLeap (y + 1) <;>
-    simp only [hl, hl', and_self, not_true_eq_false, if_true, if_false] at hs hn <;>
+    simp only [hl, hl', and_self, not_true_eq_false, ite_true, ite_false] at hs hn <;>
     rcases month_cases h1 h2 with
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
     cases d <;>

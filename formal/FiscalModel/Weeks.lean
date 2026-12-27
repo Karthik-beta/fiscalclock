@@ -37,7 +37,6 @@ theorem weekOf_spec (s : Int) (i : Interval) {n : Int} (h : i.Contains n) :
       (weekBounds s i (weekOf s i n)).Contains n := by
   have := secondWeekStart_near s i
   simp only [weekCount, weekBounds, weekOf, Interval.Contains] at *
-  generalize secondWeekStart s i = f at *
   (repeat' split) <;> omega
 
 theorem week_unique (s : Int) (i : Interval) {n j k : Int} (hj : 1 ≤ j) (hk : 1 ≤ k)
@@ -46,7 +45,7 @@ theorem week_unique (s : Int) (i : Interval) {n j k : Int} (hj : 1 ≤ j) (hk : 
   simp only [weekBounds, Interval.Contains] at *
   generalize secondWeekStart s i = f at *
   by_cases a : j = 1 <;> by_cases b : k = 1 <;>
-    simp only [a, b, if_true, if_false] at h h' ⊢ <;> omega
+    simp only [a, b, ite_true, ite_false] at h h' ⊢ <;> omega
 
 /-- A year of whole weeks that starts on `starts_on` has only 7-day weeks. -/
 theorem whole_weeks {s : Int} (i : Interval) (hs : weekday i.start = s)
