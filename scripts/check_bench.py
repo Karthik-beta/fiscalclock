@@ -60,14 +60,14 @@ def self_test():
     print(f"self-test passed on {len(jobs)} recorded jobs")
 
 
-def main(argv):
-    if argv == ["--self-test"]:
+def main(args):
+    if args == ["--self-test"]:
         self_test()
         return 0
-    if len(argv) != 2:
+    if len(args) != 2:
         print(__doc__, file=sys.stderr)
         return 2
-    base, head = (fastest(Path(p).read_text(encoding="utf-8")) for p in argv)
+    base, head = (fastest(Path(p).read_text(encoding="utf-8")) for p in args)
     shared = [case for case in base if case in head]
     if not shared:
         print("no case is in both outputs", file=sys.stderr)
@@ -84,4 +84,4 @@ def main(argv):
 if __name__ == "__main__":
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:]))  # cspell:ignore argv

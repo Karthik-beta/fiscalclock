@@ -289,7 +289,7 @@ jobs:
           cargo build --release --locked -p fiscalclock-bench
           CARGO_TARGET_DIR="$RUNNER_TEMP/base-target" cargo build --release --locked -p fiscalclock-bench --manifest-path "$RUNNER_TEMP/base/Cargo.toml"
       - name: Benchmarks, compared with the base, in the job summary
-        # bash, unlike the default shell, sets pipefail, so tee hides no failure.
+        # With shell: bash, a failure on the left of a pipe fails the step, so tee hides none.
         shell: bash
         run: |
           for round in 1 2 3; do
