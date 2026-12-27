@@ -54,6 +54,36 @@ Out of scope: an attacker who controls the process that calls fiscalclock, and w
 | Vulnerable dependencies (CWE-1395) | Dependabot version and security updates; OpenSSF Scorecard's vulnerability check; lock files for every ecosystem. | [.github/dependabot.yml](.github/dependabot.yml); [#131](https://github.com/Karthik-beta/fiscalclock/pull/131). |
 | Supply-chain tampering (CWE-494) | Actions pinned by commit SHA and CI pip installs pinned by hash; CodeQL and zizmor on every pull request; required reviews and the `ci-passed` check on `main`; tag rules so only the maintainer creates release tags and tags cannot move; trusted publishing with no stored registry tokens; a Sigstore-signed build provenance attestation for every release file; the crate rebuilt and compared byte for byte before publishing; immutable releases. | [.github/workflows/](.github/workflows/); [RELEASING.md](RELEASING.md); [README.md](README.md#why-you-can-check-the-results). |
 
+## Proved properties
+
+As of 27 Dec 2026, the properties below are proved: [Kani](https://model-checking.github.io/kani/) checks each one for every input within the bounds, on the Rust code that ships, instead of trying examples ([ADR-0054](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0054-machine-checked-proofs)). The job `kani` in [kani.yml](.github/workflows/kani.yml) runs every harness on pull requests that change this code, and weekly. The harnesses are in [date/proofs.rs](crates/core/src/date/proofs.rs) (D) and [timeline/proofs.rs](crates/core/src/timeline/proofs.rs) (T).
+
+| Property | Bounds | Assumptions | Harnesses |
+| --- | --- | --- | --- |
+| A year, month and day make a date exactly when they are a supported date, and the date gives them back. | Every `i32` year and `u32` month and day | None | D: `from_ymd_accepts_exactly_the_supported_dates_and_ymd_returns_them` |
+| Each day number is one calendar date, the next number is the next date, and the weekday moves on by one. The range is 0001-01-01 to 9999-12-31. | Every supported date | 1970-01-01 was a Thursday | D: `every_day_number_is_one_supported_date`, `the_next_day_number_is_the_next_calendar_date`, `the_range_runs_from_0001_01_01_to_9999_12_31`, `weekday_advances_by_one_each_day` |
+| `checked_add_days` is exact, and returns nothing exactly when the result is outside the range. | Every supported date, every `i64` number of days | None | D: `checked_add_days_is_exact_and_returns_none_exactly_outside_the_range` |
+| A `fixed_date` year has 365 or 366 days and starts in its calendar year. | Every month, day 1 to 31 and `short_month`; calendar years −4 to 10,004 | `short_month` is set exactly when the day is 29 or later | T: `civil_dates_are_consecutive_in_every_year_used`, `fixed_date_years_have_365_or_366_days`, `fixed_date_years_start_in_their_calendar_year` |
+| A `week_based` year starts and ends on the day its anchor rule describes, and has 364 or 371 days. | Every month, anchor day (1 to 28 or `"last"`), rule and `week.starts_on`; calendar years −4 to 10,004 | Joined by argument from the parts | T: `anchor_targets_are_the_day_named_in_the_month`, `anchor_targets_are_365_or_366_days_apart`, `pick_weekday_is_the_day_the_rule_describes`, `the_day_before_week_start_ends_a_week`, `picks_a_year_apart_are_364_or_371_days_apart` |
+| `search_key` returns the `fixed_date` or `week_based` year that contains the date. | Every such rule, every supported date | Joined by argument from the parts and the two rows above | T: `search_key_finds_the_date_when_five_years_cover_it`, `every_date_is_in_its_calendar_year`, `anchor_targets_are_in_their_calendar_year`, `fixed_date_years_start_in_their_calendar_year` |
+| Weeks tile the fiscal year: week 1 starts with the year and ends before the next `week.starts_on` day, each later week starts on that day and has 7 days except the last, which may be partial, and the last ends with the year. `week_of` returns the only week that contains the date. | Every first day, every length of 1 day or more within the supported dates, every `week.starts_on` | The year is not empty | T: `week_1_starts_with_the_year_and_ends_before_the_next_week_start`, `later_weeks_follow_on_week_start_and_have_7_days_except_the_last`, `week_of_is_the_only_week_that_contains_the_date` |
+
+The week proofs do not depend on how the year's bounds were found, so they also cover table years and transitions of any length. In a year too short to reach the next `week.starts_on` day, week 1 ends with the year.
+
+**Joined by argument.** A proof over a whole `week_based` rule did not finish in 25 minutes, so those proofs are split. The comments in `timeline/proofs.rs` argue how the parts give the whole property. Kani does not check that argument, nor that each fiscal year ends where the next starts (both come from the same expression) or that `Timeline::year_in` passes its own bounds to the week code.
+
+**Negative controls.** The harnesses named `control_…` repeat the assertions of a `timeline.rs` proof with one thing made wrong: a candidate hidden from `search_key`, a different rounding rule, or weeks counted from the wrong day. Each passes only if Kani finds a failing input, so the job fails if those assertions stop noticing the mistake. The proofs of `date.rs` and of `fixed_date` years have no control.
+
+**Assumed.** The definition passed validation, and Kani, its solver and the Rust compiler are correct.
+
+**Not proved.** Tests cover these:
+
+- that regular periods and quarters tile the year, and that the period of a date is right, for every subdivision type;
+- the lookup of years in a table, and the order of years across `exceptions.history` and transitions;
+- that validation accepts exactly the definitions the specification allows;
+- JSON parsing, labels, year numbers, `calendar_id`, explanations, `dimension` (with its weeks of a quarter and period) and `infer`;
+- the bindings.
+
 ## Residual risks
 
 - One person maintains the project and holds every publishing right ([GOVERNANCE.md](GOVERNANCE.md#maintainers)), so a compromised maintainer account is a single point of failure. The release environments' approval step and the tag rules limit what an automated attacker can publish, but not what the account itself can do.
