@@ -70,3 +70,7 @@ stdint
 lakehouse
 runtimes
 Snowsight
+leanprover
+zstd
+wfail
+leanchecker
