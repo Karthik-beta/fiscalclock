@@ -44,7 +44,7 @@ Published advisories are listed at <https://github.com/Karthik-beta/fiscalclock/
 
 The project's thresholds for findings from dependency scanning (Dependabot, the dependency review on pull requests, `cargo audit`) and from static analysis (CodeQL):
 
-- **Blocked before merging.** A pull request may not add or update a dependency with a known vulnerability of moderate severity or higher (the `dependency-review` job in `ci.yml`), and may not introduce a CodeQL alert of high severity or higher, or a CodeQL error (the code scanning rule in the `main` ruleset).
+- **Blocked before merging.** A pull request may not add or update a dependency with a known vulnerability of moderate severity or higher (the `consistency` job in `ci.yml`), and may not introduce a CodeQL alert of high severity or higher, or a CodeQL error (the code scanning rule in the `main` ruleset).
 - **Fixed or dismissed with a reason.** An open alert of high or critical severity is fixed within 30 days and a medium one within 90 days, or dismissed in GitHub with the reason it does not affect fiscalclock (for example, the vulnerable function is never called).
 - **Not affected, recorded as VEX.** When a vulnerability in a dependency is dismissed because it does not affect fiscalclock, the same pull request or release adds a statement with status `not_affected` and its justification to an [OpenVEX](https://github.com/openvex/spec) document, `vex/fiscalclock.openvex.json` in this repository. As of 11 December 2026 no alert has been dismissed this way, so the document does not exist yet.
 - **Before every release.** No release is tagged while an alert of high or critical severity is open without a recorded dismissal.
@@ -52,7 +52,7 @@ The project's thresholds for findings from dependency scanning (Dependabot, the 
 
 ## Secrets and credentials
 
-- **No long-lived publishing credentials.** Releases publish to crates.io, PyPI and npm with trusted publishing: each publish job gets a short-lived OIDC credential, and the repository stores no registry tokens ([RELEASING.md](RELEASING.md)).
+- **No long-lived publishing credentials.** Releases publish to crates.io, PyPI and npm with trusted publishing, and to NuGet in the same way once the maintainer has set it up: each publish job gets a short-lived OIDC credential, and the repository stores no registry tokens ([RELEASING.md](RELEASING.md)).
 - **As of 9 Dec 2026 the repository and its environments store no secrets.** Workflows use only the automatic `GITHUB_TOKEN`, with read-only default permissions.
 - **If a secret is ever needed,** it is stored as a GitHub environment secret, scoped to the one job that needs it, named in this section, and rotated at least once a year and whenever someone with access to it leaves.
 - **Never in git.** Secret scanning and push protection are on; a credential committed by mistake is revoked first, then removed.

@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "11 2 * * 3"
   workflow_dispatch:
 
 permissions:
@@ -27,59 +29,45 @@ env:
   ODD_LANG: tr_TR.UTF-8
 
 jobs:
-  # On a pull request, the jobs that build and test the packages run only when
-  # it changes a file they read: the workspace, the vectors, the examples the
-  # binding tests load, line-ending rules and this workflow. Every push to main
-  # runs all of them, so a path missing here shows up on main, not in a release.
+  # A heavy job runs only when a changed file can alter its result
+  # (scripts/changed_jobs.py has the rules); a file that no rule names runs
+  # everything. A pull request is compared with its base. A push to main is
+  # compared with the last commit on main whose ci run passed, so a run that
+  # failed or was cancelled leaves its files for the next one. The weekly run
+  # and a manual run skip nothing.
   changes:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read # finds main's last passing run
     outputs:
-      packages: ${{ steps.diff.outputs.packages }}
-      core: ${{ steps.diff.outputs.core }}
-      dbt: ${{ steps.diff.outputs.dbt }}
+      jobs: ${{ steps.jobs.outputs.jobs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
-      - name: Does the change touch a file the package jobs read?
-        id: diff
+      - name: Which jobs can the change affect?
+        id: jobs
         run: |
-          packages=true
-          # The semver job compares with a pull request's title, so it runs
-          # only on pull requests.
-          core=false
-          dbt=true
-          if [ "$EVENT" = pull_request ]; then
+          base=
+          case "$EVENT" in
             # HEAD is the pull request merged into its base, HEAD^1 the base.
-            changed=$(git diff --name-only HEAD^1 HEAD)
-            if ! grep -qE '^(crates/|bindings/|cli/|conformance/|fuzz/|bench/|docs/examples/|website/examples/sql/|spec/definition-v1\.schema\.json$|Cargo\.(toml|lock)$|deny\.toml$|scripts/(check_bench|check_binding_types|previous_vectors)\.py$|server\.json$|\.gitattributes$|\.github/requirements/hypothesis\.txt$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
-              packages=false
-            fi
-            if grep -qE '^(crates/core/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
-              core=true
-            fi
-            # The dbt job runs a released fiscalclock, so the core is not read.
-            if ! grep -qE '^(integrations/dbt/|conformance/vectors/cited/(nrf-53-week-years|apple-10q-2023-12-30|vishay-10q-quarter-ends)\.json$|docs/examples/4-4-5\.json$|\.github/requirements/dbt\.txt$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
-              dbt=false
-            fi
-          fi
-          {
-            echo "packages=$packages"
-            echo "core=$core"
-            echo "dbt=$dbt"
-          } >> "$GITHUB_OUTPUT"
-          {
-            echo "Package jobs run: $packages"
-            echo "Semver check runs: $core"
-            echo "dbt job runs: $dbt"
-          } >> "$GITHUB_STEP_SUMMARY"
+            pull_request) base=HEAD^1 ;;
+            push)
+              base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') &&
+                git fetch --quiet --depth=1 origin "$base" || base= ;;
+          esac
+          jobs=$(python3 -I scripts/changed_jobs.py "$EVENT" "$base")
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+          echo "Compared with \`${base:-nothing}\`. Jobs that run: \`$jobs\`" >> "$GITHUB_STEP_SUMMARY"
         env:
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
 
   rust:
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'rust')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -127,7 +115,7 @@ jobs:
   # change under cli/, so every change to the CLI's own Parquet writer.
   cli:
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'cli')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -158,7 +146,7 @@ jobs:
   # compares with the packages' replies, and its results against its schemas.
   mcp:
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'mcp')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -182,7 +170,7 @@ jobs:
 
   msrv:
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'msrv')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -208,33 +196,27 @@ jobs:
   # Conventional Commit title (`feat!:`), which becomes the squash commit and the
   # changelog entry: the break is then a warning and a line in the job summary
   # instead of a failure. The title is read when the job runs, so after editing
-  # it, re-run this job. Steps skip, and the job passes, when the core is
-  # unchanged or on a push.
+  # it, re-run this job.
   semver:
     needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'semver')
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       pull-requests: read # reads the current title, which a re-run does not refresh
-    env:
-      CORE: ${{ needs.changes.outputs.core }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.CORE == 'true'
         with:
           persist-credentials: false
           fetch-depth: 2
       - name: Install Rust
-        if: env.CORE == 'true'
         run: |
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
       - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
-        if: env.CORE == 'true'
         with:
           tool: cargo-semver-checks@0.52.0
       - name: The public API change is compatible, or the title declares a break
-        if: env.CORE == 'true'
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/core/Cargo.toml)
           release_type=minor
@@ -259,7 +241,7 @@ jobs:
   # dependency in the workspace, under the policy in deny.toml.
   deny:
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'deny')
     runs-on: ubuntu-24.04
     env:
       CARGO_DENY_VERSION: "0.22.3"
@@ -282,7 +264,7 @@ jobs:
   # timed on one runner, in turns, and compared by scripts/check_bench.py.
   bench:
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'bench')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -320,7 +302,7 @@ jobs:
 
   python:
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'python')
     strategy:
       fail-fast: false
       matrix:
@@ -368,9 +350,6 @@ jobs:
           sudo locale-gen "$ODD_LANG"
           TZ="$ODD_TZ" LANG="$ODD_LANG" LC_ALL="$ODD_LANG" python -m unittest discover -s bindings/python/tests -p test_conformance.py
           cmp "$RUNNER_TEMP/python.txt" target/transcripts/python.txt
-      - name: Binding types match the core
-        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
-        run: python -I scripts/check_binding_types.py
       - name: Consumer-side type check of the installed package
         if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
         run: |
@@ -415,7 +394,7 @@ jobs:
 
   js:
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'js')
     strategy:
       fail-fast: false
       matrix:
@@ -495,7 +474,7 @@ jobs:
   # the shared and the static library.
   c:
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'c')
     strategy:
       fail-fast: false
       matrix:
@@ -534,9 +513,66 @@ jobs:
           path: target/transcripts/c.txt
           if-no-files-found: error
 
+  # The .NET package (ADR-0053) on the C ABI: its tests and the conformance
+  # replay run on the project, then on the packed NuGet package.
+  dotnet:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'dotnet')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: bindings/dotnet
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: bindings/dotnet/global.json
+      - name: Build the native library
+        run: cargo build --release -p fiscalclock-ffi --locked
+      - name: Restore from the lock files
+        run: dotnet restore tests --locked-mode
+      - name: Tests, and the conformance cases replay
+        run: dotnet run --project tests --configuration Release --no-restore
+      - name: Transcript under an unusual TZ and LANG equals the default one
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          cp ../../target/transcripts/dotnet.txt "$RUNNER_TEMP/dotnet.txt"
+          sudo locale-gen "$ODD_LANG"
+          TZ="$ODD_TZ" LANG="$ODD_LANG" LC_ALL="$ODD_LANG" dotnet run --project tests --configuration Release --no-build
+          cmp "$RUNNER_TEMP/dotnet.txt" ../../target/transcripts/dotnet.txt
+      - name: The same tests on the packed NuGet package
+        run: |
+          dotnet pack src --configuration Release --no-restore --output packages
+          FromPackage=true dotnet run --project tests --configuration Release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: transcript-dotnet-${{ matrix.os }}
+          path: target/transcripts/dotnet.txt
+          if-no-files-found: error
+
   identical-output:
-    needs: [rust, mcp, python, js, c]
+    needs: [changes, rust, mcp, python, js, c, dotnet]
+    # A binding that the change cannot affect is skipped; one that failed stops this job.
+    if: ${{ !failure() && !cancelled() && contains(fromJSON(needs.changes.outputs.jobs), 'identical-output') }}
     runs-on: ubuntu-24.04
+    env:
+      # The number of transcripts each binding's matrix uploads, 0 when it did not run.
+      PYTHON: ${{ contains(fromJSON(needs.changes.outputs.jobs), 'python') && 7 || 0 }}
+      JS: ${{ contains(fromJSON(needs.changes.outputs.jobs), 'js') && 6 || 0 }}
+      C: ${{ contains(fromJSON(needs.changes.outputs.jobs), 'c') && 4 || 0 }}
+      DOTNET: ${{ contains(fromJSON(needs.changes.outputs.jobs), 'dotnet') && 4 || 0 }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -547,14 +583,14 @@ jobs:
           reference=transcripts/transcript-rust/rust.txt
           test -s "$reference"
           count=0
-          for f in transcripts/transcript-*/{rust,python,js,c}.txt; do
+          for f in transcripts/transcript-*/{rust,python,js,c,dotnet}.txt; do
             if [ -e "$f" ]; then
               cmp "$reference" "$f"
               count=$((count + 1))
             fi
           done
           echo "$count transcripts identical, $(wc -l < "$reference") cases each"
-          test "$count" -eq 18
+          test "$count" -eq $((1 + PYTHON + JS + C + DOTNET))
       - name: The MCP server gives the same bytes in every package on every platform
         run: |
           reference=transcripts/transcript-mcp/mcp-rust.txt
@@ -565,13 +601,13 @@ jobs:
             count=$((count + 1))
           done
           echo "$count transcripts identical, $(wc -l < "$reference") replies each"
-          test "$count" -eq 14
+          test "$count" -eq $((1 + PYTHON + JS))
 
   # A short run of every fuzz target. The long runs that count toward Gate D's
   # 24 CPU hours are in fuzz.yml.
   fuzz:
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'fuzz')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -589,13 +625,21 @@ jobs:
         run: |
           cargo +"$FUZZ_NIGHTLY" fmt --check
           cargo +"$FUZZ_NIGHTLY" clippy --locked --all-targets -- -D warnings
-      - name: Each target runs for a minute with no crash, hang or runaway allocation
+      # cspell:ignore xargs endgroup
+      # One target per core. Four at once share the machine, so each gets 90
+      # seconds where one at a time had 60.
+      - name: Each target runs for 90 seconds with no crash, hang or runaway allocation
         run: |
           python3 -I fuzz/seed_corpus.py
           cd fuzz
-          for target in validate_json validate_structured parse_label parent_dimension cli_args describe infer mcp; do
-            cargo +"$FUZZ_NIGHTLY" fuzz run "$target" "corpus/$target" --               -max_total_time=60 -timeout=10 -rss_limit_mb=2048 -print_final_stats=1
-          done
+          cargo +"$FUZZ_NIGHTLY" fuzz build
+          printf '%s\n' validate_json validate_structured parse_label parent_dimension cli_args describe infer mcp |
+            xargs -P "$(nproc)" -I{} bash -c '
+              status=0
+              cargo +"$FUZZ_NIGHTLY" fuzz run {} corpus/{} -- \
+                -max_total_time=90 -timeout=10 -rss_limit_mb=2048 -print_final_stats=1 > "$RUNNER_TEMP/{}.log" 2>&1 || status=1
+              echo "::group::{}: exit $status"; cat "$RUNNER_TEMP/{}.log"; echo "::endgroup::"
+              exit $status'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -611,7 +655,7 @@ jobs:
   # Keep the 95% branch floor set from 0.4.0-rc.2 and raise floors when coverage rises.
   coverage:
     needs: changes
-    if: needs.changes.outputs.packages == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'coverage')
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -661,18 +705,7 @@ jobs:
           disable_search: true
           fail_ci_if_error: true
 
-  # SECURITY.md#handling-security-findings: a pull request may not add or
-  # update a dependency with a known vulnerability of moderate severity or
-  # higher. On a push there is no pull request to compare, so the step skips
-  # and the job passes.
-  dependency-review:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        if: github.event_name == 'pull_request'
-        with:
-          fail-on-severity: moderate
-
+  # Quick checks that run on every change, on one runner.
   consistency:
     runs-on: ubuntu-24.04
     steps:
@@ -693,11 +726,21 @@ jobs:
         run: python3 -I scripts/changelog.py check
       - name: Every source file has a copyright line and an SPDX licence identifier
         run: python3 -I scripts/check_headers.py
+      - name: Binding types match the core and the error catalogue in the spec
+        run: python3 -I scripts/check_binding_types.py
+      # SECURITY.md#handling-security-findings: a pull request may not add or
+      # update a dependency with a known vulnerability of moderate severity or
+      # higher. Outside a pull request there is no change to compare.
+      - name: No new dependency has a known vulnerability
+        if: github.event_name == 'pull_request' && !cancelled()
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
 
   # The dbt package (ADR-0051): on DuckDB, its table equals `dimension`.
   dbt:
     needs: changes
-    if: needs.changes.outputs.dbt == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'dbt')
     runs-on: ubuntu-24.04
     env:
       DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
@@ -715,28 +758,22 @@ jobs:
   # One stable name for a ruleset to require. A skipped job counts as passing
   # for a required check, so requiring identical-output alone would let a
   # failed python or js job through. A skipped job passes here only when the
-  # changes job decided to skip the package jobs, or, for dbt, the dbt job.
+  # changes job left it out; one skipped because a job before it failed does not.
   ci-passed:
     if: always()
-    needs: [changes, rust, cli, mcp, msrv, semver, deny, bench, python, js, c, identical-output, fuzz, coverage, dependency-review, consistency, dbt]
+    needs: [changes, rust, cli, mcp, msrv, semver, deny, bench, python, js, c, dotnet, identical-output, fuzz, coverage, consistency, dbt]
     runs-on: ubuntu-24.04
     steps:
-      - name: Every ci job passed
+      - name: Every job that the change can affect passed
         run: |
-          if [ "$DBT_RESULT" != skipped ] || [ "$DBT" != false ]; then
-            test "$DBT_RESULT" = success
-          fi
-          # Every job but dbt, which has its own condition above.
-          results=$(jq -r 'del(.dbt) | .[].result' <<< "$NEEDS")
-          test -n "$results"
-          for result in $results; do
-            if [ "$result" = skipped ] && [ "$PACKAGES" = false ]; then
-              continue
-            fi
-            test "$result" = success
-          done
+          python3 -I - <<'EOF'
+          import json, os
+          jobs = ["consistency", *json.loads(os.environ["JOBS"])]
+          bad = {name: need["result"] for name, need in json.loads(os.environ["NEEDS"]).items()
+                 if need["result"] != "success" and (need["result"] != "skipped" or name in jobs)}
+          print(f"Not passed: {bad}" if bad else "Every job passed or was left out")
+          raise SystemExit(bool(bad))
+          EOF
         env:
           NEEDS: ${{ toJSON(needs) }}
-          DBT_RESULT: ${{ needs.dbt.result }}
-          DBT: ${{ needs.changes.outputs.dbt }}
-          PACKAGES: ${{ needs.changes.outputs.packages }}
+          JOBS: ${{ needs.changes.outputs.jobs }}

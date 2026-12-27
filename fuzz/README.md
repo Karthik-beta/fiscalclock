@@ -38,7 +38,7 @@ cd fuzz
 cargo +nightly-2026-11-01 fuzz run validate_json corpus/validate_json -- -max_total_time=60 -timeout=10 -rss_limit_mb=2048
 ```
 
-`python -I scripts/check.py fuzz` runs the same one-minute run of each target, after `fmt` and `clippy`, as the `fuzz` job in CI does.
+`python -I scripts/check.py fuzz` runs each target for a minute, one after another, after `fmt` and `clippy`. The `fuzz` job in CI does the same with one target per core at a time, for 90 seconds each.
 
 On Windows, cargo-fuzz builds with the MSVC AddressSanitizer, so the folder holding `clang_rt.asan_dynamic-x86_64.dll` (in the Visual Studio build tools, under `VC/Tools/MSVC/<version>/bin/Hostx64/x64`) must be on `PATH`; without it the target exits with `STATUS_DLL_NOT_FOUND`. `--sanitizer none` does not help on Windows: the link then fails on the `__sancov_pcs` symbols. On 24 Nov 2026, a Windows run with AddressSanitizer managed 6 to 17 inputs per second, so long runs belong on Linux.
 

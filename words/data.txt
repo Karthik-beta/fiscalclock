@@ -1,0 +1,13 @@
+# Words for cspell, in alphabetical order
+chrono
+createdb
+createuser
+cyanoptera
+emscripten
+emsdk
+lakehouse
+libduckdb
+Postgres
+runtimes
+Snowsight
+varchar
