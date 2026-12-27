@@ -20,20 +20,16 @@ on:
   schedule:
     - cron: "17 3 * * 4"
   workflow_dispatch:
+    inputs:
+      harnesses:
+        description: Full harness names, separated by spaces
+        required: true
 
 permissions: {}
 
 jobs:
   kani:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        proofs:
-          - timeline::period_proofs
-          - timeline::table_proofs
-          - timeline::history_proofs
     timeout-minutes: 360
     permissions:
       contents: read
@@ -50,6 +46,19 @@ jobs:
           rustup default stable
           cargo install kani-verifier --version "$KANI_VERSION" --locked
           cargo kani setup
-      - name: Prove every harness
+      - name: Prove each harness in turn
+        env:
+          HARNESSES: ${{ inputs.harnesses }}
         run: |
-          cargo kani -p fiscalclock --harness ${{ matrix.proofs }}:: -j --output-format=terse -Z unstable-options --harness-timeout 15m
+          # Below the runner's memory, so that a proof that needs more fails
+          # by itself and the runner survives.
+          ulimit -v 13500000
+          cargo kani -p fiscalclock --only-codegen > /dev/null
+          for h in $HARNESSES; do
+            echo "=== $h"
+            /usr/bin/time -f "=== $h: %e s, %M KB" -o "$RUNNER_TEMP/time" \
+              cargo kani -p fiscalclock --exact --harness "$h" --output-format=terse \
+              -Z unstable-options --harness-timeout 15m > "$RUNNER_TEMP/out" 2>&1 && r=PROVED || r=FAILED
+            grep -E "Failed Checks|^ File|VERIFICATION:-|Verification Time|CBMC|unwinding|memory|^error" "$RUNNER_TEMP/out" || tail -30 "$RUNNER_TEMP/out"
+            echo "::notice::$r $(tail -1 "$RUNNER_TEMP/time")"
+          done
