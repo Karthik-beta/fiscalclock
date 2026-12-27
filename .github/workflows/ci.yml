@@ -53,7 +53,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             # HEAD is the pull request merged into its base, HEAD^1 the base.
             changed=$(git diff --name-only HEAD^1 HEAD)
-            if ! grep -qE '^(crates/|bindings/|cli/|conformance/|fuzz/|bench/|docs/examples/|website/examples/sql/|spec/definition-v1\.schema\.json$|Cargo\.(toml|lock)$|deny\.toml$|scripts/(check_binding_types|previous_vectors)\.py$|server\.json$|\.gitattributes$|\.github/requirements/hypothesis\.txt$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+            if ! grep -qE '^(crates/|bindings/|cli/|conformance/|fuzz/|bench/|docs/examples/|website/examples/sql/|spec/definition-v1\.schema\.json$|Cargo\.(toml|lock)$|deny\.toml$|scripts/(check_bench|check_binding_types|previous_vectors)\.py$|server\.json$|\.gitattributes$|\.github/requirements/hypothesis\.txt$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
               packages=false
             fi
             if grep -qE '^(crates/core/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
@@ -277,8 +277,9 @@ jobs:
       - name: Dependencies meet deny.toml
         run: cargo deny --locked check
 
-  # Timings of the JSON API calls every binding makes (bench/). Report-only:
-  # shared runners vary from run to run, and thresholds come later (ADR-0039).
+  # Timings of the JSON API calls every binding makes (bench/). Runners differ
+  # by up to 2x (bench/README.md), so the commit and its base are built and
+  # timed on one runner, in turns, and compared by scripts/check_bench.py.
   bench:
     needs: changes
     if: needs.changes.outputs.packages == 'true'
@@ -287,19 +288,34 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # HEAD^1 is a pull request's base, or the commit before a push.
+          fetch-depth: 2
       - name: Install Rust
         run: |
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Benchmarks, written to the job summary
+      - name: The comparison passes and fails on recorded timings
+        run: python3 -I scripts/check_bench.py --self-test
+      - name: Build the base commit and this one
         run: |
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          cargo build --release --locked -p fiscalclock-bench
+          CARGO_TARGET_DIR="$RUNNER_TEMP/base-target" cargo build --release --locked -p fiscalclock-bench --manifest-path "$RUNNER_TEMP/base/Cargo.toml"
+      - name: Benchmarks, compared with the base, in the job summary
+        # With shell: bash, a failure on the left of a pipe fails the step, so tee hides none.
+        shell: bash
+        run: |
+          for round in 1 2 3; do
+            "$RUNNER_TEMP/base-target/release/fiscalclock-bench" >> "$RUNNER_TEMP/base.txt"
+            target/release/fiscalclock-bench >> "$RUNNER_TEMP/head.txt"
+          done
           {
             echo "### Benchmarks"
             echo
-            echo "On a shared GitHub runner, so compare runs with care."
+            echo "Fastest of three runs each, base and head on this runner."
             echo
-            cargo run --release --locked -p fiscalclock-bench
+            python3 -I scripts/check_bench.py "$RUNNER_TEMP/base.txt" "$RUNNER_TEMP/head.txt"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
   python:
@@ -361,6 +377,18 @@ jobs:
           python -m pip install --require-hashes -r .github/requirements/mypy.txt
           python -m mypy --strict bindings/python/typecheck/usage.py
           python -m mypy --strict --python-version 3.10 bindings/python/typecheck/usage.py
+      # ADR-0052: the accessor's tests skip without pandas, so they run again with it.
+      - name: pandas accessor tests and type check
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
+        run: |
+          python -m pip install --require-hashes -r .github/requirements/pandas.txt
+          python -m unittest discover -s bindings/python/tests -p test_pandas.py -v
+          python -m mypy --strict bindings/python/typecheck/usage_pandas.py
+      - name: pandas accessor tests with the oldest pandas the extra allows
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.10'
+        run: |
+          python -m pip install --require-hashes -r .github/requirements/pandas-oldest.txt
+          python -m unittest discover -s bindings/python/tests -p test_pandas.py -v
       # The official tool tests a server only over HTTP, so run.sh puts a bridge
       # in front of the installed command.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
