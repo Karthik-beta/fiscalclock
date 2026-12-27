@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: The fiscalclock contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Oracle vectors for `check`, a dataset's periods against a calendar (ADR-0056, proposed).
+"""Oracle vectors for `check`, a dataset's periods against a calendar (ADR-0056).
 
 Expected results come from fiscal_oracle.py, which compares a row's first day and number of days with the period's.
 The definitions are illustrative, and each vector's description says what they cover.

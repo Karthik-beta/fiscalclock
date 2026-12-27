@@ -52,7 +52,7 @@ python -I conformance/generators/check.py      # CI: regenerate into a temp dir,
   - `range-operations-nrf` covers every level around the 53-week NRF year 2023, an empty range, and the argument errors: `n` of 0, 10,001, -1, a string and 1.5 (`INVALID_ARGUMENT` at `n`), an unknown level, a reversed range and one of 146,098 days (`INVALID_ARGUMENT` at `end_exclusive`), and invalid dates.
   - `range-operations-special-periods` and `range-operations-history` cover the illustrative calendars of `special_vectors.py` and `history_vectors.py`: periods before a year with special periods, and quarters across a nine-month transition.
   - `range-operations-range-edges` covers the first and last supported fiscal years: `OUT_OF_RANGE` at `n` when `trailing` needs an earlier year (also for `n` = 10,000), and at `start` or `end_exclusive` for `overlapping`.
-- `check_vectors.py` adds the `check-*` files to `vectors/oracle/`, for `check` (ADR-0056, proposed). The oracle compares a row's first day and number of days with the period's.
+- `check_vectors.py` adds the `check-*` files to `vectors/oracle/`, for `check` (ADR-0056). The oracle compares a row's first day and number of days with the period's.
   - `check-nrf` covers exact matches by label and coordinates under both end conventions, starts and ends that are a day or more out, names that denote no period, and the argument errors.
   - `check-ambiguous-label` shows that a row stays `ambiguous` when its dates are exactly one candidate's.
   - `check-candidate-limit` passes the limit of 100,000 candidates in one call.

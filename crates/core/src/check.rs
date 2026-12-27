@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: The fiscalclock contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `check`: a dataset's period against the calendar (ADR-0056, proposed).
+//! `check`: a dataset's period against the calendar (ADR-0056).
 
 use alloc::vec::Vec;
 

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: The fiscalclock contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rows of `check` from CSV text (ADR-0056, proposed). It only converts:
+//! The rows of `check` from CSV text (ADR-0056). It only converts:
 //! the core reports a missing or unusable value at `rows[i]`, where row 0 is
 //! the first record below the header.
 

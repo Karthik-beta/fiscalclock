@@ -215,7 +215,7 @@ In JSON each row is an object with those keys in that order. CSV output follows 
 
 ### `check`
 
-`check` compares the periods of a dataset with the calendar (ADR-0056, proposed). It takes:
+`check` compares the periods of a dataset with the calendar (ADR-0056). It takes:
 
 | Argument | Meaning |
 | --- | --- |

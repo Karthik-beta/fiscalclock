@@ -66,7 +66,7 @@ The command above exits with 1, because 30 February is not a date.
 
 ## Check a dataset
 
-`check` compares the periods in a dataset with the calendar ([`check`](../spec/api-v1.md#check)). It is a proposal (ADR-0056) and not in a release. Instead of `--args` it can read a CSV file:
+`check` compares the periods in a dataset with the calendar ([`check`](../spec/api-v1.md#check)). It is not in a release yet. Instead of `--args` it can read a CSV file:
 
 - `--csv` names the file, or `-` for standard input. Its first line is a header with the columns `start`, `end`, and `label` or `level`, `year` and `index`. Other columns are ignored, an empty cell counts as missing, and dates are `YYYY-MM-DD`.
 - `--ends` is required with `--csv`: `inclusive` when `end` is a period's last day, or `exclusive` when it is the day after it.

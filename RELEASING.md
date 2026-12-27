@@ -87,7 +87,7 @@ The release builds are reproducible: building the same commit again with the sam
 
 ## npm size budget
 
-The `js` job in [`ci.yml`](.github/workflows/ci.yml) fails when the tarball that `npm pack` would publish, or the `.wasm` file in it, is larger than its budget. Each budget began as the size of the same file in 0.3.0 on npm plus 25%, rounded down to whole bytes. The tarball budget was raised for 0.5, which adds `describe`, `infer` and the MCP server: it is the 220,141 bytes that CI measured with them on 23 Dec 2026, after the `.wasm` file was optimised for size, plus 5%. The `.wasm` budget was raised for the `check` operation (ADR-0056, proposed): it is the 581,386 bytes that CI measured with `check` on 27 Dec 2026, plus 5%, rounded down.
+The `js` job in [`ci.yml`](.github/workflows/ci.yml) fails when the tarball that `npm pack` would publish, or the `.wasm` file in it, is larger than its budget. Each budget began as the size of the same file in 0.3.0 on npm plus 25%, rounded down to whole bytes. The tarball budget was raised for 0.5, which adds `describe`, `infer` and the MCP server: it is the 220,141 bytes that CI measured with them on 23 Dec 2026, after the `.wasm` file was optimised for size, plus 5%. The `.wasm` budget was raised for the `check` operation (ADR-0056): it is the 581,386 bytes that CI measured with `check` on 27 Dec 2026, plus 5%, rounded down.
 
 | File | 0.3.0 on npm (bytes) | Budget (bytes) |
 | --- | ---: | ---: |
