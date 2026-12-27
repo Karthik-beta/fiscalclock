@@ -161,4 +161,4 @@ The Indian FY/AY claim was on this list in the plan (contradiction D10). It now 
 - [Analysis](https://github.com/Karthik-beta/fiscalclock/wiki/Analysis): the landscape and gap table that use these rows.
 - [Testing-Strategy](https://github.com/Karthik-beta/fiscalclock/wiki/Testing-Strategy): how the conformance vectors relate to `research/verification/`.
 
-<!-- cspell:ignore Sakura Akaunting CPAN metacpan NAPI Hijri MHLW MLIT Heisei Edogawa -->
+<!-- cspell:ignore behavior Sakura Akaunting CPAN metacpan NAPI Hijri MHLW MLIT Heisei Edogawa -->
