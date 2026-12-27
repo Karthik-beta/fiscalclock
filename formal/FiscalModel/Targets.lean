@@ -87,7 +87,7 @@ theorem addWeek_spec (ws : List Nat) (k : Nat) (hk : k < ws.length) (h : ∀ w �
     cases k with
     | zero =>
       simp only [addWeek, List.sum_cons, List.length_cons]
-      refine ⟨by omega, rfl, ?_⟩
+      refine ⟨by omega, by trivial, ?_⟩
       intro x hx
       rcases List.mem_cons.1 hx with e | hx
       · omega
