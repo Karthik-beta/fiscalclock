@@ -188,6 +188,10 @@ GROUPS = {
         Step("py_typecheck", [VENV_PYTHON, "-m", "mypy", "--strict", "bindings/python/typecheck/usage.py"]),
         Step("py_typecheck_310", [VENV_PYTHON, "-m", "mypy", "--strict", "--python-version", "3.10",
                                   "bindings/python/typecheck/usage.py"]),
+        Step("py_arrow", [VENV_PYTHON, "-m", "pip", "install", "--require-hashes", "-r", ".github/requirements/arrow.txt"]),
+        Step("py_arrow_tests", [VENV_PYTHON, "-m", "unittest", "discover", "-s", "bindings/python/tests/arrow"]),
+        Step("py_typecheck_arrow", [VENV_PYTHON, "-m", "mypy", "--strict", "bindings/python/typecheck/usage_arrow.py"]),
+        Step("py_arrow_bench", [VENV_PYTHON, "-I", "bench/arrow.py"]),
     ],
     "js": [
         Step("wasm_bindgen_version", functools.partial(cargo_tool_version, tool="wasm-bindgen", crate="wasm-bindgen-cli",

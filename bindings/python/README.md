@@ -59,6 +59,7 @@ assert cal.parse("Q4 FY2023") == here.quarter
 | Member | Returns |
 | --- | --- |
 | `locate(date)` | The `Location` of `date`: its year, quarter, period and week. |
+| `locate_arrow(dates)` | A `LocateColumns`: `locate` for every date of an Arrow column (see [Columns of dates](#columns-of-dates)). |
 | `period(level, year, index=None)` | The `Period` with those coordinates. Omit `index` for a year. |
 | `shift(period, n)` | The `Period` `n` steps away at the same level. |
 | `parent(period)` | The enclosing `Period` one level up. |
@@ -105,6 +106,32 @@ print(call_json(json.dumps(definition), "format", args))
 # {"label":"Q4 FY2023","scheme":"fy"}
 # {"label":"Q4 FY2023","scheme":"fy"}
 ```
+
+## Columns of dates
+
+`locate_arrow` locates a whole column in one call. It takes any object that exports an Arrow column of type date32 through the [Arrow PyCapsule Interface](https://arrow.apache.org/docs/format/CDataInterface/PyCapsuleInterface.html), such as a Polars `Series` or a pyarrow `Array`, and its result exports an Arrow table the same way. Neither library is a dependency of this package.
+
+```python
+import polars as pl
+
+sold_on = pl.Series("sold_on", [dt.date(2023, 1, 29), None, dt.date(2024, 2, 3)])
+rows = pl.DataFrame(cal.locate_arrow(sold_on))
+assert rows["week"].to_list() == [1, None, 53]
+```
+
+The rows are in the order of the dates, and a null date gives a row of nulls. The columns are the fields of `Location`:
+
+| Columns | Type |
+| --- | --- |
+| `date` | date32 |
+| `fiscal_year`, `quarter`, `period`, `week` | int32 |
+| `day_of_year`, `day_of_quarter`, `day_of_period`, `day_of_week` | int32 |
+| `<level>_start`, `<level>_end_exclusive`, `<level>_last_day` for each level | date32 |
+| `year_has_extra_week`, `quarter_has_extra_week`, `period_has_extra_week`, `week_is_extra_week` | bool |
+| `days_in_year`, `days_in_quarter`, `days_in_period`, `days_in_week` | int32 |
+| `year_weeks`, `quarter_weeks`, `period_weeks`, `week_weeks` | int32, null where `Period.weeks` is `None` |
+
+A timestamp column raises `TIMESTAMP_REJECTED`, and any other type `INVALID_ARGUMENT`, both at `dates`. Convert the column to the dates you mean first. The first date outside the calendar's supported range raises `OUT_OF_RANGE` at `dates[i]`, where `i` is its row, counted from 0 across all chunks. There are no label columns: join the rows of `dimension` on the date for those.
 
 ## Coming from fiscalyear
 

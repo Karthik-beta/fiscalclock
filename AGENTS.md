@@ -103,7 +103,7 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 | `crates/mcp/` | `rust mcp python js transcripts fuzz` |
 | `cli/` | `rust cli fuzz` |
 | `fuzz/` | `fuzz` |
-| `bench/`, `deny.toml` | `rust` |
+| `bench/`, `deny.toml` | `rust python` |
 | `conformance/` | `rust cli mcp python js c transcripts evidence website` |
 | `bindings/python/` | `rust mcp python transcripts` |
 | `bindings/js/` | `rust mcp js transcripts` |
@@ -156,6 +156,10 @@ python -I scripts/check_binding_types.py
 python -m pip install mypy==2.3.1
 python -m mypy --strict bindings/python/typecheck/usage.py
 python -m mypy --strict --python-version 3.10 bindings/python/typecheck/usage.py
+python -m pip install --require-hashes -r .github/requirements/arrow.txt
+python -m unittest discover -s bindings/python/tests/arrow
+python -m mypy --strict bindings/python/typecheck/usage_arrow.py
+python -I bench/arrow.py
 ```
 
 Command-line interface (the load check needs [uv](https://docs.astral.sh/uv/)):
