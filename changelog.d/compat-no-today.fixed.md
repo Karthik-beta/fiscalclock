@@ -1,0 +1,1 @@
+- `FiscalDate.today()` in `fiscalclock.compat.fiscalyear` raises `INVALID_ARGUMENT`. In 0.5.0 it was inherited from `datetime.date` and read the clock, although [ADR-0049](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0049-fiscalyear-compatibility-module) says that it is not provided.
