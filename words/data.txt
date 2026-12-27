@@ -1,0 +1,7 @@
+# Words for cspell, in alphabetical order
+createdb
+createuser
+lakehouse
+Postgres
+runtimes
+Snowsight
