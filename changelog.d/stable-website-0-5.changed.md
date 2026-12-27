@@ -1,0 +1,1 @@
+- The documentation site runs its examples and playground against the stable 0.5.0 packages. The README, install guide, security policy and coding agent guide describe 0.5.0, and the guide for people coming from the fiscalyear package covers `fiscalclock.compat.fiscalyear`.
