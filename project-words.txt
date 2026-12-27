@@ -71,3 +71,5 @@ leanprover
 zstd
 wfail
 leanchecker
+nocapture
+TMPDIR
