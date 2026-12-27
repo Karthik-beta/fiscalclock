@@ -24,9 +24,9 @@ theorem daysBeforeYear_succ (y : Int) :
       (y % 400 ≠ 0 ∧ y / 400 = (y - 1) / 400) := by omega
   have a : y % 100 = 0 → y % 4 = 0 := by omega
   have b : y % 400 = 0 → y % 100 = 0 := by omega
-  unfold daysBeforeYear IsLeap
+  unfold daysBeforeYear
   rw [e]
-  split <;> omega
+  split <;> rename_i hl <;> unfold IsLeap at hl <;> omega
 
 theorem daysBeforeMonth_succ (y : Int) {m : Int} (h1 : 1 ≤ m) (h2 : m < 12) :
     daysBeforeMonth y (m + 1) = daysBeforeMonth y m + daysInMonth y m := by
