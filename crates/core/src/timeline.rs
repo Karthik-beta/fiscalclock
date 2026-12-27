@@ -49,21 +49,17 @@ fn month_start(day: u32, short_month: Option<ShortMonth>, index: i32) -> Date {
     }
 }
 
-/// The boundary date `B(y)` of a `week_based` rule.
-fn week_boundary(
-    (edge, month, day, rule): (Edge, u32, AnchorDay, Rule),
-    week_start: Weekday,
-    y: i32,
-) -> Date {
+/// The date (`y`, `month`, `day`) that an anchor rule starts from.
+fn anchor_target(y: i32, month: u32, day: AnchorDay) -> Date {
     let day = match day {
         AnchorDay::Day(d) => d,
         AnchorDay::Last => days_in_month(y, month),
     };
-    let target = Date::civil(y, month, day);
-    let qualifying = match edge {
-        Edge::End => week_start.plus(-1),
-        Edge::Start => week_start,
-    };
+    Date::civil(y, month, day)
+}
+
+/// The `qualifying` weekday that `rule` picks from `target`.
+fn pick_weekday(target: Date, qualifying: Weekday, rule: Rule) -> Date {
     let forward = (qualifying.index() as i32 - target.weekday().index() as i32).rem_euclid(7);
     let back = if forward == 0 { 0 } else { forward - 7 };
     match rule {
@@ -74,18 +70,25 @@ fn week_boundary(
     }
 }
 
+/// The boundary date `B(y)` of a `week_based` rule.
+fn week_boundary(
+    (edge, month, day, rule): (Edge, u32, AnchorDay, Rule),
+    week_start: Weekday,
+    y: i32,
+) -> Date {
+    let qualifying = match edge {
+        Edge::End => week_start.plus(-1),
+        Edge::Start => week_start,
+    };
+    pick_weekday(anchor_target(y, month, day), qualifying, rule)
+}
+
 /// The anchor date of the stub year that starts on `start` (ADR-0024): the
 /// day before `week.starts_on` chosen by `anchor.rule` from the first
 /// occurrence of (`anchor.month`, `anchor.day`) on or after `start`. Period 1
 /// ends on it, and every later period starts on `week.starts_on`.
 pub(crate) fn stub_anchor(s: &StubYear, week_start: Weekday, start: Date) -> Date {
-    let target = |y: i32| {
-        let day = match s.anchor_day {
-            AnchorDay::Day(d) => d,
-            AnchorDay::Last => days_in_month(y, s.anchor_month),
-        };
-        Date::civil(y, s.anchor_month, day)
-    };
+    let target = |y: i32| anchor_target(y, s.anchor_month, s.anchor_day);
     let y = if target(start.year()) >= start {
         start.year()
     } else {
@@ -117,13 +120,7 @@ pub(crate) fn anchored_starts(
     let mut out = [start; MAX_ANCHORED + 1];
     let mut previous = start.add(-1);
     for (k, &month) in a.months.iter().enumerate() {
-        let target = |y: i32| {
-            let day = match a.anchor_day {
-                AnchorDay::Day(d) => d,
-                AnchorDay::Last => days_in_month(y, month),
-            };
-            Date::civil(y, month, day)
-        };
+        let target = |y: i32| anchor_target(y, month, a.anchor_day);
         let y = if target(previous.year()) > previous {
             previous.year()
         } else {
@@ -950,6 +947,9 @@ impl FiscalYear<'_> {
         self.extra_period().map(|p| self.weeks_through(p))
     }
 }
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests {

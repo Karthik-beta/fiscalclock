@@ -230,7 +230,7 @@ def secondWeekStart (s : Int) (i : Interval) : Int :=
 
 Reading 3: "week 1 runs to the day before the first `starts_on` day" would leave a
 year of fewer than 7 days if that day falls outside it. The model cuts week 1 at the
-year's end too. No stage 1 year is that short. -/
+year's end too. Only a table year can be that short. -/
 def weekBounds (s : Int) (i : Interval) (k : Int) : Interval :=
   ⟨if k = 1 then i.start else secondWeekStart s i + 7 * (k - 2),
    min (secondWeekStart s i + 7 * (k - 1)) i.endExclusive⟩
