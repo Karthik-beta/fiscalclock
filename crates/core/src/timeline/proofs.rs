@@ -121,3 +121,42 @@ fn week_based_years_meet_and_have_364_or_371_days() {
     assert!(matches!(start.days_until(end), 364 | 371));
     assert!(end == week_bounds(anchor, week_start, y + 1).0);
 }
+
+/// Any date a caller can pass: 0001-01-01 to 9999-12-31.
+fn any_date() -> Date {
+    let days: i64 = kani::any();
+    kani::assume(0 <= days && days <= i64::from(Date::MIN.days_until(Date::MAX)));
+    Date::MIN.add(days as i32)
+}
+
+fn contains((start, end): (Date, Date), date: Date) -> bool {
+    start <= date && date < end
+}
+
+// `search_key` returns a key whose year contains the date, so it never falls
+// back to a year that does not. The years meet, so that key is the only one.
+#[kani::proof]
+fn search_key_finds_the_fixed_date_year() {
+    let (month, day, short_month) = any_fixed_start();
+    let date = any_date();
+    let bounds = |k| fixed_bounds(month, day, short_month, k);
+    assert!(contains(bounds(search_key(bounds, date)), date));
+}
+
+fn search_key_finds_the_week_based_year(edge: Edge) {
+    let anchor = any_anchor();
+    kani::assume(anchor.0 == edge);
+    let (week_start, date) = (any_weekday(), any_date());
+    let bounds = |k| week_bounds(anchor, week_start, k);
+    assert!(contains(bounds(search_key(bounds, date)), date));
+}
+
+#[kani::proof]
+fn search_key_finds_the_week_based_year_anchored_at_its_end() {
+    search_key_finds_the_week_based_year(Edge::End);
+}
+
+#[kani::proof]
+fn search_key_finds_the_week_based_year_anchored_at_its_start() {
+    search_key_finds_the_week_based_year(Edge::Start);
+}
