@@ -43,7 +43,7 @@ RULES = [
     (r"website/examples/sql/.*", "cli"),
     (r"(website|formal|design|assets|LICENSES)/.*", ""),
     (r"LICENSE-(MIT|APACHE)|REUSE\.toml|CITATION\.cff|context7\.json|server\.json", ""),
-    (r"cspell\.json|project-words\.txt|lychee\.toml|\.editorconfig|\.coderabbit\.yaml|\.markdownlint-cli2\.yaml|\.yamllint\.yaml", ""),
+    (r"cspell\.json|project-words\.txt|words/.*\.txt|lychee\.toml|\.editorconfig|\.coderabbit\.yaml|\.markdownlint-cli2\.yaml|\.yamllint\.yaml", ""),
     (r"\.github/(ISSUE_TEMPLATE|DISCUSSION_TEMPLATE)/.*|\.github/(CODEOWNERS|dependabot\.yml|scores\.json|zizmor\.yml)", ""),
     # A workflow tests its own changes; ci.yml matches no rule, so it runs everything.
     (r"\.github/workflows/docs\.yml", "verification"),
