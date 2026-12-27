@@ -137,6 +137,13 @@ pub(crate) fn anchored_starts(
     out
 }
 
+/// The `week_start` day on or before `start`, from which the weeks of a fiscal
+/// year that starts on `start` are counted.
+fn week_origin(start: Date, week_start: Weekday) -> Date {
+    let back = (start.weekday().index() as i32 - week_start.index() as i32).rem_euclid(7);
+    start.add(-back)
+}
+
 /// `[start, end_exclusive)` of the fixed-date year with rule key `y`.
 pub(crate) fn fixed_bounds(
     month: u32,
@@ -169,14 +176,18 @@ fn search_key(bounds: impl Fn(i32) -> (Date, Date), date: Date) -> i32 {
     let y = date.year();
     // A boundary lies within six days of its target, so a late-December
     // target with edge "start" can put a date in the year keyed y - 2, and
-    // an early-January target with edge "end" in the year keyed y + 2.
-    [y, y - 1, y + 1, y - 2, y + 2]
+    // an early-January target with edge "end" in the year keyed y + 2. The
+    // years y - 2 to y + 2 meet and cover the calendar year y, so a date in
+    // none of the first four is in y + 2. Kani proves this in parts for every
+    // rule and supported date: `search_key_finds_the_date_when_five_years_cover_it`
+    // in `timeline/proofs.rs`, and the proofs named in the comment above it.
+    [y, y - 1, y + 1, y - 2]
         .into_iter()
         .find(|&k| {
             let (s, e) = bounds(k);
             s <= date && date < e
         })
-        .unwrap_or(y)
+        .unwrap_or(y + 2)
 }
 
 impl YearRule {
@@ -657,7 +668,6 @@ impl Timeline {
                 (seg.start, seg.end, division)
             }
         };
-        let back = (start.weekday().index() as i32 - self.week_start.index() as i32).rem_euclid(7);
         FiscalYear {
             key,
             segment: i,
@@ -665,7 +675,7 @@ impl Timeline {
             source: seg.source,
             start,
             end,
-            origin: start.add(-back),
+            origin: week_origin(start, self.week_start),
             quarter_totals: &seg.totals.quarters,
             division,
             special,
