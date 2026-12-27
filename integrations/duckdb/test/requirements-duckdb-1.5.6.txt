@@ -1,0 +1,4 @@
+# The CPython 3.12 x86_64 Linux wheel only, for the duckdb workflow. Hash from
+# https://pypi.org/pypi/duckdb/1.5.6/json
+duckdb==1.5.6 \
+    --hash=sha256:bc9619ed7d4ffa117b5155d84b44794366bb6635178d78ed5e13a6024845c757

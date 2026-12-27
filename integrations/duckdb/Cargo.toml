@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "fiscalclock-duckdb"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "MIT OR Apache-2.0"
+# libduckdb-sys 1.20001.0's minimum, higher than the core's.
+rust-version = "1.88"
+
+[lib]
+# DuckDB takes the extension's name from the library's file name.
+name = "fiscalclock"
+crate-type = ["cdylib"]
+
+[dependencies]
+# Raw bindings to DuckDB's version 1 C API; loadable-extension links no DuckDB.
+# Not the safe `duckdb` crate: it brings arrow and so chrono, which RustSec
+# lists as unmaintained (RUSTSEC-2026-0543), and the repository accepts neither.
+libduckdb-sys = { version = "=1.20001.0", default-features = false, features = ["loadable-extension"] }
+fiscalclock-core = { package = "fiscalclock", path = "../../crates/core" }
+serde_json = { version = "1", features = ["raw_value"] }
+
+# Not a member of the repository's workspace: its dependencies are allowed here
+# only, for the trial that ADR-0055 approves (ADR-0058).
+[workspace]
+members = ["."]

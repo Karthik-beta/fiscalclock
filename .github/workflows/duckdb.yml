@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Builds the trial DuckDB extension in integrations/duckdb/ and compares it with
+# the fiscalclock command (ADR-0058).
+name: duckdb
+
+on:
+  pull_request:
+    paths: ["integrations/duckdb/**"]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  duckdb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: duckdb/extension-ci-tools
+          ref: e97b2bf7210a29f58546bbdce4e8ac169316377c # v2.0-cyanoptera
+          path: integrations/duckdb/extension-ci-tools
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --component rustfmt,clippy
+          rustup default stable
+      - name: Formatting and Clippy
+        working-directory: integrations/duckdb
+        run: |
+          cargo fmt --check
+          cargo clippy --locked -- -D warnings
+      - name: Build the fiscalclock command
+        run: cargo build --release --locked -p fiscalclock-cli
+      # The release target DuckDB's extension CI calls. Its configure target
+      # installs unpinned packages, so the three things it makes are made here.
+      - name: Build the extension
+        working-directory: integrations/duckdb
+        run: |
+          python3 -m venv configure/venv
+          echo linux_amd64 > configure/platform.txt
+          echo trial > configure/extension_version.txt
+          make release
+          git diff --exit-code Cargo.lock
+      - name: Compare with the fiscalclock command
+        run: |
+          for version in 1.5.6 2.0.1; do
+            python3 -m venv "$RUNNER_TEMP/duckdb-$version"
+            "$RUNNER_TEMP/duckdb-$version/bin/python" -m pip install --require-hashes -r "integrations/duckdb/test/requirements-duckdb-$version.txt"
+            "$RUNNER_TEMP/duckdb-$version/bin/python" -I integrations/duckdb/test/compare.py target/release/fiscalclock integrations/duckdb/build/release/fiscalclock.duckdb_extension
+          done
