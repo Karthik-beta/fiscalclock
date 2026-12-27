@@ -81,7 +81,7 @@ FiscalCalendar cal = new(Definition);
         InferResult result = FiscalCalendar.Infer([new DateOnly(2023, 1, 28), "2024-02-03"]);
         Equal(1, result.Candidates.Count);
         Equal("naming subdivision", string.Join(' ', result.Candidates[0].Undetermined));
-        Equal(new DateOnly(2024, 2, 3), new FiscalCalendar(result.Candidates[0].Definition).Period(Level.Year, 2023).LastDay);
+        Equal(new DateOnly(2024, 2, 3), new FiscalCalendar(result.Candidates[0].Definition).Period(Level.Year, 2024).LastDay);
         Throws(ErrorCode.InvalidArgument, "year_ends", () => FiscalCalendar.Infer([]));
         Throws(ErrorCode.InvalidArgument, "year_ends", () => FiscalCalendar.Infer(null!));
         Throws(ErrorCode.InvalidDate, "quarter_ends[0]", () => FiscalCalendar.Infer(["2023-01-28"], ["2023-02-30"]));
