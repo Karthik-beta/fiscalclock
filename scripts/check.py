@@ -8,8 +8,8 @@ last 20 lines of a failing log are printed. The python group builds the wheel in
 its own virtual environment at target/check/venv, with the maturin version that
 .github/workflows/ci.yml pins. Lint commands take their file lists from
 git ls-files, so untracked copies are never linted. The transcripts group
-compares the files the rust, mcp, python, js and c groups write in the same run, so
-name those groups too.
+compares the files the rust, mcp, python, js, c and dotnet groups write in the same
+run, so name those groups too.
 
 Standard library only, and needs Python 3.11 or later. Run with
 ``python -I scripts/check.py [--list] [group ...]``. With no group it runs all of
@@ -57,6 +57,7 @@ HINTS = {
     "markdownlint-cli2": "npm install --global markdownlint-cli2",
     "cspell": "npm install --global cspell",
     "lychee": "cargo install lychee --locked",
+    "dotnet": "install the .NET 10 SDK",
 }
 
 
@@ -75,6 +76,9 @@ PANDAS = pinned("conformance/generators/pandas_vectors.py", r'^PANDAS_VERSION = 
 DUCKDB = pinned("cli/tests/load_check.py", r'^DUCKDB_VERSION = "([^"]+)"')
 PYARROW = pinned("cli/tests/load_check.py", r'^PYARROW_VERSION = "([^"]+)"')
 JSONSCHEMA = pinned("scripts/check_definition_schema.py", r'^JSONSCHEMA_VERSION = "([^"]+)"')
+
+# MSBuild reads environment variables as properties; Fiscalclock.csproj uses this one.
+NATIVE_DIR = {"NativeDir": str(Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release")}
 
 
 class Files(tuple):
@@ -153,6 +157,7 @@ GROUPS = {
                                   "--test", "conformance"]),
         Step("deny", ["cargo", "deny", "--locked", "check"]),
         Step("bench", ["cargo", "run", "--release", "--locked", "-p", "fiscalclock-bench"]),
+        Step("bench_compare", [sys.executable, "-I", "scripts/check_bench.py", "--self-test"]),
     ],
     "cli": [
         Step("cli_test", ["cargo", "test", "--release", "-p", "fiscalclock-cli", "--locked"]),
@@ -217,6 +222,17 @@ GROUPS = {
         Step("c_header", ["cbindgen", "--config", "crates/ffi/cbindgen.toml", "--verify",
                           "--output", "crates/ffi/include/fiscalclock.h", "crates/ffi/src/lib.rs"]),
     ],
+    # bindings/dotnet/global.json picks the SDK, and dotnet looks for it from the working folder.
+    "dotnet": [
+        Step("dotnet_native", ["cargo", "build", "--release", "-p", "fiscalclock-ffi", "--locked"]),
+        Step("dotnet_restore", ["dotnet", "restore", "tests", "--locked-mode"], cwd="bindings/dotnet"),
+        Step("dotnet_tests", ["dotnet", "run", "--project", "tests", "--configuration", "Release", "--no-restore"],
+             cwd="bindings/dotnet", env=NATIVE_DIR),
+        Step("dotnet_pack", ["dotnet", "pack", "src", "--configuration", "Release", "--output", "packages"],
+             cwd="bindings/dotnet", env=NATIVE_DIR, clean=ROOT / "bindings/dotnet/packages"),
+        Step("dotnet_package_tests", ["dotnet", "run", "--project", "tests", "--configuration", "Release"],
+             cwd="bindings/dotnet", env={"FromPackage": "true"}, clean=ROOT / "bindings/dotnet/tests/obj"),
+    ],
     "transcripts": [
         Step("transcript_python", functools.partial(transcripts_match, language="python"),
              "target/transcripts/rust.txt equals target/transcripts/python.txt"),
@@ -224,6 +240,8 @@ GROUPS = {
              "target/transcripts/rust.txt equals target/transcripts/js.txt"),
         Step("transcript_c", functools.partial(transcripts_match, language="c"),
              "target/transcripts/rust.txt equals target/transcripts/c.txt"),
+        Step("transcript_dotnet", functools.partial(transcripts_match, language="dotnet"),
+             "target/transcripts/rust.txt equals target/transcripts/dotnet.txt"),
         Step("transcript_mcp_python", functools.partial(transcripts_match, language="python", prefix="mcp-"),
              "target/transcripts/mcp-rust.txt equals target/transcripts/mcp-python.txt"),
         Step("transcript_mcp_js", functools.partial(transcripts_match, language="js", prefix="mcp-"),

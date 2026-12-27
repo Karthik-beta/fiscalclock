@@ -1,0 +1,8 @@
+# Words for cspell, in alphabetical order
+llms
+modelcontextprotocol
+nodenext
+npmjs
+textarea
+typecheck
+walkthrough

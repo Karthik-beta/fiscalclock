@@ -1,0 +1,15 @@
+# Words for cspell, in alphabetical order
+aarch
+Fuzzer
+glibc
+libfuzzer
+loglevel
+miri
+msvc
+musl
+perf
+pkgid
+proptest
+RUSTDOCFLAGS
+RUSTFLAGS
+RUSTSEC

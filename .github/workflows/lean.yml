@@ -4,6 +4,7 @@
 # formal/ (ADR-0054). The proofs are about that model, not about the Rust code.
 # The last steps test the Rust core against the model on random definitions and
 # dates: a small set on pull requests, a large one weekly and on demand.
+# lean-controls.yml breaks the model under each main theorem.
 name: lean
 
 on:
@@ -24,6 +25,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: lean-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lean:
     runs-on: ubuntu-24.04
@@ -38,6 +43,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Every main theorem has a negative control that fits the model
+        run: python3 -I scripts/lean_controls.py --check
       - name: Install Lean
         run: |
           test "$(cat formal/lean-toolchain)" = "leanprover/lean4:v$LEAN_VERSION"
