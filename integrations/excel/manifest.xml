@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: The fiscalclock contributors -->
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+    xsi:type="TaskPaneApp">
+  <Id>6f3d2b1e-9c4a-4a7e-8f21-5b0c7d9e4a13</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>fiscalclock contributors</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="fiscalclock (trial)"/>
+  <Description DefaultValue="Fiscal labels of dates under your own calendar definition."/>
+  <IconUrl DefaultValue="https://localhost:3000/icon.png"/>
+  <HighResolutionIconUrl DefaultValue="https://localhost:3000/icon.png"/>
+  <SupportUrl DefaultValue="https://github.com/Karthik-beta/fiscalclock"/>
+  <Hosts>
+    <Host Name="Workbook"/>
+  </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="CustomFunctionsRuntime"/>
+      <Set Name="SharedRuntime"/>
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://localhost:3000/index.html"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Workbook">
+        <!-- The shared runtime: a browser runtime on Windows, Mac and the web. -->
+        <Runtimes>
+          <Runtime resid="Page.Url" lifetime="long"/>
+        </Runtimes>
+        <AllFormFactors>
+          <ExtensionPoint xsi:type="CustomFunctions">
+            <Script>
+              <SourceLocation resid="Script.Url"/>
+            </Script>
+            <Page>
+              <SourceLocation resid="Page.Url"/>
+            </Page>
+            <Metadata>
+              <SourceLocation resid="Metadata.Url"/>
+            </Metadata>
+            <Namespace resid="Namespace"/>
+          </ExtensionPoint>
+        </AllFormFactors>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Urls>
+        <bt:Url id="Page.Url" DefaultValue="https://localhost:3000/index.html"/>
+        <bt:Url id="Script.Url" DefaultValue="https://localhost:3000/functions.js"/>
+        <bt:Url id="Metadata.Url" DefaultValue="https://localhost:3000/functions.json"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Namespace" DefaultValue="FISCAL"/>
+      </bt:ShortStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>
