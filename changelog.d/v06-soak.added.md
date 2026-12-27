@@ -1,0 +1,1 @@
+- A weekly memory soak of the Python and npm packages: a million calls of each operation, with no memory growth after warm-up (Gate G of ADR-0040).
