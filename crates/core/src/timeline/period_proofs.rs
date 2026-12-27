@@ -466,3 +466,41 @@ fn running_totals_are_the_sums_of_the_first_sizes() {
     let k: usize = kani::any_where(|k| (1..=n).contains(k));
     assert!(totals[k] == totals[k - 1] + sizes[k - 1]);
 }
+
+// Trials: the same property with another solver, and in two steps.
+
+fn check_period_of_contains(fy: &FiscalYear<'_>) {
+    let n = fy.count(Level::Period);
+    let date = any_day();
+    kani::assume(fy.start <= date && date < fy.end);
+    let found = fy.period_of(date);
+    assert!(1 <= found && found <= n);
+    let (start, end) = fy.period_bounds(found);
+    assert!(start <= date && date < end);
+}
+
+#[kani::proof]
+#[kani::unwind(15)]
+#[kani::solver(kissat)]
+fn trial_stub_period_of_kissat() {
+    check_stub(check_period_of);
+}
+
+#[kani::proof]
+#[kani::unwind(15)]
+fn trial_stub_contains() {
+    check_stub(check_period_of_contains);
+}
+
+#[kani::proof]
+#[kani::unwind(15)]
+#[kani::solver(kissat)]
+fn trial_weeks_period_of_kissat() {
+    check_week_pattern(check_period_of);
+}
+
+#[kani::proof]
+#[kani::unwind(15)]
+fn trial_weeks_contains() {
+    check_week_pattern(check_period_of_contains);
+}

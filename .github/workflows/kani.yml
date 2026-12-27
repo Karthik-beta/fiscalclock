@@ -57,8 +57,9 @@ jobs:
           for h in $HARNESSES; do
             echo "=== $h"
             /usr/bin/time -f "=== $h: %e s, %M KB" -o "$RUNNER_TEMP/time" \
-              cargo kani -p fiscalclock --exact --harness "$h" --output-format=terse \
+              cargo kani -p fiscalclock --exact --harness "$h" --output-format=old \
               -Z unstable-options --harness-timeout 15m > "$RUNNER_TEMP/out" 2>&1 && r=PROVED || r=FAILED
-            grep -E "Failed Checks|^ File|VERIFICATION:-|Verification Time|CBMC|unwinding|memory|^error" "$RUNNER_TEMP/out" || tail -30 "$RUNNER_TEMP/out"
+            grep -aE ": FAILURE|size of program|variables|^Runtime|VERIFICATION|timed out|[Mm]emory|^error" "$RUNNER_TEMP/out" | tail -25
+            [ $r = PROVED ] || tail -4 "$RUNNER_TEMP/out"
             echo "::notice::$r $(tail -1 "$RUNNER_TEMP/time")"
           done
