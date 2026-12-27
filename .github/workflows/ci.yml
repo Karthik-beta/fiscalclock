@@ -692,19 +692,17 @@ jobs:
           if [ "$DBT_RESULT" != skipped ] || [ "$DBT" != false ]; then
             test "$DBT_RESULT" = success
           fi
-          for result in $RESULTS; do
+          # Every job but dbt, which has its own condition above.
+          results=$(jq -r 'del(.dbt) | .[].result' <<< "$NEEDS")
+          test -n "$results"
+          for result in $results; do
             if [ "$result" = skipped ] && [ "$PACKAGES" = false ]; then
               continue
             fi
             test "$result" = success
           done
         env:
-          # Every job but dbt, which has its own condition.
-          RESULTS: >-
-            ${{ needs.changes.result }} ${{ needs.rust.result }} ${{ needs.cli.result }} ${{ needs.msrv.result }}
-            ${{ needs.semver.result }} ${{ needs.deny.result }} ${{ needs.bench.result }} ${{ needs.python.result }}
-            ${{ needs.js.result }} ${{ needs.identical-output.result }} ${{ needs.fuzz.result }}
-            ${{ needs.coverage.result }} ${{ needs.dependency-review.result }} ${{ needs.consistency.result }}
+          NEEDS: ${{ toJSON(needs) }}
           DBT_RESULT: ${{ needs.dbt.result }}
           DBT: ${{ needs.changes.outputs.dbt }}
           PACKAGES: ${{ needs.changes.outputs.packages }}
