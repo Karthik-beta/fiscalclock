@@ -29,6 +29,11 @@ bindings/js/dist/
 /npm-dist/
 .npm/
 
+# .NET
+bindings/dotnet/*/bin/
+bindings/dotnet/*/obj/
+bindings/dotnet/packages/
+
 # Editors and OS
 .idea/
 .vscode/

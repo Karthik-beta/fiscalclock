@@ -20,6 +20,7 @@ The source of truth for behaviour is the [PDR](https://github.com/Karthik-beta/f
 | `crates/mcp/` | The MCP server as a pure function from one message to one reply, its tool table and its tests ([ADR-0048](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0048-mcp-server)). Not published: both bindings compile it in, and each has only the stdio loop (`_mcp.py`, `ts/mcp.ts`). | I/O; calendar logic or validation; a tool that does more than call the core's JSON API. |
 | `bindings/python/` | The PyO3 extension and pure-Python wrapper: conversion between Python types and the core's JSON API. | Calendar arithmetic or validation logic. |
 | `bindings/js/` | The wasm-bindgen wrapper and TypeScript layer: conversion between JS types and the core's JSON API. | Calendar arithmetic or validation logic. |
+| `bindings/dotnet/` | The .NET package over the C ABI ([ADR-0053](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0053-dotnet-package)): conversion between .NET types and the core's JSON API, and its tests. | Calendar arithmetic or validation logic; a third-party package. |
 | `bench/` | The report-only benchmark of the core's JSON API that CI runs: a workspace member that depends only on the core. | Thresholds; a dependency of `crates/core`. |
 | `fuzz/` | The cargo-fuzz targets for the definition and label parsers, outside the Cargo workspace, and their CPU-hour log. | Expected values; a dependency of `crates/core`. |
 | `cli/` | The command-line interface, crate `fiscalclock-cli` ([ADR-0044](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0044-command-line-interface-and-export-formats)). | Logic that is not also reachable through the core's JSON API. |
@@ -37,7 +38,7 @@ Each rule is phrased so that a reviewer can check it. A change that breaks one n
 1. **Calendar as data, no presets.** No public function, constructor, constant, enum variant or module in any package is named after an organisation, country, standard or calendar family (for example `nrf()`, `iso_calendar()`, `Calendar::retail_454`). Example definitions live only in `docs/`, `conformance/` and the separate registry.
 2. **Independent definition blocks.** `year`, `week`, `subdivision`, `naming` and `exceptions` are parsed and validated as separate blocks. No field in one block changes the meaning of a field in another, except where `spec/definition-v1.md` states the dependency (for example, a week-based year's boundary weekday comes from `week.starts_on`).
 3. **No global state.** No `static mut`, `thread_local!`, lazy global cache, module-level mutable variable or environment-variable read exists in `crates/core` or in any binding. Every operation takes a calendar value.
-4. **Civil dates only.** Every public function that accepts a date accepts only a civil date: the core's `Date`; in Python an object whose `type()` is exactly `datetime.date`, or an ISO `YYYY-MM-DD` string; in JS an ISO `YYYY-MM-DD` string or a `Temporal.PlainDate`. Python `datetime.datetime`, pandas `Timestamp`, JS `Date` and the Temporal types that carry a time (`PlainDateTime`, `ZonedDateTime`, `Instant`) are rejected with `TIMESTAMP_REJECTED`. A test for each binding proves the rejection.
+4. **Civil dates only.** Every public function that accepts a date accepts only a civil date: the core's `Date`; in Python an object whose `type()` is exactly `datetime.date`, or an ISO `YYYY-MM-DD` string; in JS an ISO `YYYY-MM-DD` string or a `Temporal.PlainDate`; in .NET a `DateOnly` or an ISO `YYYY-MM-DD` string. Python `datetime.datetime`, pandas `Timestamp`, JS `Date` and the Temporal types that carry a time (`PlainDateTime`, `ZonedDateTime`, `Instant`) are rejected with `TIMESTAMP_REJECTED`; .NET `DateTime` and `DateTimeOffset` do not compile. A test for each binding proves the rejection.
 5. **Half-open intervals.** Every period exposes `start` and `end_exclusive`; `last_day` is derived. No API returns an inclusive end without also returning `end_exclusive`.
 6. **Deterministic, no clock.** No code in `crates/core` or the bindings calls a clock (`SystemTime`, `Instant`, `datetime.now`, `date.today`, `Date.now`, `new Date()` without arguments) or reads randomness. "Current" queries take the date as an argument.
 7. **Errors carry stable codes, paths and hints.** Every error is an object with `code` from the catalogue in `spec/api-v1.md`, a JSON `path`, a `message`, and a `hint` where one helps. Adding a code means adding it to the catalogue in the same pull request. No code path panics, throws a bare exception, or returns an error without a code.
@@ -97,16 +98,17 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 
 | You changed | Groups to run |
 | --- | --- |
-| `crates/core/`, `Cargo.lock` | `rust cli mcp python js c transcripts fuzz` |
-| `crates/ffi/` | `rust mcp python js c transcripts` |
+| `crates/core/`, `Cargo.lock` | `rust cli mcp python js c dotnet transcripts fuzz` |
+| `crates/ffi/` | `rust mcp python js c dotnet transcripts` |
 | `crates/schema/` | `rust python js evidence` |
 | `crates/mcp/` | `rust mcp python js transcripts fuzz` |
 | `cli/` | `rust cli fuzz` |
 | `fuzz/` | `fuzz` |
 | `bench/`, `deny.toml` | `rust` |
-| `conformance/` | `rust cli mcp python js c transcripts evidence website` |
+| `conformance/` | `rust cli mcp python js c dotnet transcripts evidence website` |
 | `bindings/python/` | `rust mcp python transcripts` |
 | `bindings/js/` | `rust mcp js transcripts` |
+| `bindings/dotnet/` | `rust dotnet transcripts docs evidence` |
 | `research/`, `scripts/` | `evidence docs workflows` |
 | `spec/`, `CHANGELOG.md`, `changelog.d/` | `docs website evidence` |
 | `website/`, `docs/examples/`, `design/tokens/generated/`, `assets/brand/` | `website` |
@@ -123,6 +125,7 @@ Tools, from a fresh clone:
 - Node.js 22 or later for the npm package, and 24 or later for the website.
 - `wasm-bindgen-cli` at the version in `Cargo.lock`. The `js` group prints the `cargo install` command if yours differs.
 - For the `c` group, a C compiler (`cc`, or `clang` on Windows) and cbindgen (`cargo install cbindgen --version 0.29.4 --locked`).
+- For the `dotnet` group, the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
 - For the `docs` and `links` groups, [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2), [cspell](https://cspell.org/) and [lychee](https://lychee.cli.rs/) on your `PATH`. yamllint runs through `uvx`.
 
 Rust core:
@@ -190,7 +193,15 @@ python -I crates/ffi/tests/c_suite.py
 cbindgen --config crates/ffi/cbindgen.toml --output crates/ffi/include/fiscalclock.h crates/ffi/src/lib.rs
 ```
 
-Each conformance run writes `target/transcripts/<language>.txt`. After running all four, `cmp target/transcripts/rust.txt target/transcripts/python.txt` and the same for `js.txt` and `c.txt` must report no difference. The MCP server's tests write `mcp-<language>.txt` in the same folder, to compare in the same way.
+.NET package (the second run tests the packed NuGet package):
+
+```sh
+cargo build --release -p fiscalclock-ffi --locked
+cd bindings/dotnet && dotnet restore tests --locked-mode && dotnet run --project tests --configuration Release --no-restore
+dotnet pack src --configuration Release --output packages && FromPackage=true dotnet run --project tests --configuration Release
+```
+
+Each conformance run writes `target/transcripts/<language>.txt`. After running all five, `cmp target/transcripts/rust.txt target/transcripts/python.txt` and the same for `js.txt`, `c.txt` and `dotnet.txt` must report no difference. The MCP server's tests write `mcp-<language>.txt` in the same folder, to compare in the same way.
 
 Evidence, vectors and versions:
 

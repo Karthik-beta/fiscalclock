@@ -149,6 +149,8 @@ def main():
         "crates/mcp/Cargo.toml": toml("crates/mcp/Cargo.toml")["package"]["version"],
         "bindings/js/package.json": json.loads((ROOT / "bindings/js/package.json").read_text(encoding="utf-8"))["version"],
         "bindings/js/package-lock.json": json.loads((ROOT / "bindings/js/package-lock.json").read_text(encoding="utf-8"))["version"],
+        "bindings/dotnet/src/Fiscalclock.csproj": re.search(
+            r"<Version>([^<]+)</Version>", (ROOT / "bindings/dotnet/src/Fiscalclock.csproj").read_text(encoding="utf-8"))[1],
         "CITATION.cff": re.search(r'^version: "([^"]+)"', (ROOT / "CITATION.cff").read_text(encoding="utf-8"), re.M)[1],
     }
     init = (ROOT / "bindings/python/python/fiscalclock/__init__.py").read_text(encoding="utf-8")

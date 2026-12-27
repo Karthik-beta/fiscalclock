@@ -287,4 +287,4 @@ Every candidate gives every date, so the dates do not rank one above another: th
 | `ERA_NOT_DEFINED` | format | The template has `{era}`, and no era of the scheme labels the period's fiscal year, because its number is before the first era's `first_year` ([Eras](definition-v1.md#eras)). |
 | `LABEL_NOT_RECOGNISED` | parse | No template matches the label. |
 | `AMBIGUOUS_LABEL` | parse | More than one period matches; candidates in `details`. |
-| `INTERNAL` | C ABI | An unwinding panic was caught at the C ABI boundary. |
+| `INTERNAL` | C ABI | An unwinding panic was caught at the C ABI boundary, or a package loaded a native library with a different major ABI version. |

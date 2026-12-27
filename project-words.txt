@@ -67,3 +67,5 @@ cbindgen
 libfiscalclock
 staticlib
 stdint
+dotnet
+csharp

@@ -1,0 +1,46 @@
+<!-- SPDX-FileCopyrightText: The fiscalclock contributors
+     SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- LibraryImport generates unsafe marshalling code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1591: enum members and dimension columns are documented in spec/api-v1.md, not one by one. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>Fiscalclock</PackageId>
+    <Version>0.5.0-rc.1</Version>
+    <Authors>The fiscalclock contributors</Authors>
+    <Description>Fiscal calendar engine: fiscal years, quarters, periods, weeks and labels from a JSON calendar definition.</Description>
+    <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://fiscalclock.karthik.nz/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Karthik-beta/fiscalclock</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <!-- The native library that `cargo build` made for this machine. It is renamed because
+       fiscalclock.dll and Fiscalclock.dll are one file name on Windows. -->
+  <PropertyGroup>
+    <NativeDir Condition="'$(NativeDir)' == ''">$(MSBuildThisFileDirectory)../../../target/release</NativeDir>
+    <NativeFile>libfiscalclock.so</NativeFile>
+    <NativeFile Condition="$([MSBuild]::IsOSPlatform('OSX'))">libfiscalclock.dylib</NativeFile>
+    <NativeFile Condition="$([MSBuild]::IsOSPlatform('Windows'))">fiscalclock.dll</NativeFile>
+    <NativeName>$(NativeFile.Replace('fiscalclock', 'fiscalclock_native'))</NativeName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(NativeDir)/$(NativeFile)" Link="$(NativeName)" CopyToOutputDirectory="PreserveNewest"
+          Pack="true" PackagePath="runtimes/$(NETCoreSdkPortableRuntimeIdentifier)/native/$(NativeName)" />
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../../LICENSE-MIT;../../../LICENSE-APACHE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>
