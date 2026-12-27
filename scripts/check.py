@@ -157,6 +157,7 @@ GROUPS = {
                                   "--test", "conformance"]),
         Step("deny", ["cargo", "deny", "--locked", "check"]),
         Step("bench", ["cargo", "run", "--release", "--locked", "-p", "fiscalclock-bench"]),
+        Step("bench_compare", [sys.executable, "-I", "scripts/check_bench.py", "--self-test"]),
     ],
     "cli": [
         Step("cli_test", ["cargo", "test", "--release", "-p", "fiscalclock-cli", "--locked"]),
