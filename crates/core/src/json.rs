@@ -18,7 +18,7 @@ use core::fmt::Write;
 use serde_json::{Map, Value};
 
 use crate::calendar::{FiscalCalendar, Level, Location, Period};
-use crate::check::{CheckRow, Checked, Ends, MAX_ROWS, PeriodName};
+use crate::check::{CheckRow, Checked, Ends, MAX_CANDIDATES, MAX_ROWS, PeriodName};
 use crate::date::Date;
 use crate::error::{Candidate, Details, Error, ErrorCode};
 
@@ -255,6 +255,7 @@ impl FiscalCalendar {
             .hint("check the dataset in parts"));
         }
         let (mut matches, mut mismatches, mut unknown, mut ambiguous) = (0, 0, 0, 0);
+        let mut candidate_count = 0;
         let none: &[Candidate] = &[];
         out.push_str("{\"rows\":[");
         for (i, row) in rows.iter().enumerate() {
@@ -270,6 +271,15 @@ impl FiscalCalendar {
                 Checked::Mismatch(p) => (&mut mismatches, "mismatch", Some(p), None, none),
                 Checked::Unknown(code) => (&mut unknown, "unknown", None, Some(*code), none),
                 Checked::Ambiguous(c) => {
+                    candidate_count += c.len();
+                    if candidate_count > MAX_CANDIDATES {
+                        return Err(Error::new(
+                            ErrorCode::InvalidArgument,
+                            "rows",
+                            format!("the ambiguous rows have more than {MAX_CANDIDATES} candidates"),
+                        )
+                        .hint("check the dataset in parts, or name the periods by level, year and index"));
+                    }
                     let code = Some(ErrorCode::AmbiguousLabel);
                     (&mut ambiguous, "ambiguous", None, code, &c[..])
                 }

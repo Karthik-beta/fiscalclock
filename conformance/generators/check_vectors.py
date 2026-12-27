@@ -107,6 +107,21 @@ def ambiguous_vector() -> dict:
     return vector("check-ambiguous-label", desc, oracle_source(CHECKED), defn, cases)
 
 
+def candidate_limit_vector() -> dict:
+    # Each scheme reads '2020-01' at four levels, so 32 schemes give 128 candidates a row: 781 rows have 99,968 and 782 have 100,096.
+    templates = {"year": "{yyyy}-01", "quarter": "{yyyy}-0{q}", "period": "{yyyy}-{pp}", "week": "{yyyy}-{ww}"}
+    defn = fixed_date(4, 1, "monday", naming({f"s{i}": scheme("start", templates, offset=i) for i in range(32)}, default="s0"))
+    cal = Calendar(defn)
+    row = lab("2020-01", "2020-04-01", "2021-03-31")
+    assert len(cal.check("inclusive", [row])["rows"][0]["candidates"]) == 128
+    cases = [validate_case(defn), ck(cal, "inclusive", *[row] * 782), ck(cal, "inclusive", *[row] * 782, "not a row")]
+    desc = (
+        "check with 32 schemes that each read '2020-01' as a year, a quarter, a period and a week. 782 rows have 100,096 candidates, over the limit "
+        "of 100,000 for one call: INVALID_ARGUMENT at rows. A row that cannot be read after that point is not reported, because rows are read in order."
+    )
+    return vector("check-candidate-limit", desc, oracle_source(CHECKED), defn, cases)
+
+
 def special_vector() -> dict:
     defn = sap_definition()
     cal = checked_calendar(defn)
@@ -140,7 +155,7 @@ def history_vector() -> dict:
 
 
 def build() -> list[dict]:
-    return [nrf_vector(), ambiguous_vector(), special_vector(), history_vector()]
+    return [nrf_vector(), ambiguous_vector(), candidate_limit_vector(), special_vector(), history_vector()]
 
 
 # The vector folders this module writes, read by generate.py.

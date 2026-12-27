@@ -55,6 +55,7 @@ python -I conformance/generators/check.py      # CI: regenerate into a temp dir,
 - `check_vectors.py` adds the `check-*` files to `vectors/oracle/`, for `check` (ADR-0056, proposed). The oracle compares a row's first day and number of days with the period's.
   - `check-nrf` covers exact matches by label and coordinates under both end conventions, starts and ends that are a day or more out, names that denote no period, and the argument errors.
   - `check-ambiguous-label` shows that a row stays `ambiguous` when its dates are exactly one candidate's.
+  - `check-candidate-limit` passes the limit of 100,000 candidates in one call.
   - `check-special-periods` and `check-history` use the illustrative calendars of `special_vectors.py` and `history_vectors.py`.
 - `infer_vectors.py` adds the `infer-*` files to `vectors/oracle/`, for `infer` and `describe` (fiscalclock 0.5.0, ADR-0047). It lists the period ends of every definition that `spec/api-v1.md` says `infer` tries, as sets of dates built with Python's `datetime`, and keeps the definitions whose sets hold the given dates. For `describe` the vectors check only `calendar_id`, because the wording is not part of the API.
 - `docs_example_vectors.py` adds `docs-example-april-march`, `docs-example-4-4-5` and `docs-example-retail-4-5-4` to `vectors/oracle/`: each example definition in `docs/examples/` unchanged, with its fiscal years 2015 to 2035. The website's build checks its downloadable calendar tables against these year bounds, so `check.py` fails when an example changes until the vectors are regenerated.

@@ -999,7 +999,11 @@ class Calendar:
             raise FiscalError("INVALID_ARGUMENT", "ends")
         if not isinstance(rows, list) or len(rows) > 10_000:
             raise FiscalError("INVALID_ARGUMENT", "rows")
-        results = [self._check_row(ends, row, f"rows[{i}]") for i, row in enumerate(rows)]
+        results = []
+        for i, row in enumerate(rows):
+            results.append(self._check_row(ends, row, f"rows[{i}]"))
+            if sum(len(r["candidates"]) for r in results) > 100_000:
+                raise FiscalError("INVALID_ARGUMENT", "rows")
         counts = {status: sum(r["status"] == status for r in results) for status in ("match", "mismatch", "unknown", "ambiguous")}
         return {"rows": results, "counts": counts}
 

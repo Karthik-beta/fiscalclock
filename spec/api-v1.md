@@ -86,7 +86,7 @@ Paths for common errors:
 | `OUT_OF_RANGE` from `to_date` and `trailing` for a date whose fiscal year is outside the supported range | `date` |
 | `INVALID_ARGUMENT` from `trailing` for an `n` that is not an integer from 1 to 10,000 | `n` (checked before `date` is located) |
 | `OUT_OF_RANGE` from `trailing` when its first period would be before the first supported fiscal year | `n` |
-| `INVALID_ARGUMENT` from `check` for `ends` that is neither `"inclusive"` nor `"exclusive"`, and for `rows` that is not an array or has more than 10,000 rows | `ends` or `rows` |
+| `INVALID_ARGUMENT` from `check` for `ends` that is neither `"inclusive"` nor `"exclusive"`, and for `rows` that is not an array, has more than 10,000 rows, or has ambiguous rows with more than 100,000 candidates in all | `ends` or `rows` |
 | `INVALID_ARGUMENT` and `INVALID_DATE` from `check` for one row | The row or its key, such as `rows[3]` or `rows[3].start` |
 | `LEVEL_NOT_NESTED` and an invalid `level` from `children`, and an invalid `level` from `overlapping`, `to_date` and `trailing` | `level` |
 | `INVALID_ARGUMENT` from `years` (`from` after `to`, or more than 10,000 years) | `to` |
@@ -238,6 +238,8 @@ The result has one entry per row, in the order of the rows, and the number of ro
 | `ambiguous` | The label denotes more than one period. | `null` | `AMBIGUOUS_LABEL` | Every candidate, as in the `details` of [`parse`](#parse) |
 
 The dates of a row are only compared. They never choose between candidates, and no similar label or nearest period is suggested. An `end` before `start` is a mismatch, except for a [special period](#special-periods) with inclusive ends, whose last day is the day before its `start`.
+
+The ambiguous rows of one call have at most 100,000 candidates in all; more is `INVALID_ARGUMENT` at `rows`. Rows are read in order, so whichever comes first, this limit or a row that cannot be read, gives the error.
 
 A row that cannot be read fails the whole operation with one error, for the first such row. In a row, the checks run in this order: that it is an object with one kind of name; the JSON types of `label`, or of `level`, `year` and `index`; `start`; `end`; and then, when the fiscal year exists, that `index` is given for a quarter, period or week and not for a year (`INVALID_ARGUMENT` at `index`). A `year` or `index` that is an integer too large to represent, or a negative `index` of a quarter, period or week, denotes no period, so its row is `unknown`.
 

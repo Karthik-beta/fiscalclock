@@ -11,6 +11,11 @@ use crate::error::{Candidate, Details, Error, ErrorCode};
 /// The most rows one `check` call of the JSON API takes.
 pub(crate) const MAX_ROWS: usize = 10_000;
 
+/// The most candidates one `check` call of the JSON API returns, over all
+/// rows. A label can have 128 or more, so the rows alone do not bound the
+/// output.
+pub(crate) const MAX_CANDIDATES: usize = 100_000;
+
 /// What the `end` of a [`CheckRow`] means. There is no default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Ends {
