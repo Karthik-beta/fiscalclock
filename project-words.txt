@@ -68,6 +68,8 @@ cbindgen
 libfiscalclock
 staticlib
 stdint
+dotnet
+csharp
 createdb
 createuser
 Postgres
@@ -80,3 +82,5 @@ wfail
 leanchecker
 nocapture
 TMPDIR
+nuget
+vcruntime

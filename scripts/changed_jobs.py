@@ -26,8 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # The packages' jobs. identical-output compares the transcript of each binding
 # that ran with the ones from rust and mcp, so it never runs without those two.
 COMPARE = "rust mcp identical-output"
-CORE = f"{COMPARE} cli msrv semver bench python js c fuzz coverage"
-VECTORS = f"{COMPARE} cli msrv python js c fuzz coverage verification"
+CORE = f"{COMPARE} cli msrv semver bench python js c dotnet fuzz coverage"
+VECTORS = f"{COMPARE} cli msrv python js c dotnet fuzz coverage verification"
 # Every job with a condition. `verification` is docs.yml's evidence and vector
 # checks; the others are jobs of ci.yml.
 ALL = f"{CORE} deny dbt verification"
@@ -73,13 +73,14 @@ RULES = [
     (r"crates/core/.*", CORE),
     (r"crates/mcp/tests/conformance/.*", "python"),
     (r"crates/mcp/.*", f"{COMPARE} msrv python js fuzz"),
-    (r"crates/ffi/.*", f"{COMPARE} msrv c"),
+    (r"crates/ffi/.*", f"{COMPARE} msrv c dotnet"),
     (r"crates/schema/.*", "rust"),
     (r"cli/tests/.*", "rust cli"),
     (r"cli/.*", "rust cli msrv fuzz"),
     (r"bench/.*", "rust bench"),
     (r"bindings/python/.*", f"{COMPARE} python"),
     (r"bindings/js/.*", f"{COMPARE} js"),
+    (r"bindings/dotnet/.*", f"{COMPARE} dotnet"),
 ]
 
 
@@ -112,6 +113,8 @@ def self_test():
         (["crates/core/tests/properties.rs"], "rust coverage"),
         (["crates/core/tests/conformance.rs"], CORE),
         (["bindings/python/tests/test_api.py"], f"{COMPARE} python"),
+        (["bindings/dotnet/src/Native.cs"], f"{COMPARE} dotnet"),
+        (["crates/ffi/src/lib.rs"], f"{COMPARE} msrv c dotnet"),
         (["integrations/dbt/macros/dimension.sql"], "dbt"),
         (["conformance/vectors/oracle/x.json"], VECTORS),
         (["Cargo.lock"], f"{CORE} deny"),

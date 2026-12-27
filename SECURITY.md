@@ -52,7 +52,7 @@ The project's thresholds for findings from dependency scanning (Dependabot, the 
 
 ## Secrets and credentials
 
-- **No long-lived publishing credentials.** Releases publish to crates.io, PyPI and npm with trusted publishing: each publish job gets a short-lived OIDC credential, and the repository stores no registry tokens ([RELEASING.md](RELEASING.md)).
+- **No long-lived publishing credentials.** Releases publish to crates.io, PyPI and npm with trusted publishing, and to NuGet in the same way once the maintainer has set it up: each publish job gets a short-lived OIDC credential, and the repository stores no registry tokens ([RELEASING.md](RELEASING.md)).
 - **As of 9 Dec 2026 the repository and its environments store no secrets.** Workflows use only the automatic `GITHUB_TOKEN`, with read-only default permissions.
 - **If a secret is ever needed,** it is stored as a GitHub environment secret, scoped to the one job that needs it, named in this section, and rotated at least once a year and whenever someone with access to it leaves.
 - **Never in git.** Secret scanning and push protection are on; a credential committed by mistake is revoked first, then removed.
