@@ -7,7 +7,7 @@ name: duckdb
 
 on:
   pull_request:
-    paths: ["integrations/duckdb/**", ".github/workflows/duckdb.yml"]
+    paths: ["integrations/duckdb/**", "crates/core/src/**", "crates/core/Cargo.toml", ".github/workflows/duckdb.yml"]
   workflow_dispatch:
 
 permissions: {}
