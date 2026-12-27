@@ -53,7 +53,7 @@ To publish the page, copy `Evidence.md` over `Evidence.md` in the wiki repositor
 | `verified_on` | yes | ISO date of the last check that confirmed the row, no later than `last_reviewed`. |
 | `appears_in` | open topics only | Where the unverified claim appears. |
 
-`check_quotes.py --offline` enforces these rules, and also that every check in `research/verification/README.md` has a claim.
+`check_quotes.py --offline` enforces these rules, and also that every check in `research/verification/README.md` has a claim. It also fails when the website's [comparison page](../../website/src/content/docs/start-here/compared.mdx) links to another project's page that no claim cites, so register what the page says about a tool, with its quote, before linking it.
 
 ## Adding or changing a claim
 
