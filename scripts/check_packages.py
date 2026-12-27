@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Fail unless every built package has exactly the expected files and its whole README.
 
-``python -I scripts/check_packages.py <folder>`` checks the crates, wheels, sdist and npm tarball in
-the folder. The release workflow runs it before it signs or publishes anything. Without a folder it
+``python -I scripts/check_packages.py <folder>`` checks the crates, wheels, sdist, npm tarball and
+NuGet package in the folder. The release workflow runs it before it signs or publishes anything. Without a folder it
 checks only the READMEs in the repository and tests itself. A change that adds or removes a packaged
 file updates the lists below, so that the change is reviewed.
 """
@@ -40,17 +40,26 @@ PACKAGES = [
         *(f"dist-info/{name}" for name in ("METADATA", "RECORD", "WHEEL", "entry_points.txt",
                                            "sboms/fiscalclock-python.cyclonedx.json")),
         *(f"dist-info/licenses/{name}" for name in LICENCES)}),
+    ("Fiscalclock.[0-9]*.nupkg", "bindings/dotnet/README.md", "README.md", {
+        "README.md", "Fiscalclock.nuspec", "[Content_Types].xml", "_rels/.rels", *LICENCES,
+        "package/services/metadata/core-properties/<id>.psmdcp",
+        "lib/net10.0/Fiscalclock.dll", "lib/net10.0/Fiscalclock.xml",
+        *(f"runtimes/{name}" for name in ("linux-arm64/native/libfiscalclock_native.so",
+                                          "linux-x64/native/libfiscalclock_native.so",
+                                          "osx-arm64/native/libfiscalclock_native.dylib",
+                                          "win-x64/native/fiscalclock_native.dll"))}),
 ]
 
 
 def files_in(package: Path) -> dict[str, bytes]:
     """Every file in a package by its path, without the version or platform in the path."""
-    if package.suffix == ".whl":
+    if package.suffix in (".whl", ".nupkg"):
         with zipfile.ZipFile(package) as z:
             files = {n: z.read(n) for n in z.namelist() if not n.endswith("/")}
         # musllinux wheels carry a copy of libgcc, whose name has a hash.
         files = {n: data for n, data in files.items() if not n.startswith("fiscalclock.libs/")}
         files = {re.sub(r"^fiscalclock-[^/]*\.dist-info/", "dist-info/", n): data for n, data in files.items()}
+        files = {re.sub(r"[^/]+\.psmdcp$", "<id>.psmdcp", n): data for n, data in files.items()}
         return {re.sub(r"(/_fiscalclock)\.[^/]*(so|pyd)$", r"\1.<binary>", n): data for n, data in files.items()}
     with tarfile.open(package) as t:
         return {m.name.split("/", 1)[1]: t.extractfile(m).read() for m in t.getmembers() if m.isfile()}
@@ -106,7 +115,7 @@ def self_test() -> None:
             files[holder] = readme if holder == "README.md" else f"Name: fiscalclock\n\n{readme}"
             files = {n: data for n, data in {**files, **change.get("files", {})}.items() if data is not None}
             package = built / pattern.replace("[0-9]*", "1")
-            if package.suffix == ".whl":
+            if package.suffix in (".whl", ".nupkg"):
                 with zipfile.ZipFile(package, "w") as z:
                     for name, data in files.items():
                         name = name.replace("<binary>", "abi3.so").replace("dist-info/", "fiscalclock-1.dist-info/", 1)

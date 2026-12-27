@@ -1,0 +1,5 @@
+# Words for cspell, in alphabetical order
+csharp
+dotnet
+nuget
+vcruntime

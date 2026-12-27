@@ -1,0 +1,30 @@
+<!-- SPDX-FileCopyrightText: The fiscalclock contributors
+     SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(FromPackage)' != 'true'">
+    <ProjectReference Include="../src/Fiscalclock.csproj" />
+  </ItemGroup>
+
+  <!-- FromPackage=true runs the same tests on the package that `dotnet pack` wrote to ../packages. Its
+       own output folder keeps the project build's native library from hiding one missing from the package. -->
+  <PropertyGroup Condition="'$(FromPackage)' == 'true'">
+    <OutputPath>bin/package/</OutputPath>
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)/obj/package.lock.json</NuGetLockFilePath>
+    <RestoreSources>$(MSBuildProjectDirectory)/../packages</RestoreSources>
+    <RestorePackagesPath>$(MSBuildProjectDirectory)/obj/packages</RestorePackagesPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(FromPackage)' == 'true'">
+    <PackageReference Include="Fiscalclock" Version="*-*" />
+  </ItemGroup>
+
+</Project>
