@@ -128,3 +128,18 @@ jobs:
           node ../scripts/smoke.mjs
         env:
           VERSION: ${{ steps.release.outputs.version }}
+      # Nothing here reads the registries' web pages, which can show a README later than the registry has it.
+      - name: Every registry has the README
+        run: |
+          curl --fail --silent --show-error "https://pypi.org/pypi/fiscalclock/${VERSION/-rc./rc}/json" |
+            jq -e '.info.description | contains("\n## ")'
+          for crate in fiscalclock fiscalclock-cli; do
+            curl --fail --silent --show-error --location \
+              --user-agent "fiscalclock-release ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY)" \
+              "https://crates.io/api/v1/crates/$crate/$VERSION/readme" | grep --quiet '<h2'
+          done
+          # npm keeps one README for the whole package, so this covers the latest version only.
+          curl --fail --silent --show-error https://registry.npmjs.org/fiscalclock |
+            jq -e '.readme | contains("\n## ")'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
