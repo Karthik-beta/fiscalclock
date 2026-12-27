@@ -120,3 +120,7 @@ test("Vercel installs without install scripts and asks should-build.sh whether t
   expect(config.installCommand).toBe("npm ci --ignore-scripts");
   expect(config.ignoreCommand).toBe("sh scripts/should-build.sh");
 });
+
+test("only main deploys, because every push counts towards the account's 100 deployments a day", () => {
+  expect(config.git).toEqual({ deploymentEnabled: { main: true, "**": false } });
+});

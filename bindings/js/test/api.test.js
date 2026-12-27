@@ -96,6 +96,28 @@ test("overlapping, toDate and trailing", () => {
   assertError(() => cal.toDate("week", new Date(Date.UTC(2024, 1, 3))), "TIMESTAMP_REJECTED", "date");
 });
 
+test("check", () => {
+  const good = { label: "FY2023", start: "2023-01-29", end: "2024-02-03" };
+  const out = cal.check(
+    [
+      { ...good, start: plainDate("2023-01-29"), revenue: 1n },
+      { level: "quarter", year: 2023, index: 4, start: "2023-10-29", end: "2024-02-02" },
+      { ...good, label: "nope" },
+    ],
+    "inclusive",
+  );
+  assert.deepEqual(out.rows.map((r) => r.status), ["match", "mismatch", "unknown"]);
+  assert.equal(out.rows[1].period.last_day, "2024-02-03");
+  assert.deepEqual(out.counts, { match: 1, mismatch: 1, unknown: 1, ambiguous: 0 });
+  assert.equal(cal.check([good], "exclusive").counts.mismatch, 1);
+  assertError(() => cal.check([good]), "INVALID_ARGUMENT", "ends");
+  assertError(() => cal.check("FY2023", "inclusive"), "INVALID_ARGUMENT", "rows");
+  assertError(() => cal.check([good, "FY2023"], "inclusive"), "INVALID_ARGUMENT", "rows[1]");
+  assertError(() => cal.check([good, { ...good, end: "2024-02-30" }], "inclusive"), "INVALID_DATE", "rows[1].end");
+  assertError(() => cal.check([{ label: "FY2023", start: "2023-01-29" }], "inclusive"), "INVALID_ARGUMENT", "rows[0].end");
+  assertError(() => cal.check([{ ...good, start: new Date(Date.UTC(2023, 0, 29)) }], "inclusive"), "TIMESTAMP_REJECTED", "rows[0].start");
+});
+
 test("describe and infer", () => {
   assert.equal(cal.describe().calendar_id, cal.calendarId);
   assert.match(cal.describe().description, /January/);

@@ -82,6 +82,8 @@ def run(cal: Calendar, op: str, args: dict):
         return cal.to_date(args["level"], args["date"])
     if op == "trailing":
         return cal.trailing(args["level"], args["date"], args["n"])
+    if op == "check":
+        return cal.check(args.get("ends"), args.get("rows"))
     raise ValueError(op)
 
 

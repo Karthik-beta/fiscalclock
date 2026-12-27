@@ -11,6 +11,8 @@ import {
   FiscalclockError,
   infer,
   validate,
+  type CheckResult,
+  type CheckRow,
   type Description,
   type DimensionRow,
   type ErrorCode,
@@ -71,6 +73,32 @@ export function namedResults(cal: FiscalCalendar): void {
   // @ts-expect-error days is a number.
   const daysText: string = soFar.days;
   console.log(daysText);
+
+  const dataset: CheckRow[] = [
+    { label: "FY2025", start: "2025-03-01", end: "2026-02-28" },
+    { level: "quarter", year: 2025, index: 1, start: "2025-03-01", end: "2025-05-31" },
+  ];
+  const checked: CheckResult = cal.check(dataset, "inclusive");
+  for (const row of checked.rows) {
+    if (row.status === "mismatch") {
+      const lastDay: string = row.period.last_day;
+      console.log(lastDay);
+    } else if (row.status === "unknown") {
+      // @ts-expect-error An unknown name has no period.
+      console.log(row.period.start);
+    } else {
+      console.log(row.candidates.length);
+    }
+  }
+  console.log(checked.counts.match);
+  // @ts-expect-error ends has no default.
+  cal.check(dataset);
+  // @ts-expect-error ends is "inclusive" or "exclusive".
+  cal.check(dataset, "last_day");
+  // @ts-expect-error A row needs a label or coordinates.
+  cal.check([{ start: "2025-03-01", end: "2026-02-28" }], "inclusive");
+  // @ts-expect-error A row has a label or coordinates, not both.
+  cal.check([{ label: "FY2025", level: "year", year: 2025, start: "2025-03-01", end: "2026-02-28" }], "inclusive");
 
   const explained: Explanation = cal.explain("2025-03-01");
   const stepLevel: Level = explained.steps[0].level;
