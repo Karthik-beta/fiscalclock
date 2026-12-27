@@ -12,7 +12,7 @@ A pull request that changes how the packages are built (the manifests, `Cargo.lo
 
 ## 2. Tag the merge commit
 
-Wait until the `ci` and `docs` workflows have passed on the merge commit on `main`, then push a tag for it:
+Wait until the `ci` and `docs` workflows have passed on the merge commit on `main`, then push a tag for it. The `ci` run on `main` skips the jobs that nothing changed since the last passing `ci` run on `main` can affect ([`scripts/changed_jobs.py`](scripts/changed_jobs.py)). A release pull request changes the manifests, so the package jobs run on its merge commit.
 
 ```sh
 VERSION=0.2.0 # example: use the version from step 1
