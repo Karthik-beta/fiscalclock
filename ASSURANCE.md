@@ -73,13 +73,18 @@ The week proofs do not depend on how the year's bounds were found, so they also 
 
 **Joined by argument.** A proof over a whole `week_based` rule did not finish in 25 minutes, and one over the weekday of every week did not finish in 15, so those proofs are split. The comments in `timeline/proofs.rs` argue how the parts give the whole property. Kani does not check that argument, nor that each fiscal year ends where the next starts (both come from the same expression) or that `Timeline::year_in` passes its own bounds to the week code.
 
-**Negative controls.** The harnesses named `control_…` repeat the assertions of a `timeline.rs` proof with one thing made wrong: a candidate hidden from `search_key`, a different rounding rule, or weeks counted from the wrong day. Each passes only if Kani finds a failing input, so the job fails if those assertions stop noticing the mistake. The proofs of `date.rs` and of `fixed_date` years have no control.
+**Negative controls.** A proof can pass because it checks nothing, so each Kani proof is also run on code with a mistake in it. [kani_controls.py](scripts/kani_controls.py) makes one mistake at a time in `date.rs` or `timeline.rs`, such as taking `y - 2` out of `search_key` or letting the last week end a day after the year. It requires Kani to find an input for which one of that proof's own assertions fails; a compile error or a timeout does not count. [kani-controls.yml](.github/workflows/kani-controls.yml) runs all of them weekly, and `kani` fails if a proof has no control. In addition, the harnesses named `control_…` run the assertions of five `timeline.rs` proofs with a wrong input, on every run of `kani`.
+
+A control shows that its proof notices one mistake, not every mistake. The steps joined by argument have no control: no proof covers `week_boundary` or the `week_bounds` of a `week_based` rule as a whole, so a mistake there is left to the tests.
+
+The Lean theorems have controls too. [lean_controls.py](scripts/lean_controls.py) makes one mistake in the model's definitions for each of the 20 theorems that [formal/README.md](formal/README.md#what-is-proved) lists. A proof can also break only because its steps no longer match, so Lean must first show, with a counterexample, that the theorem is false for the changed model. The proof of the theorem, or of a lemma it uses, must then fail; an edit that does not build or a timeout does not count. [lean-controls.yml](.github/workflows/lean-controls.yml) runs all of them weekly, and `lean` fails if a theorem has no control. Each theorem has one mistake, so the mistakes under the theorems about periods are in `calendar_months` and `week_pattern` periods, not in `stub`, `anchored` or `table` ones.
 
 **Assumed.** The definition passed validation, and Kani, its solver and the Rust compiler are correct.
 
 **Not proved for the Rust code.** Tests cover these:
 
 - that regular periods and quarters tile the year, and that the period of a date is right, for every subdivision type;
+- that a `fixed_date` year starts on the exact day that `start` and `short_month` name (its calendar year and its length are proved);
 - the lookup of years in a table, and the order of years across `exceptions.history` and transitions;
 - that validation accepts exactly the definitions the specification allows;
 - JSON parsing, labels, year numbers, `calendar_id`, explanations, `dimension` (with its weeks of a quarter and period) and `infer`;

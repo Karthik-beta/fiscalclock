@@ -1,0 +1,1 @@
+- The [definition format spec](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md) states four rules that it left open: week 1 of a table year that ends before the next `week.starts_on` day, both dates of the supported range being included, target dates in calendar years 0 and 10000, and stub periods that would end before they start. No result changes.

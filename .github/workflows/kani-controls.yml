@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Negative controls of the Kani proofs (ADR-0054): scripts/kani_controls.py makes
+# one mistake at a time in the Rust core and requires the proof that covers the
+# code to fail. kani.yml proves the unchanged code.
+name: kani-controls
+
+on:
+  pull_request:
+    paths:
+      - "scripts/kani_controls.py"
+      - ".github/workflows/kani-controls.yml"
+  schedule:
+    - cron: "17 5 * * 4"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The version comes from kani.yml, so the controls test the Kani that proves.
+      - name: Install Rust and Kani
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          version="$(sed -n 's/^ *KANI_VERSION: "\(.*\)"$/\1/p' .github/workflows/kani.yml)"
+          cargo install kani-verifier --version "$version" --locked
+          cargo kani setup
+      - name: Each mistake makes its proof fail
+        run: python3 -I scripts/kani_controls.py
