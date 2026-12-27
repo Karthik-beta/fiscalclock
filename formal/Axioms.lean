@@ -19,3 +19,10 @@ import FiscalModel
 #print axioms FiscalModel.supported_day_in_exactly_one_year_and_week
 #print axioms FiscalModel.locate_eq_some_iff
 #print axioms FiscalModel.locate_eq_none_iff
+#print axioms FiscalModel.firstTarget_spec
+#print axioms FiscalModel.first_of_next_month
+#print axioms FiscalModel.regular_periods_tile
+#print axioms FiscalModel.special_period_empty
+#print axioms FiscalModel.exactly_one_year_period_and_week
+#print axioms FiscalModel.calendar_locate_eq_some_iff
+#print axioms FiscalModel.calendar_locate_eq_none_iff
