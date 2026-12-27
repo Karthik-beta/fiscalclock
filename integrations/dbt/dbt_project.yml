@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: fiscalclock
+version: "0.6.0"
+config-version: 2
+# Only dbt 1.12 is tested in CI (ADR-0051).
+require-dbt-version: [">=1.12.0", "<2.0.0"]
+model-paths: ["models"]
+macro-paths: ["macros"]

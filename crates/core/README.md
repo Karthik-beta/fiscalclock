@@ -65,6 +65,7 @@ impl FiscalCalendar {
     fn overlapping(&self, level: Level, start: Date, end_exclusive: Date) -> Result<Vec<Period>, Error>
     fn to_date(&self, level: Level, date: Date) -> Result<ToDate, Error>
     fn trailing(&self, level: Level, date: Date, n: u32) -> Result<Vec<Period>, Error>
+    fn check(&self, row: &CheckRow, ends: Ends) -> Result<Checked, Error>
     fn explain(&self, date: Date) -> Result<Explanation, Error>
     fn describe(&self) -> String
     fn label_columns(&self) -> Vec<String>
