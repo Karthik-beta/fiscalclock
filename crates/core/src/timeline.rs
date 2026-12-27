@@ -169,14 +169,18 @@ fn search_key(bounds: impl Fn(i32) -> (Date, Date), date: Date) -> i32 {
     let y = date.year();
     // A boundary lies within six days of its target, so a late-December
     // target with edge "start" can put a date in the year keyed y - 2, and
-    // an early-January target with edge "end" in the year keyed y + 2.
-    [y, y - 1, y + 1, y - 2, y + 2]
+    // an early-January target with edge "end" in the year keyed y + 2. The
+    // years y - 2 to y + 2 meet and cover the calendar year y, so a date in
+    // none of the first four is in y + 2. Kani proves this in parts for every
+    // rule and supported date: `search_key_finds_the_date_when_five_years_cover_it`
+    // in `timeline/proofs.rs`, and the proofs named in the comment above it.
+    [y, y - 1, y + 1, y - 2]
         .into_iter()
         .find(|&k| {
             let (s, e) = bounds(k);
             s <= date && date < e
         })
-        .unwrap_or(y)
+        .unwrap_or(y + 2)
 }
 
 impl YearRule {

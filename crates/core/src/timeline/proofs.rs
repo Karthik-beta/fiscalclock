@@ -149,8 +149,8 @@ fn picks_a_year_apart_are_364_or_371_days_apart() {
     assert!(matches!(days, 364 | 371));
 }
 
-// `search_key` always finds the year that contains the date, so it never
-// falls back to a year that does not. One proof over whole rules did not
+// `search_key` always finds the year that contains the date, also when it
+// returns its last candidate, y + 2, without looking at it. One proof over whole rules did not
 // finish in 25 minutes, so it is in three parts:
 //
 // 1. for any rule whose years meet and are not empty, `search_key` finds the
