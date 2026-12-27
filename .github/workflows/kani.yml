@@ -33,6 +33,7 @@ jobs:
           - date::proofs
           - timeline::proofs
           - timeline::period_proofs
+          - timeline::table_proofs
     timeout-minutes: 360
     permissions:
       contents: read

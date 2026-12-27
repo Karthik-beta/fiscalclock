@@ -130,6 +130,18 @@ CONTROLS = [
     # Each total leaves out its own size.
     ("timeline::period_proofs::running_totals_are_the_sums_of_the_first_sizes", "timeline.rs",
      "*total += n;\n            Some(*total)", "*total += n;\n            Some(*total - n)"),
+    # The last listed year is taken for the one before it.
+    ("timeline::table_proofs::listed_years_tile_the_table_and_key_of_is_the_only_one_that_contains_the_date",
+     "timeline.rs", "b.len() as i32 - 2", "(b.len() as i32 - 3).max(0)"),
+    # The first day of each listed year is in the one before.
+    ("timeline::table_proofs::listed_years_tile_the_table_and_key_of_is_the_only_one_that_contains_the_date",
+     "timeline.rs", "b.partition_point(|&d| d <= date)", "b.partition_point(|&d| d < date)"),
+    # Every year gets the periods of the first year in the table.
+    ("timeline::table_proofs::listed_periods_tile_the_year", "timeline.rs",
+     "t.boundaries.binary_search(&start).unwrap_or(0)", "0"),
+    ("timeline::table_proofs::period_of_is_the_only_listed_period_that_contains_the_date", "timeline.rs",
+     "Division::Table { starts } => {\n                starts[..periods as usize].partition_point(|&d| d <= date)",
+     "Division::Table { starts } => {\n                starts[..periods as usize].partition_point(|&d| d < date)"),
 ]
 
 PROOF = re.compile(r"#\[kani::proof\]\n((?:[ \t]*#\[[^\n]*\]\n)*)[ \t]*fn (\w+)")
