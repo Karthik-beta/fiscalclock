@@ -1,6 +1,7 @@
 # CodeQL code scanning, configured here instead of GitHub's default setup so
 # that the configuration is reviewed with the code and OpenSSF Scorecard can
-# see it. None of the languages needs a build (build-mode: none).
+# see it. Only Go needs a build. The core translated to Go is not in git, so the
+# scan covers the Go code written by hand.
 name: codeql
 
 on:
@@ -27,6 +28,11 @@ jobs:
       fail-fast: false
       matrix:
         language: [actions, javascript-typescript, python, rust]
+        build-mode: [none]
+        include:
+          # CodeQL has no build-mode none for Go.
+          - language: go
+            build-mode: autobuild
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,7 +40,7 @@ jobs:
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
-          build-mode: none
+          build-mode: ${{ matrix.build-mode }}
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}

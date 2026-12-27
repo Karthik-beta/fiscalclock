@@ -89,3 +89,4 @@ GOFLAGS
 gofmt
 GOARCH
 benchmem
+autobuild

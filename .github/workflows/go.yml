@@ -2,28 +2,15 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # The Go package (bindings/go): its tests and the conformance replay, on the
 # core that this run compiles to WebAssembly and translates to Go once. The
-# translation is not in git.
+# translation is not in git. ci.yml calls this workflow when a file that it reads
+# changes, so its result counts in ci-passed.
 name: go
 
 on:
-  pull_request:
-    paths: &paths
-      - "bindings/go/**"
-      - "crates/core/**"
-      - "crates/ffi/**"
-      - "conformance/cases.jsonl"
-      - "Cargo.*"
-      - ".github/workflows/go.yml"
-  push:
-    branches: [main]
-    paths: *paths
+  workflow_call:
   workflow_dispatch:
 
 permissions: {}
-
-concurrency:
-  group: go-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   WASM2GO_VERSION: "0.5.0"
@@ -39,6 +26,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: The package's levels, error codes and columns equal the core's
+        run: python3 -I scripts/check_binding_types.py
       - name: Install Rust
         run: |
           rustup toolchain install stable --profile minimal --no-self-update --target wasm32-unknown-unknown
@@ -104,8 +93,8 @@ jobs:
       - name: Formatting
         if: matrix.os == 'ubuntu-24.04'
         run: |
-          gofmt -d *.go
-          test -z "$(gofmt -l *.go)"
+          gofmt -d *.go typecheck/*.go
+          test -z "$(gofmt -l *.go typecheck/*.go)"
       - name: Vet
         run: go vet .
       - name: Tests, and the conformance cases replay
