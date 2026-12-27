@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# cspell:words MACOSX sysroot stdlib cpython
+# A stand-in for conda-forge's global pinning, so rattler-build can run here.
+# Values are from conda-forge-pinning's recipe/conda_build_config.yaml as of 2026-12-27:
+# https://github.com/conda-forge/conda-forge-pinning-feedstock/blob/main/recipe/conda_build_config.yaml
+c_compiler:
+  - gcc    # [linux]
+  - clang  # [osx]
+  - vs     # [win]
+c_compiler_version:
+  - 15     # [linux]
+  - 22     # [osx]
+  - 2022   # [win]
+c_stdlib:
+  - sysroot                   # [linux]
+  - macosx_deployment_target  # [osx]
+  - vs                        # [win]
+c_stdlib_version:
+  - 2.17  # [linux]
+  - 11.0  # [osx]
+rust_compiler:
+  - rust
+python_min:
+  - "3.11"
+python:
+  - 3.11.* *_cpython
+is_python_min:
+  - true
+is_abi3:
+  - true
