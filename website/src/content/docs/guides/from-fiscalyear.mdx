@@ -38,6 +38,21 @@ With `cal` from the example above:
 | `FiscalYear(2024).end` | `cal.period("year", 2024).last_day`, or `end_exclusive` for the day after |
 | `FiscalQuarter(2024, 3).start` | `cal.period("quarter", 2024, 3).start` |
 
+## Keep fiscalyear's class names
+
+From version 0.5, the Python package has `fiscalclock.compat.fiscalyear`, with fiscalyear's class names. Replace the setup call with a calendar, and take the classes from it:
+
+```python
+from fiscalclock.compat import fiscalyear
+
+fy = fiscalyear.calendar("same", 4, 1)
+fy.FiscalYear(2024)
+fy.FiscalQuarter(2024, 3)
+fy.FiscalDate(2024, 2, 3)
+```
+
+All three arguments are required; fiscalyear's own default is `("previous", 10, 1)`. `start` and `end` are dates without a time, and `end_exclusive` is added. There is no `FiscalDateTime`, `now()`, `current()` or context manager, and the objects cannot be pickled. [ADR-0049](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0049-fiscalyear-compatibility-module) lists every difference.
+
 ## What changes
 
 - **Dates without times.** `FiscalYear(2024).end` is the last second of the year, `2025-03-31 23:59:59`. fiscalclock works in dates: `last_day` is `2025-03-31` and `end_exclusive` is `2025-04-01` ([Dates and intervals](/guides/dates-and-intervals/)).
@@ -46,7 +61,7 @@ With `cal` from the example above:
 
 ## Check it yourself
 
-This script compares the two packages on every day from 1 January 2000 to 31 December 2049. On 23 December 2026, with fiscalclock 0.4.0 and fiscalyear 0.4.0, it found the same fiscal year and quarter on all 18,263 days. To check your own calendar, change the definition and the `setup_fiscal_calendar` call to match.
+This script compares the two packages on every day from 1 January 2000 to 31 December 2049. On 27 December 2026, with fiscalclock 0.5.0 and fiscalyear 0.4.0, it found the same fiscal year and quarter on all 18,263 days. To check your own calendar, change the definition and the `setup_fiscal_calendar` call to match.
 
 ```python
 from datetime import date, timedelta

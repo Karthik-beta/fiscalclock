@@ -25,7 +25,7 @@
 
 fiscalclock is an open-source fiscal calendar engine. You describe your organisation's fiscal calendar as a JSON definition, and it tells you which fiscal year, quarter, period and week any date falls in, the bounds of every period, and the labels your organisation uses for them.
 
-**Status:** As of 19 Dec 2026, the latest stable release is [0.4.0](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.4.0). It adds dimension columns, range operations, a JSON Schema for definitions and the command-line interface. [Upgrading from 0.3 to 0.4](docs/upgrading-to-0.4.md) explains the breaking changes. The definition format and API are version 1 drafts and may change before 1.0. Changes are recorded in the [changelog](CHANGELOG.md), and the [wiki](https://github.com/Karthik-beta/fiscalclock/wiki) documents the design.
+**Status:** As of 27 Dec 2026, the latest stable release is [0.5.0](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.5.0). It adds an [MCP server](docs/mcp.md) for AI agents, `describe` and `infer`, a [C ABI](crates/ffi/README.md), and a compatibility module for the fiscalyear package. If you are on 0.3, read [Upgrading from 0.3 to 0.4](docs/upgrading-to-0.4.md) first. The definition format and API are version 1 drafts and may change before 1.0. Changes are recorded in the [changelog](CHANGELOG.md), and the [wiki](https://github.com/Karthik-beta/fiscalclock/wiki) documents the design.
 
 ## Why it exists
 
@@ -41,7 +41,7 @@ All three packages are built from the same Rust core and return the same JSON fo
 | Python package | `pip install fiscalclock` | CPython 3.10 and later, and free-threaded 3.14; wheels for Linux, macOS and Windows | [`bindings/python`](bindings/python/README.md) |
 | npm package | `npm install fiscalclock` | Node.js 22 and later, and browsers (WebAssembly) | [`bindings/js`](bindings/js/README.md) |
 
-Install the command-line interface with `cargo install fiscalclock-cli --version 0.4.0 --locked` or download a prebuilt binary from the [0.4.0 release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.4.0). See the [CLI guide](docs/cli.md) for usage. From 0.5.0, releases will also carry a library and header for [C and C++](crates/ffi/README.md). The Python and npm packages will also carry an MCP server for AI agents: see the [MCP guide](docs/mcp.md).
+Install the command-line interface with `cargo install fiscalclock-cli --version 0.5.0 --locked` or download a prebuilt binary from the [0.5.0 release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.5.0). See the [CLI guide](docs/cli.md) for usage. From 0.5.0, each release also carries a library and header for [C and C++](crates/ffi/README.md), and the Python and npm packages include an MCP server for AI agents: see the [MCP guide](docs/mcp.md).
 
 The [Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap) lists what each release contains and the correctness gate it must pass.
 
@@ -110,9 +110,9 @@ The [Python](bindings/python/README.md) and [npm](bindings/js/README.md) guides 
 
 - Releases are built and published only by the [release workflow](.github/workflows/release.yml), from a version tag on `main`. Each publish step needs the maintainer's approval in a protected GitHub environment.
 - Before publishing, the workflow installs the built wheel and npm tarball on Linux, macOS and Windows and runs a smoke test.
-- The [0.4.0 release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.4.0) includes build provenance attestations signed by `build.yml` for the wheels, source distribution, npm tarball, crates and CLI binaries. The [independent release verification](https://github.com/Karthik-beta/fiscalclock/actions/runs/50470634520) checked the attestations and confirmed that the registry files matched the release files.
+- The [0.5.0 release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.5.0) includes build provenance attestations signed by `build.yml` for the wheels, source distribution, npm tarball, crates, CLI binaries and C packages. The [independent release verification](https://github.com/Karthik-beta/fiscalclock/actions/runs/52060325147) checked the attestations and confirmed that the registry files matched the release files.
 - Each release from 0.4.0-rc.2 includes `fiscalclock-<version>.sigstore.json`. See [Verify a release download](SECURITY.md#verify-a-release-download) for GitHub and local bundle verification.
-- The [0.4.0 files on PyPI](https://pypi.org/project/fiscalclock/0.4.0/#files) and the npm tarball also have registry provenance (`npm view fiscalclock@0.4.0 dist.attestations`). The [independent release verification](https://github.com/Karthik-beta/fiscalclock/actions/runs/50470634520) checked both.
+- The [0.5.0 files on PyPI](https://pypi.org/project/fiscalclock/0.5.0/#files) and the npm tarball also have registry provenance (`npm view fiscalclock@0.5.0 dist.attestations`). The [independent release verification](https://github.com/Karthik-beta/fiscalclock/actions/runs/52060325147) checked both.
 - The release workflow publishes to all three registries with trusted publishing: it authenticates with short-lived OIDC credentials, and the repository stores no registry tokens. Version 0.1.0 was published to crates.io and npm with API tokens, which were removed before 0.2.0 ([#35](https://github.com/Karthik-beta/fiscalclock/issues/35)).
 - The core depends only on `serde`, `serde_json` and `sha2`, forbids `unsafe` code, and reads no clock, environment variable or global state.
 
