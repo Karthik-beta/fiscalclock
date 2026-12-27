@@ -37,10 +37,10 @@ C10 = {
 C23 = (4275, "ed93141b4e859169")
 
 
-def week_year(month, day, rule, starts_on, sub: dict, names: dict) -> dict:
+def week_year(month, day, rule, starts_on, sub: dict, names: dict, edge: str = "end") -> dict:
     return {
         "spec_version": 1,
-        "year": {"type": "week_based", "anchor": {"month": month, "day": day, "rule": rule, "edge": "end"}},
+        "year": {"type": "week_based", "anchor": {"month": month, "day": day, "rule": rule, "edge": edge}},
         "week": {"starts_on": starts_on, "numbering": "contains_start"},
         "subdivision": sub,
         "naming": names,
@@ -134,6 +134,31 @@ def quarter_vector() -> dict:
     return vector("anchored-quarters-nearest", desc, oracle_source(CHECKED), defn, cases)
 
 
+def first_year_conflict_vector() -> dict:
+    """RULE_CONFLICT in the first supported fiscal year, whose anchor date is in December of the year before year 1."""
+    sub = {"type": "anchored", "months": [3, 6, 9, 12], "anchor": {"day": "last", "rule": "last"}, "quarters": [1, 1, 1, 1]}
+    names = naming({"fy": scheme("majority", {"year": "FY{yyyy}"})})
+    defn = week_year(12, "last", "nearest", "wednesday", sub, names, edge="start")
+    errors = Calendar(defn).change_errors()
+    assert [(e.code, e.path) for e in errors] == [("RULE_CONFLICT", "subdivision.anchor")]
+    years = errors[0].details["years"]
+    # The Gregorian calendar repeats every 146097 days, a whole number of weeks, so the same year 400 years later conflicts too.
+    twin = {k: iso(parse_iso(v) + 146097) for k, v in years[0].items()}
+    assert years[0]["start"] == "0001-01-03" and twin in years
+    desc = (
+        "ILLUSTRATIVE: a year that starts on the Wednesday nearest 31 December and quarters that end on the last Tuesday of March, June, "
+        "September and December, which disagree in some years. The first supported fiscal year starts on 0001-01-03, from a target date in "
+        "December of the year before year 1, and it conflicts, so details must list it first."
+    )
+    checked = (
+        "fiscal_oracle.py: Rule.anchored_errors, over every fiscal year from 0001-01-02 to 9999-12-30; the generator asserts that the "
+        "first listed year has a twin 146097 days later in the list"
+    )
+    expect = [{"code": "RULE_CONFLICT", "path": "subdivision.anchor", "details": {"years": years}}]
+    return vector("anchored-rule-conflict-first-year", desc, oracle_source(checked), defn,
+                  [{"op": "validate", "args": {}, "expect_error": expect}])
+
+
 CARE_URL = "https://www.sec.gov/Archives/edgar/data/1412270/000141227019000039/fy19q210-q.htm"
 
 
@@ -174,7 +199,7 @@ def care_com_vector() -> dict:
 
 
 def build() -> list[dict]:
-    return [broadcast_vector(), history_vector(), quarter_vector()]
+    return [broadcast_vector(), history_vector(), quarter_vector(), first_year_conflict_vector()]
 
 
 def cited() -> list[dict]:
