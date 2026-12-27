@@ -3,6 +3,8 @@
 # Kani (https://model-checking.github.io/kani/) proves the harnesses in
 # crates/core/src/date/proofs.rs (ADR-0040) and crates/core/src/timeline/proofs.rs
 # (ADR-0054).
+# The harnesses marked should_panic are negative controls: they pass only if Kani
+# finds the failure they contain. ASSURANCE.md lists what is proved.
 # Kani does not run on Windows, so this workflow is where the proofs run.
 name: kani
 

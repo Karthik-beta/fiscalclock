@@ -17,6 +17,7 @@ on:
       - "crates/core/src/timeline.rs"
       - "crates/core/tests/lean_model.rs"
       - "crates/core/tests/common/**"
+      - "crates/core/tests/reference/cases.rs"
   schedule:
     - cron: "43 3 * * 4"
   workflow_dispatch:
