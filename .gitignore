@@ -41,3 +41,7 @@ research/filers/pdfs/
 
 # cargo-mutants output (.github/workflows/mutants.yml)
 /mutants.out*/
+
+# Lean build output and the manifest that lake writes (formal/)
+.lake/
+/formal/lake-manifest.json

@@ -30,6 +30,7 @@ on:
       - "bindings/js/package.json"
       - "bindings/js/package-lock.json"
       - "bindings/js/scripts/**"
+      - "scripts/check_packages.py"
       - "scripts/smoke.py"
       - "scripts/smoke.mjs"
       - "scripts/release_notes.py"
