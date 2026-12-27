@@ -137,6 +137,13 @@ pub(crate) fn anchored_starts(
     out
 }
 
+/// The `week_start` day on or before `start`, from which the weeks of a fiscal
+/// year that starts on `start` are counted.
+fn week_origin(start: Date, week_start: Weekday) -> Date {
+    let back = (start.weekday().index() as i32 - week_start.index() as i32).rem_euclid(7);
+    start.add(-back)
+}
+
 /// `[start, end_exclusive)` of the fixed-date year with rule key `y`.
 pub(crate) fn fixed_bounds(
     month: u32,
@@ -661,7 +668,6 @@ impl Timeline {
                 (seg.start, seg.end, division)
             }
         };
-        let back = (start.weekday().index() as i32 - self.week_start.index() as i32).rem_euclid(7);
         FiscalYear {
             key,
             segment: i,
@@ -669,7 +675,7 @@ impl Timeline {
             source: seg.source,
             start,
             end,
-            origin: start.add(-back),
+            origin: week_origin(start, self.week_start),
             quarter_totals: &seg.totals.quarters,
             division,
             special,

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The fiscalclock contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Kani proofs of the year boundaries in `timeline.rs` (ADR-0054). Run by
-//! `.github/workflows/kani.yml`. The properties are those of
+//! Kani proofs of the year boundaries and weeks in `timeline.rs` (ADR-0054). Run
+//! by `.github/workflows/kani.yml`. The properties are those of
 //! `spec/definition-v1.md`, for every rule that validation accepts.
 
 use super::*;
@@ -210,4 +210,74 @@ fn anchor_targets_are_in_their_calendar_year() {
     let (y, month, day) = (any_year(), any_month(), any_anchor_day());
     let target = anchor_target(y, month, day);
     assert!(Date::civil(y, 1, 1) <= target && target <= Date::civil(y, 12, 31));
+}
+
+// Weeks. The proofs hold for any first day and length within the supported
+// dates, not only for the lengths a rule gives, so they cover table years and
+// transitions, which can have any length. `Timeline::year_in` builds each year
+// with the same `start`, `end` and `week_origin` as here; the other fields play
+// no part in weeks.
+
+/// Any `[start, end)` that is not empty and lies in the supported dates.
+fn any_year_dates() -> (Date, Date) {
+    let (start, end) = (any_day(), any_day());
+    kani::assume(Date::MIN <= start && start < end && end <= Date::MAX);
+    (start, end)
+}
+
+fn year_with_weeks((start, end): (Date, Date), week_start: Weekday) -> FiscalYear<'static> {
+    FiscalYear {
+        key: Key(0),
+        segment: 0,
+        position: 0,
+        source: Source::TopLevel,
+        start,
+        end,
+        origin: week_origin(start, week_start),
+        quarter_totals: &[0],
+        division: Division::Table { starts: &[] },
+        special: 0,
+    }
+}
+
+// Week 1 runs from the year's first day to the day before the first
+// `week_start` day after it, or to the year's last day if that comes first.
+#[kani::proof]
+fn week_1_starts_with_the_year_and_ends_before_the_next_week_start() {
+    let (dates, week_start) = (any_year_dates(), any_weekday());
+    let fy = year_with_weeks(dates, week_start);
+    let next = fy.start.add(kani::any_where(|n| (1..=7).contains(n)));
+    kani::assume(next.weekday() == week_start);
+    assert!(fy.week_bounds(1) == (fy.start, next.min(fy.end)));
+    assert!((fy.count(Level::Week) == 1) == (next >= fy.end));
+}
+
+// With week 1 above, this makes the weeks tile the year.
+#[kani::proof]
+fn later_weeks_follow_on_week_start_and_have_7_days_except_the_last() {
+    let (dates, week_start) = (any_year_dates(), any_weekday());
+    let fy = year_with_weeks(dates, week_start);
+    let (w, weeks): (u32, u32) = (kani::any(), fy.count(Level::Week));
+    kani::assume(2 <= w && w <= weeks);
+    let (start, end) = fy.week_bounds(w);
+    assert!(start == fy.week_bounds(w - 1).1);
+    assert!(start.weekday() == week_start);
+    if w < weeks {
+        assert!(start.days_until(end) == 7);
+    } else {
+        assert!(end == fy.end);
+        assert!((1..=7).contains(&start.days_until(end)));
+    }
+}
+
+#[kani::proof]
+fn week_of_is_the_only_week_that_contains_the_date() {
+    let fy = year_with_weeks(any_year_dates(), any_weekday());
+    let (date, w): (Date, u32) = (any_day(), kani::any());
+    kani::assume(fy.start <= date && date < fy.end);
+    kani::assume(1 <= w && w <= fy.count(Level::Week));
+    let found = fy.week_of(date);
+    assert!(1 <= found && found <= fy.count(Level::Week));
+    let (start, end) = fy.week_bounds(w);
+    assert!((start <= date && date < end) == (w == found));
 }
