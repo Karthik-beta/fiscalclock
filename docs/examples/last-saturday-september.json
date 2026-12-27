@@ -1,0 +1,24 @@
+{
+  "spec_version": 1,
+  "year": {
+    "type": "week_based",
+    "anchor": { "edge": "end", "month": 9, "day": "last", "rule": "last" }
+  },
+  "week": { "starts_on": "sunday", "numbering": "contains_start" },
+  "subdivision": {
+    "type": "week_pattern",
+    "periods": [4, 4, 5, 4, 4, 5, 4, 4, 5, 4, 4, 5],
+    "quarters": [3, 3, 3, 3],
+    "extra_week": { "period": 1 }
+  },
+  "naming": {
+    "default": "fy",
+    "schemes": {
+      "fy": {
+        "year_number": "end",
+        "century_pivot": 2069,
+        "templates": { "year": "FY{yy}", "quarter": "Q{q} FY{yy}" }
+      }
+    }
+  }
+}
