@@ -35,7 +35,7 @@ fn any_running_totals(max: u32) -> ([u32; 14], usize) {
 }
 
 /// A year of the periods that `quarter_totals` and `division` give.
-fn year_of_periods<'a>(
+pub(super) fn year_of_periods<'a>(
     dates: (Date, Date),
     quarter_totals: &'a [u32],
     division: Division<'a>,
