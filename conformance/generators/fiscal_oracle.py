@@ -992,6 +992,57 @@ class Calendar:
             k -= 1
         return out[::-1]
 
+    # Check (ADR-0056) ------------------------------------------------------
+
+    def check(self, ends, rows) -> dict:
+        if ends not in ("inclusive", "exclusive"):
+            raise FiscalError("INVALID_ARGUMENT", "ends")
+        if not isinstance(rows, list) or len(rows) > 10_000:
+            raise FiscalError("INVALID_ARGUMENT", "rows")
+        results = [self._check_row(ends, row, f"rows[{i}]") for i, row in enumerate(rows)]
+        counts = {status: sum(r["status"] == status for r in results) for status in ("match", "mismatch", "unknown", "ambiguous")}
+        return {"rows": results, "counts": counts}
+
+    def _check_row(self, ends: str, row, at: str) -> dict:
+        def need(key: str, ok: bool) -> None:
+            if not ok:
+                raise FiscalError("INVALID_ARGUMENT", f"{at}.{key}" if key else at)
+
+        def is_int(v) -> bool:
+            return isinstance(v, int) and not isinstance(v, bool)
+
+        need("", isinstance(row, dict))
+        row = {k: v for k, v in row.items() if v is not None}
+        need("", "label" in row or "level" in row)
+        need("label", not ("label" in row and "level" in row))
+        level, year, index = row.get("level"), row.get("year"), row.get("index")
+        if "label" in row:
+            need("label", isinstance(row["label"], str))
+        else:
+            need("level", level in LEVELS)
+            need("year", is_int(year))
+            need("index", index is None or is_int(index))
+        need("start", isinstance(row.get("start"), str))
+        start = parse_iso(row["start"], f"{at}.start")
+        need("end", isinstance(row.get("end"), str))
+        end = parse_iso(row["end"], f"{at}.end")
+        try:
+            if "label" in row:
+                p = self.parse(row["label"])
+            else:
+                self.period("year", year)
+                need("index", (level == "year") == (index is None))
+                p = self.period(level, year, index)
+        except FiscalError as err:
+            if err.code == "INVALID_ARGUMENT":
+                raise
+            found = (err.details or {}).get("candidates", [])
+            return {"status": "ambiguous" if found else "unknown", "period": None, "code": err.code, "candidates": found}
+        # Compared as the set of days covered, not by picking one of the period's two end fields.
+        last = end if ends == "inclusive" else end - 1
+        same = (iso(start), last - start + 1) == (p["start"], p["days"])
+        return {"status": "match" if same else "mismatch", "period": p, "code": None, "candidates": []}
+
     # Dimension -----------------------------------------------------------
 
     def label_columns(self) -> list[tuple[str, str]]:

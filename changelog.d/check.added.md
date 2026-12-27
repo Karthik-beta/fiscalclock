@@ -1,0 +1,1 @@
+- `check` operation, as ADR-0056 proposes: compares each row of a dataset, a period's label or coordinates with its start and end, with the calendar, and returns the expected bounds of every row that differs. The caller states whether the ends are inclusive. In the CLI, `fiscalclock check --csv` reads the rows from a CSV file.

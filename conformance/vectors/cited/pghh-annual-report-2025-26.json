@@ -109,6 +109,27 @@
         "year": 2026,
         "last_day": "2027-03-31"
       }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "label": "2025-26",
+            "start": "2025-04-01",
+            "end": "2026-03-31"
+          }
+        ]
+      },
+      "expect_subset": {
+        "counts": {
+          "match": 1,
+          "mismatch": 0,
+          "unknown": 0,
+          "ambiguous": 0
+        }
+      }
     }
   ]
 }

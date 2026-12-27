@@ -655,6 +655,33 @@ fn explain_has_one_step_per_level() {
 }
 
 #[test]
+fn check_output_and_row_limit() {
+    let row = json!({"level": "quarter", "year": 2023, "index": 4, "start": "2023-10-29", "end": "2024-02-03"});
+    let nope = json!({"label": "nope", "start": "2023-10-29", "end": "2024-02-03"});
+    assert_eq!(
+        call(
+            &nrf(),
+            "check",
+            json!({"ends": "inclusive", "rows": [row, nope]})
+        ),
+        r#"{"rows":[{"status":"match","period":{"level":"quarter","year":2023,"index":4,"start":"2023-10-29","end_exclusive":"2024-02-04","last_day":"2024-02-03","days":98,"weeks":14,"has_extra_week":true},"code":null,"candidates":[]},{"status":"unknown","period":null,"code":"LABEL_NOT_RECOGNISED","candidates":[]}],"counts":{"match":1,"mismatch":0,"unknown":1,"ambiguous":0}}"#
+    );
+    let most = call_ok(
+        &nrf(),
+        "check",
+        json!({"ends": "inclusive", "rows": vec![&row; 10_000]}),
+    );
+    assert_eq!(most["counts"]["match"], 10_000);
+    assert_err(
+        &nrf(),
+        "check",
+        json!({"ends": "inclusive", "rows": vec![&row; 10_001]}),
+        "INVALID_ARGUMENT",
+        "rows",
+    );
+}
+
+#[test]
 fn any_input_returns_json_and_never_panics() {
     let defs = [
         nrf().to_string(),

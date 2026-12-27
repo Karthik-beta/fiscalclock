@@ -10,4 +10,6 @@ The website's guides show these definitions, and its code examples in [`website/
 | [`4-4-5.json`](4-4-5.json) | An illustrative 4-4-5 calendar whose year ends on the last Saturday of December. It cites no filing. | 4-4-5 calendar |
 | [`two-schemes.json`](two-schemes.json) | The same years with two naming schemes that both write `FY{yyyy}`, so a label such as `FY2024` is ambiguous. | Labels, and the `format` example in the API reference |
 
+[`reported-periods.csv`](reported-periods.csv) is an illustrative dataset for the `check` example in [`docs/cli.md`](../cli.md). It cites no filing.
+
 `npm run test:examples` in `website/` runs every code example from this folder, so a change here that alters an example's output fails that check.
