@@ -5,7 +5,7 @@
 Every operation is called ``--calls`` times (default 1,000,000), successful and
 failing calls in turn, each operation in a fresh process. Memory is sampled
 after ``--warmup`` calls (default 10,000) and after the last one, and must not
-grow. Run against an installed wheel::
+grow by more than ``TOLERANCE``. Run against an installed wheel::
 
     python bindings/python/tests/soak.py [--calls N] [--group NAME]
 
@@ -43,8 +43,8 @@ ROOT = Path(__file__).resolve().parents[3]
 
 # The most each measure may grow between the two samples. A real leak grows
 # with the call count (990,000 calls separate the samples), so these small
-# fixed allowances cannot hide one of even one object per thousand calls, or a
-# few bytes of Rust memory per call.
+# fixed allowances cannot hide one of even one object per thousand calls. In
+# Rust memory they can hide up to 4 bytes per call, or 419 with --calls 20000.
 TOLERANCE = {
     "refcounts": 10,  # interpreter caches may take a few references once
     "blocks": 500,  # free lists and specialisation caches hold a bounded number
@@ -223,6 +223,8 @@ def main() -> int:
     parser.add_argument("--group", choices=["core", *GROUPS], help="soak one group only")
     parser.add_argument("--only", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.calls < 2 or args.warmup < 0:
+        parser.error("--calls must be at least 2, and --warmup at least 0")
     warmup = min(args.warmup, args.calls // 2)
     cases, watched = build_cases()
 

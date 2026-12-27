@@ -1,1 +1,1 @@
-- A weekly memory soak of the Python and npm packages: a million calls of each operation, with no memory growth after warm-up (Gate G of ADR-0040).
+- A weekly memory soak of the [Python](https://github.com/Karthik-beta/fiscalclock/blob/main/bindings/python/tests/soak.py) and [npm](https://github.com/Karthik-beta/fiscalclock/blob/main/bindings/js/scripts/soak.mjs) packages: a million calls of each operation. It fails if memory grows after warm-up by more than the small fixed tolerances in those scripts (Gate G of ADR-0040).

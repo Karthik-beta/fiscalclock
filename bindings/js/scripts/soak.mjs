@@ -5,7 +5,7 @@
 // Every operation is called --calls times (default 1,000,000), successful and
 // failing calls in turn, each operation in a fresh process. Memory is sampled
 // after --warmup calls (default 10,000) and after the last one, and must not
-// grow. Run after `npm run build`:
+// grow by more than TOLERANCE. Run after `npm run build`:
 //
 //   node --expose-gc scripts/soak.mjs [--calls=N] [--group=NAME]
 //
@@ -202,7 +202,7 @@ const { values } = parseArgs({
 });
 const calls = Number(values.calls);
 const warmup = Math.min(Number(values.warmup), Math.floor(calls / 2));
-assert.ok(Number.isInteger(calls) && calls > 1 && Number.isInteger(warmup), "--calls and --warmup are integers");
+assert.ok(Number.isInteger(calls) && calls > 1 && Number.isInteger(warmup) && warmup >= 0, "--calls is an integer of at least 2, and --warmup of at least 0");
 assert.equal(typeof globalThis.gc, "function", "run with node --expose-gc");
 const cases = buildCases();
 
