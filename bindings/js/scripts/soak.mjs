@@ -104,6 +104,12 @@ function buildCases() {
   const goodArgs = '{"date":"2024-02-03"}';
   const ends = ["2024-03-31", "2025-03-31"];
   const endsText = JSON.stringify({ year_ends: ends });
+  // A match, a mismatch and an unknown label.
+  const rows = [
+    { label: "FY2023 Q4", start: "2023-10-29", end: "2024-02-03" },
+    { label: "FY2023 Q4", start: "2023-10-29", end: "2024-01-27" },
+    { label: "nonsense", start: "2023-10-29", end: "2024-02-03" },
+  ];
   return {
     coreVersion: [[() => api.coreVersion()], []],
     validate: [[() => api.validate(object)], [() => api.validate("{}"), () => api.validate("not json")]],
@@ -141,6 +147,10 @@ function buildCases() {
     ],
     "FiscalCalendar.toDate": [[() => cal.toDate("quarter", day)], [() => cal.toDate("quarter", "bad")]],
     "FiscalCalendar.trailing": [[() => cal.trailing("period", day, 3)], [() => cal.trailing("period", day, 0)]],
+    "FiscalCalendar.check": [
+      [() => cal.check(rows, "inclusive")],
+      [() => cal.check(rows, "nope"), () => cal.check([{ label: "FY2023" }], "inclusive")],
+    ],
     "FiscalCalendar.explain": [[() => cal.explain(day)], [() => cal.explain("bad")]],
     // describe takes no arguments, so the typed method cannot fail.
     "FiscalCalendar.describe": [[() => cal.describe()], [() => cal.callJson("describe", "not json")]],

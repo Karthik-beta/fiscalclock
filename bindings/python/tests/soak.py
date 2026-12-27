@@ -116,6 +116,12 @@ def build_cases() -> tuple[dict[str, tuple[list, list]], list[object]]:
     good_args = '{"date":"2024-02-03"}'
     ends = ["2024-03-31", "2025-03-31"]
     ends_text = json.dumps({"year_ends": ends})
+    # A match, a mismatch and an unknown label.
+    rows = [
+        {"label": "FY2023 Q4", "start": "2023-10-29", "end": "2024-02-03"},
+        {"label": "FY2023 Q4", "start": "2023-10-29", "end": "2024-01-27"},
+        {"label": "nonsense", "start": "2023-10-29", "end": "2024-02-03"},
+    ]
     c = fc.FiscalCalendar
     cases = {
         "validate": ([lambda: fc.validate(mapping)], [lambda: fc.validate("{}"), lambda: fc.validate("not json")]),
@@ -153,12 +159,16 @@ def build_cases() -> tuple[dict[str, tuple[list, list]], list[object]]:
         ),
         "FiscalCalendar.to_date": ([lambda: cal.to_date("quarter", day)], [lambda: cal.to_date("quarter", "bad")]),
         "FiscalCalendar.trailing": ([lambda: cal.trailing("period", day, 3)], [lambda: cal.trailing("period", day, 0)]),
+        "FiscalCalendar.check": (
+            [lambda: cal.check(rows, "inclusive")],
+            [lambda: cal.check(rows, "nope"), lambda: cal.check([{"label": "FY2023"}], "inclusive")],
+        ),
         "FiscalCalendar.explain": ([lambda: cal.explain(day)], [lambda: cal.explain("bad")]),
         # describe takes no arguments, so the typed method cannot fail.
         "FiscalCalendar.describe": ([lambda: cal.describe()], [lambda: cal.call_json("describe", "not json")]),
     }
     watched = [
-        retail, simple, mapping, day, start, end, good_args, ends, ends_text, stamp,
+        retail, simple, mapping, day, start, end, good_args, ends, ends_text, rows, stamp,
         cal, quarter, year, type(cal._cal), fc.FiscalCalendar, fc.FiscalclockError, fc.Period,
     ]
     return cases, watched
