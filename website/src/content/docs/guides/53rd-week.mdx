@@ -1,0 +1,56 @@
+---
+title: Choosing where the 53rd week goes
+description: Find which period of your organisation's calendar takes the 53rd week, set it in the definition and check the result against a published year.
+---
+
+import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import retail454Json from "../../../../../docs/examples/retail-4-5-4.json?raw";
+import septemberJson from "../../../../../docs/examples/last-saturday-september.json?raw";
+import extraWeekPy from "../../../../examples/python/extra_week.py?raw";
+import extraWeekPyOut from "../../../../examples/python/extra_week.out?raw";
+import extraWeekJs from "../../../../examples/js/extra_week.mjs?raw";
+import extraWeekJsOut from "../../../../examples/js/extra_week.out?raw";
+import extraWeekRs from "../../../../examples/rust/src/bin/extra_week.rs?raw";
+import extraWeekRsOut from "../../../../examples/rust/src/bin/extra_week.out?raw";
+
+A [week-based year](/guides/week-based-years/) has 52 or 53 weeks. `subdivision.extra_week.period` says which period gets the 53rd, as that period's last week ([spec](/reference/spec/definition-v1/#type-week_pattern)). There is no default: this is a fact about your organisation's calendar, not a preference, so look it up.
+
+## Find the answer
+
+1. Find a 53-week year that your organisation has reported, in its filings, its accounting policy or its finance system.
+2. Find the quarter or period that was longer than usual in that year.
+3. Set `extra_week.period` to that period's number, counted from 1 at the start of the fiscal year.
+4. Check the year's first and last day and the long period's dates against the same source.
+
+Two organisations in the project's cited vectors put it in different places:
+
+- Costco: the thirteenth and last period ([vector with the filing's wording](https://github.com/Karthik-beta/fiscalclock/blob/main/conformance/vectors/cited/costco-annual-report-2017.json)).
+- Apple: the first quarter, which had 14 weeks in fiscal 2023 ([vector with the filing's wording](https://github.com/Karthik-beta/fiscalclock/blob/main/conformance/vectors/cited/apple-10q-2023-12-30.json)).
+
+## The two choices side by side
+
+The first definition gives the week to period 12. Its year ends match the [NRF's 53-week years](https://nrf.com/resources/4-5-4-calendar), but the choice of period 12 is illustrative. The second gives it to period 1. Its year and first quarter match the Apple vector; that it is the first period of that quarter is illustrative, because the filing states only the quarter.
+
+<Code code={retail454Json} lang="json" title="retail-4-5-4.json" />
+<Code code={septemberJson} lang="json" title="last-saturday-september.json" />
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    <Code code={extraWeekPy} lang="python" title="extra_week.py" />
+    <Code code={extraWeekPyOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="JavaScript">
+    <Code code={extraWeekJs} lang="js" title="extra_week.mjs" />
+    <Code code={extraWeekJsOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="Rust">
+    <Code code={extraWeekRs} lang="rust" title="extra_week.rs" />
+    <Code code={extraWeekRsOut} lang="txt" title="Output" />
+  </TabItem>
+</Tabs>
+
+## What the choice changes
+
+It does not move the start or end of any year, which come from the [anchor rule](/guides/week-based-years/#the-anchor-rule). In a 53-week year it changes which period and quarter are a week longer, and the dates of every period from there to the end of the year. A 52-week year is the same either way. So a wrong value can go unnoticed for years: check it against a 53-week year.
+
+If your organisation moved the week at some point, give the earlier and later rules as [history entries](/reference/spec/definition-v1/#history-entries), each with its own `extra_week`. A rule that places the week differently from one 53-week year to the next is [not supported](/reference/spec/definition-v1/#reserved-for-later-releases).

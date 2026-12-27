@@ -252,6 +252,8 @@ def pg_hygiene_vectors() -> list[dict]:
         {"op": "format", "args": {"period": {**year, "year": 2025, "index": None}}, "expect": {"label": "2025-26", "scheme": "fy"}},
         {"op": "parse", "args": {"label": "2025-26"}, "expect_subset": {"level": "year", "year": 2025, "start": "2025-04-01", "last_day": "2026-03-31"}},
         {"op": "parse", "args": {"label": "2026-27"}, "expect_subset": {"level": "year", "year": 2026, "last_day": "2027-03-31"}},
+        {"op": "check", "args": {"ends": "inclusive", "rows": [{"label": "2025-26", "start": "2025-04-01", "end": "2026-03-31"}]},
+         "expect_subset": {"counts": {"match": 1, "mismatch": 0, "unknown": 0, "ambiguous": 0}}},
     )]
     april_citation = (
         "\"The Board of Directors of the Company, on January 23, 2025, had approved the change in Financial Year of the Company from “July 1 – June 30” period "

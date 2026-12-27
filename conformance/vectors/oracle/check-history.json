@@ -1,0 +1,241 @@
+{
+  "name": "check-history",
+  "description": "ILLUSTRATIVE: October to September years until an eighteen-month transition 2024-10-01..2026-03-31, then April to March. A row that gives the transition twelve months is a mismatch, and the skipped number 2025 is unknown (PERIOD_NOT_FOUND).",
+  "source": {
+    "kind": "oracle",
+    "citation": "Independent implementation of the spec in conformance/generators/fiscal_oracle.py, written with Python datetime and no fiscalclock code",
+    "url": null,
+    "checked_by": "fiscal_oracle.py: Calendar.check"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 10,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "naming": {
+      "default": "fy",
+      "schemes": {
+        "fy": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY {yyyy}-{yy_end}",
+            "quarter": "Q{q} FY {yyyy}-{yy_end}",
+            "period": "P{pp} FY {yyyy}-{yy_end}"
+          }
+        }
+      }
+    },
+    "exceptions": {
+      "history": [
+        {
+          "from": "2026-04-01",
+          "transition": {
+            "start": "2024-10-01",
+            "subdivision": {
+              "type": "calendar_months",
+              "month_start_day": 1,
+              "quarters": [
+                3,
+                3,
+                3,
+                3,
+                3,
+                3
+              ]
+            }
+          },
+          "year": {
+            "type": "fixed_date",
+            "start": {
+              "month": 4,
+              "day": 1
+            }
+          },
+          "subdivision": {
+            "type": "calendar_months",
+            "month_start_day": 1,
+            "quarters": [
+              3,
+              3,
+              3,
+              3
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "1255d0850592efe1",
+        "canonical": "{\"exceptions\":{\"history\":[{\"from\":\"2026-04-01\",\"subdivision\":{\"month_start_day\":1,\"quarters\":[3,3,3,3],\"type\":\"calendar_months\"},\"transition\":{\"start\":\"2024-10-01\",\"subdivision\":{\"month_start_day\":1,\"quarters\":[3,3,3,3,3,3],\"type\":\"calendar_months\"}},\"year\":{\"short_month\":null,\"start\":{\"day\":1,\"month\":4},\"type\":\"fixed_date\"}}]},\"naming\":{\"default\":\"fy\",\"schemes\":{\"fy\":{\"century_pivot\":null,\"offset\":0,\"templates\":{\"period\":\"P{pp} FY {yyyy}-{yy_end}\",\"quarter\":\"Q{q} FY {yyyy}-{yy_end}\",\"year\":\"FY {yyyy}-{yy_end}\"},\"year_number\":\"start\"}}},\"spec_version\":1,\"subdivision\":{\"month_start_day\":1,\"quarters\":[3,3,3,3],\"type\":\"calendar_months\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"monday\"},\"year\":{\"short_month\":null,\"start\":{\"day\":1,\"month\":10},\"type\":\"fixed_date\"}}"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "level": "year",
+            "year": 2024,
+            "index": null,
+            "start": "2024-10-01",
+            "end": "2026-03-31"
+          },
+          {
+            "level": "year",
+            "year": 2024,
+            "index": null,
+            "start": "2024-10-01",
+            "end": "2025-09-30"
+          },
+          {
+            "level": "quarter",
+            "year": 2024,
+            "index": 6,
+            "start": "2026-01-01",
+            "end": "2026-03-31"
+          },
+          {
+            "level": "year",
+            "year": 2025,
+            "index": null,
+            "start": "2025-04-01",
+            "end": "2026-03-31"
+          },
+          {
+            "level": "year",
+            "year": 2026,
+            "index": null,
+            "start": "2026-04-01",
+            "end": "2027-03-31"
+          },
+          {
+            "label": "FY 2024-26",
+            "start": "2024-10-01",
+            "end": "2026-03-31"
+          }
+        ]
+      },
+      "expect": {
+        "rows": [
+          {
+            "status": "match",
+            "period": {
+              "level": "year",
+              "year": 2024,
+              "index": null,
+              "start": "2024-10-01",
+              "end_exclusive": "2026-04-01",
+              "last_day": "2026-03-31",
+              "days": 547,
+              "weeks": null,
+              "has_extra_week": false
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "mismatch",
+            "period": {
+              "level": "year",
+              "year": 2024,
+              "index": null,
+              "start": "2024-10-01",
+              "end_exclusive": "2026-04-01",
+              "last_day": "2026-03-31",
+              "days": 547,
+              "weeks": null,
+              "has_extra_week": false
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "quarter",
+              "year": 2024,
+              "index": 6,
+              "start": "2026-01-01",
+              "end_exclusive": "2026-04-01",
+              "last_day": "2026-03-31",
+              "days": 90,
+              "weeks": null,
+              "has_extra_week": false
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "PERIOD_NOT_FOUND",
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "year",
+              "year": 2026,
+              "index": null,
+              "start": "2026-04-01",
+              "end_exclusive": "2027-04-01",
+              "last_day": "2027-03-31",
+              "days": 365,
+              "weeks": null,
+              "has_extra_week": false
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "year",
+              "year": 2024,
+              "index": null,
+              "start": "2024-10-01",
+              "end_exclusive": "2026-04-01",
+              "last_day": "2026-03-31",
+              "days": 547,
+              "weeks": null,
+              "has_extra_week": false
+            },
+            "code": null,
+            "candidates": []
+          }
+        ],
+        "counts": {
+          "match": 4,
+          "mismatch": 1,
+          "unknown": 1,
+          "ambiguous": 0
+        }
+      }
+    }
+  ]
+}
