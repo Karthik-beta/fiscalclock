@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Negative controls of the theorems about the Lean model (ADR-0054):
+# scripts/lean_controls.py makes one mistake at a time in the model, shows that a
+# theorem is then false, and requires its proof to fail. lean.yml checks the proofs
+# of the unchanged model.
+name: lean-controls
+
+on:
+  pull_request:
+    paths:
+      - "scripts/lean_controls.py"
+      - ".github/workflows/lean-controls.yml"
+  schedule:
+    - cron: "37 4 * * 4"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  controls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The version and its SHA-256 come from lean.yml, so the controls test the Lean
+      # that checks the proofs. No build is restored from a cache.
+      - name: Install Lean
+        run: |
+          version="$(sed -n 's/^ *LEAN_VERSION: "\(.*\)"$/\1/p' .github/workflows/lean.yml)"
+          sha256="$(sed -n 's/^ *LEAN_SHA256: \(.*\)$/\1/p' .github/workflows/lean.yml)"
+          archive="$RUNNER_TEMP/lean.tar.zst"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+            "https://github.com/leanprover/lean4/releases/download/v$version/lean-$version-linux.tar.zst"
+          echo "$sha256  $archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/lean"
+          tar --extract --zstd --file "$archive" --directory "$RUNNER_TEMP/lean" --strip-components 1
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+      - name: Each mistake makes its theorem false and its proof fail
+        run: python3 -I scripts/lean_controls.py
