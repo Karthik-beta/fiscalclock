@@ -1,0 +1,150 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Kani proofs of the year boundaries in `timeline.rs` (ADR-0054). Run by
+//! `.github/workflows/kani.yml`. The properties are those of
+//! `spec/definition-v1.md`, for every rule that validation accepts.
+
+use super::*;
+
+/// Any rule key whose boundaries the core computes: the supported years, and
+/// the few on either side that `Timeline::new` and `search_key` look at.
+fn any_year() -> i32 {
+    let y: i32 = kani::any();
+    kani::assume((-4..=10_004).contains(&y));
+    y
+}
+
+fn any_month() -> u32 {
+    let month: u32 = kani::any();
+    kani::assume((1..=12).contains(&month));
+    month
+}
+
+fn any_weekday() -> Weekday {
+    let i: u32 = kani::any();
+    kani::assume(i < 7);
+    Weekday::from_index(i)
+}
+
+/// `start.month`, `start.day` and `short_month` of any valid `fixed_date`
+/// year: `short_month` is present exactly when the day is 29 or later.
+fn any_fixed_start() -> (u32, u32, Option<ShortMonth>) {
+    let day: u32 = kani::any();
+    kani::assume((1..=31).contains(&day));
+    let short_month = if day <= 28 {
+        None
+    } else if kani::any() {
+        Some(ShortMonth::Clamp)
+    } else {
+        Some(ShortMonth::Next)
+    };
+    (any_month(), day, short_month)
+}
+
+fn any_anchor_day() -> AnchorDay {
+    if kani::any() {
+        return AnchorDay::Last;
+    }
+    let d: u32 = kani::any();
+    kani::assume((1..=28).contains(&d));
+    AnchorDay::Day(d)
+}
+
+fn any_rule() -> Rule {
+    match kani::any::<u8>() {
+        0 => Rule::Last,
+        1 => Rule::First,
+        _ => Rule::Nearest,
+    }
+}
+
+/// Any day from the first of `any_year` to the last, and some beyond.
+fn any_day() -> Date {
+    let days: i32 = kani::any();
+    kani::assume((-2_000..=3_660_000).contains(&days));
+    Date::MIN.add(days)
+}
+
+// The proofs in `date/proofs.rs` cover the supported years. This extends
+// `Date::civil` to the extra years of `any_year`.
+#[kani::proof]
+fn civil_dates_are_consecutive_in_every_year_used() {
+    let (y, m, d): (i32, u32, u32) = (any_year(), any_month(), kani::any());
+    kani::assume(1 <= d && d <= days_in_month(y, m));
+    let next = if d < days_in_month(y, m) {
+        Date::civil(y, m, d + 1)
+    } else if m < 12 {
+        Date::civil(y, m + 1, 1)
+    } else {
+        Date::civil(y + 1, 1, 1)
+    };
+    assert!(Date::civil(y, m, d).add(1) == next);
+}
+
+#[kani::proof]
+fn fixed_date_years_have_365_or_366_days() {
+    let (month, day, short_month) = any_fixed_start();
+    let (start, end) = fixed_bounds(month, day, short_month, any_year());
+    assert!(matches!(start.days_until(end), 365 | 366));
+}
+
+// Consecutive years meet by construction: `fixed_bounds(y).1` and
+// `week_bounds(y).1` are the same expression as the next year's start.
+//
+// The week-based proof is split, because one over whole years did not finish
+// in 25 minutes. Its parts are the target, the weekday picked from any
+// target, and the distance between two picks. `week_boundary` only joins the
+// first two, and `week_bounds` adds the same number of days to both its ends.
+
+#[kani::proof]
+fn anchor_targets_are_the_day_named_in_the_month() {
+    let (y, month, day) = (any_year(), any_month(), any_anchor_day());
+    let target = anchor_target(y, month, day);
+    match day {
+        AnchorDay::Day(d) => assert!(target == Date::civil(y, month, d)),
+        AnchorDay::Last if month == 12 => assert!(target.add(1) == Date::civil(y + 1, 1, 1)),
+        AnchorDay::Last => assert!(target.add(1) == Date::civil(y, month + 1, 1)),
+    }
+}
+
+#[kani::proof]
+fn anchor_targets_are_365_or_366_days_apart() {
+    let (y, month, day) = (any_year(), any_month(), any_anchor_day());
+    let days = anchor_target(y, month, day).days_until(anchor_target(y + 1, month, day));
+    assert!(matches!(days, 365 | 366));
+}
+
+// A weekday falls once in any seven days in a row, so the weekday and the
+// distance together leave one possible date: the latest on or before the
+// target, the earliest on or after it, or the closest to it.
+#[kani::proof]
+fn pick_weekday_is_the_day_the_rule_describes() {
+    let (target, qualifying, rule) = (any_day(), any_weekday(), any_rule());
+    let picked = pick_weekday(target, qualifying, rule);
+    assert!(picked.weekday() == qualifying);
+    let distance = target.days_until(picked);
+    assert!(match rule {
+        Rule::Last => (-6..=0).contains(&distance),
+        Rule::First => (0..=6).contains(&distance),
+        Rule::Nearest => (-3..=3).contains(&distance),
+    });
+}
+
+#[kani::proof]
+fn the_day_before_week_start_ends_a_week() {
+    let week_start = any_weekday();
+    let last = any_day();
+    kani::assume(last.weekday() == week_start.plus(-1));
+    assert!(last.add(1).weekday() == week_start);
+}
+
+// With the targets 365 or 366 days apart, this gives every week-based year
+// 364 or 371 days.
+#[kani::proof]
+fn picks_a_year_apart_are_364_or_371_days_apart() {
+    let (target, qualifying, rule) = (any_day(), any_weekday(), any_rule());
+    let next = target.add(if kani::any() { 365 } else { 366 });
+    let days =
+        pick_weekday(target, qualifying, rule).days_until(pick_weekday(next, qualifying, rule));
+    assert!(matches!(days, 364 | 371));
+}
