@@ -951,6 +951,9 @@ impl FiscalYear<'_> {
     }
 }
 
+#[cfg(kani)]
+mod proofs;
+
 #[cfg(test)]
 mod tests {
     use alloc::format;
