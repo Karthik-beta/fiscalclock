@@ -143,16 +143,20 @@ BAD_DEFINITION = "the edited definitions do not build"
 NOT_FALSE = "Lean does not confirm the counterexample"
 NO_PROOF_ERROR = "no proof failed in the theorem or in a lemma that it uses"
 
-# Edits that must not count as controls, tried first: (theorem, definition, edit, reason).
-# The first has a type error. The second counts the same weeks in another way.
+# Edits that must not count as controls, tried first: (theorem, definition, edit, reason,
+# what Lean says). The first has a type error. The second counts the same weeks in another
+# way, so Lean must evaluate the counterexample and find that it is not one.
 REJECTED = [
-    ("weekBased_whole_weeks", "secondWeekStart s i + 6) / 7", "secondWeekStart s + 6) / 7", BAD_DEFINITION),
+    ("weekBased_whole_weeks", "secondWeekStart s i + 6) / 7", "secondWeekStart s + 6) / 7", BAD_DEFINITION,
+     "error: FiscalModel/Model.lean:"),
     ("weekBased_whole_weeks", "1 + (i.endExclusive - secondWeekStart s i + 6) / 7",
-     "(i.endExclusive - secondWeekStart s i + 13) / 7", NOT_FALSE),
+     "(i.endExclusive - secondWeekStart s i + 13) / 7", NOT_FALSE,
+     "Tactic `decide` proved that the proposition"),
 ]
 
 # Prints each theorem and then every declaration of the model that it uses.
 DEPENDENCIES = """
+import Lean
 import FiscalModel
 open Lean
 partial def uses (env : Environment) (seen : Array Name) (n : Name) : Array Name :=
@@ -217,8 +221,12 @@ def self_test():
     # Errors that say nothing about the statement, even when they quote a goal.
     for message in ("(deterministic) timeout at `omega`, maximum number of heartbeats (200000) has been reached",
                     "maximum recursion depth has been reached\nunsolved goals", "unexpected token 'by'; expected term",
-                    "Unknown identifier `three`", "Tactic `split` failed: Could not split"):
+                    "Unknown identifier `three`", "unknown module prefix 'Lean'",
+                    "Invalid field notation: Type of\n  c\nis not known; cannot resolve field `value?`",
+                    "to use this command, include `import Lean.Elab.Command`", "Tactic `split` failed: Could not split"):
         assert found(f"error: FiscalModel/A.lean:2:2: {message}\n") is None, message
+    # An error in the text that this script gives to Lean, whatever it says.
+    assert found(f"<stdin>:2:2: error: {omega}<stdin>:2:2: error(lean.invalidField): Invalid field notation\n") is None
     assert found("error: no such file or directory (error code: 2)\n  file: FiscalModel/A.lean\n") is None
     assert found(f"warning: FiscalModel/A.lean:2:2: {omega}") is None
 
@@ -283,16 +291,16 @@ def main():
         sys.exit(f"the unchanged model does not build\n{output}")
     names = ", ".join(f"`FiscalModel.{theorem}" for theorem, *_ in CONTROLS)
     status, output = lake("env", "lean", "--stdin", text=DEPENDENCIES.replace("NAMES", names))
-    uses = {line.split()[0]: set(line.split()) for line in output.splitlines() if line}
+    uses = {line.split()[0]: set(line.split()) for line in output.splitlines() if line.startswith("FiscalModel.")}
     if status or uses.keys() != {f"FiscalModel.{theorem}" for theorem, *_ in CONTROLS}:
         sys.exit(f"cannot list what the theorems use\n{output}")
     sources = {path.name: path.read_text(encoding="utf-8") for path in PROOFS}
     refutations = {theorem: refutation for theorem, *_, refutation in CONTROLS}
 
     failures = 0
-    for theorem, code, edit, reason in REJECTED:
+    for theorem, code, edit, reason, detail in REJECTED:
         _, result = attempt(theorem, code, edit, refutations[theorem], uses[f"FiscalModel.{theorem}"], sources)
-        rejected = result.startswith(reason)
+        rejected = result.startswith(reason) and detail in result
         failures += not rejected
         print(f"{'PASS' if rejected else 'FAIL'} not a control: {code!r} -> {edit!r}\n  "
               f"{reason if rejected else result}", flush=True)
