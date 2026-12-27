@@ -264,7 +264,8 @@ jobs:
             echo "::error::the Windows library needs the Visual C++ runtime DLL"
             exit 1
           fi
-      # NuGet dates the files in the package from the commit.
+      # The .NET 10 SDK dates the files in a package only from DeterministicTimestamp,
+      # and gives a different package each time without it.
       - name: Date the package from the commit
         run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
       - name: Pack
@@ -273,6 +274,7 @@ jobs:
           dotnet pack src --configuration Release --output ../../nuget-dist
           -p:NativeRuntimes=../../../runtimes -p:RestoreLockedMode=true
           -p:ContinuousIntegrationBuild=true -p:Deterministic=true
+          -p:DeterministicTimestamp="$SOURCE_DATE_EPOCH"
       - name: Remove the build output
         run: rm -rf target bindings/dotnet/src/bin bindings/dotnet/src/obj
       - name: Rebuild the Windows library
@@ -285,6 +287,7 @@ jobs:
           dotnet pack src --configuration Release --output ../../nuget-rebuild
           -p:NativeRuntimes=../../../runtimes -p:RestoreLockedMode=true
           -p:ContinuousIntegrationBuild=true -p:Deterministic=true
+          -p:DeterministicTimestamp="$SOURCE_DATE_EPOCH"
       - name: The rebuilt package is identical, byte for byte
         run: cmp nuget-dist/*.nupkg nuget-rebuild/*.nupkg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
