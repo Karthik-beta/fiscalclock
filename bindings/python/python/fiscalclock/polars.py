@@ -17,11 +17,33 @@ the same.
 
 from __future__ import annotations
 
+from typing import Any
+
 import polars as pl
 
-from . import FiscalCalendar
+from . import FiscalCalendar, FiscalclockError
 
 __all__ = ["FiscalExpr", "FiscalSeries"]
+
+
+def _rebuildable(error: FiscalclockError) -> FiscalclockError:
+    """The same error, of a class that Polars can construct from a text alone.
+
+    To say which expression failed, Polars calls the exception's class with a
+    longer text. FiscalclockError takes the core's errors, so that would fail.
+    """
+
+    class LazyError(FiscalclockError):
+        def __init__(self, text: str) -> None:
+            super().__init__(error.errors)
+            self.args = (text,)
+
+        def __reduce__(self) -> tuple[Any, ...]:
+            return (FiscalclockError, (self.errors,))
+
+    LazyError.__qualname__ = "FiscalclockError"  # the name in a traceback
+    LazyError.__module__ = "fiscalclock"
+    return LazyError(str(error))
 
 
 @pl.api.register_series_namespace("fiscalclock")
@@ -55,7 +77,10 @@ class FiscalExpr:
         """
 
         def located(dates: pl.Series) -> pl.Series:
-            return FiscalSeries(dates).locate(calendar).to_struct(dates.name)
+            try:
+                return FiscalSeries(dates).locate(calendar).to_struct(dates.name)
+            except FiscalclockError as error:
+                raise _rebuildable(error) from None
 
         columns = located(pl.Series(dtype=pl.Date)).dtype
         return self._expr.map_batches(located, return_dtype=columns, is_elementwise=True)

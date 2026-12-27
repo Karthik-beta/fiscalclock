@@ -358,11 +358,12 @@ fn locate_chunk(
     {
         return Err(malformed("a length or offset that no buffer can have"));
     }
-    if array.is_released() || array.n_buffers != 2 || array.buffers.is_null() {
+    let buffers = ptr::NonNull::new(array.buffers);
+    let (false, 2, Some(buffers)) = (array.is_released(), array.n_buffers, buffers) else {
         return Err(malformed("a date32 array must have two buffers"));
-    }
+    };
     // SAFETY: `buffers` points to `n_buffers` pointers, and that is 2.
-    let [validity, values] = unsafe { *array.buffers.cast::<[*const u8; 2]>() };
+    let [validity, values] = unsafe { buffers.cast::<[*const u8; 2]>().read() };
     if validity.is_null() && array.null_count > 0 {
         return Err(malformed("nulls without a validity bitmap"));
     }

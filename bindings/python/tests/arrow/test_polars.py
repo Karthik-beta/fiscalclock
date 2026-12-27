@@ -3,6 +3,7 @@
 """``fiscalclock.polars`` against the per-value API (ADR-0057)."""
 
 import datetime as dt
+import pickle
 import subprocess
 import sys
 import unittest
@@ -47,11 +48,16 @@ class Namespace(unittest.TestCase):
         self.assertGreater(failed, 0)
 
     def assertLazyFails(self, cal, dates, code, engine):
-        # Polars may rebuild an exception from its text to add context. The code
-        # has to survive that.
         with self.assertRaises(FiscalclockError) as raised:
             lazy(cal, dates).collect(engine=engine)
-        self.assertEqual(raised.exception.code, code)
+        self.assertRebuilt(raised.exception, code)
+
+    def assertRebuilt(self, error, code):
+        # Polars may rebuild an exception from its text to add context. The code
+        # has to survive that.
+        self.assertEqual((error.code, error.errors[0]["code"]), (code, code))
+        self.assertTrue(str(error).startswith(f"{code} at dates"), str(error))
+        self.assertEqual(pickle.loads(pickle.dumps(error)).errors, error.errors)
 
     def test_nulls_and_no_dates(self):
         for dates in (DATES, [None] * 9, []):
@@ -95,7 +101,7 @@ class Namespace(unittest.TestCase):
             for engine in ENGINES:
                 with self.assertRaises(FiscalclockError) as raised:
                     query.collect(engine=engine)
-                self.assertEqual(raised.exception.code, code)
+                self.assertRebuilt(raised.exception, code)
 
 
 if __name__ == "__main__":
