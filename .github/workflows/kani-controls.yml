@@ -44,5 +44,11 @@ jobs:
         env:
           HARNESSES: ${{ inputs.harnesses }}
         run: |
-          ulimit -v 13500000
+          # Swap for proofs that need more than the runner's memory, and a limit
+          # below the two together, so that the runner survives.
+          df -h / /mnt; free -g
+          sudo fallocate -l 32G /trial-swap && sudo chmod 600 /trial-swap
+          sudo mkswap /trial-swap > /dev/null && sudo swapon /trial-swap || true
+          total=$(free -k | awk '/^Mem|^Swap/ {t += $2} END {print t}')
+          ulimit -v $((total - 3000000))
           python3 -I scripts/kani_controls.py $HARNESSES
