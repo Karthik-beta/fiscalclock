@@ -1,5 +1,5 @@
 {
-  "last_reviewed": "2026-12-09",
+  "last_reviewed": "2026-12-27",
   "cspell_ignore": [
     "Sakura",
     "Akaunting",
@@ -657,16 +657,16 @@
       "topic": "libraries",
       "claim": "dbt-date builds a 4-5-4 fiscal period table",
       "source_label": "dbt-date README",
-      "source_url": "https://github.com/calogica/dbt-date",
+      "source_url": "https://github.com/godatadriven/dbt-date",
       "quote": [
         "get_fiscal_periods(dates, year_end_month, week_start_day, shift_year=1)",
-        "This package is no longer actively supported."
+        "Returns a query to build a fiscal period calendar based on the 4-5-4 week retail period concept."
       ],
-      "evidence": "`get_fiscal_periods(dates, year_end_month, week_start_day, shift_year=1)`; the README also says \"This package is no longer actively supported.\"",
+      "evidence": "`get_fiscal_periods(dates, year_end_month, week_start_day, shift_year=1)`; \"Returns a query to build a fiscal period calendar based on the 4-5-4 week retail period concept.\" The earlier repository, [calogica/dbt-date](https://github.com/calogica/dbt-date), is marked as no longer actively supported.",
       "check": null,
       "method": "fetched page",
       "status": "verified",
-      "verified_on": "2026-11-01"
+      "verified_on": "2026-12-27"
     },
     {
       "id": "E043",

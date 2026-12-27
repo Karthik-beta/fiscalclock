@@ -76,3 +76,6 @@ wfail
 leanchecker
 nocapture
 TMPDIR
+calogica
+godatadriven
+Xebia
