@@ -50,6 +50,7 @@ RULES = [
     (r"\.github/workflows/(?!ci\.yml).*", ""),
     (r"\.github/requirements/(hypothesis|maturin|mypy|pandas|pandas-oldest)\.txt", "python"),
     (r"\.github/requirements/dbt\.txt|integrations/dbt/.*", "dbt"),
+    (r"integrations/(duckdb|excel|powerbi)/.*|\.github/requirements/fiscalclock\.txt", ""),  # duckdb.yml and bi-trials.yml
     (r"\.cargo/mutants\.toml", ""),
     (r"\.gitignore", "rust"),  # cargo package reads it
     (r"deny\.toml", "deny"),
@@ -115,6 +116,7 @@ def self_test():
         (["bindings/python/tests/test_api.py"], f"{COMPARE} python"),
         (["bindings/dotnet/src/Native.cs"], f"{COMPARE} dotnet"),
         (["crates/ffi/src/lib.rs"], f"{COMPARE} msrv c dotnet"),
+        (["integrations/duckdb/Cargo.toml", "integrations/excel/functions.js"], ""),
         (["integrations/dbt/macros/dimension.sql"], "dbt"),
         (["conformance/vectors/oracle/x.json"], VECTORS),
         (["Cargo.lock"], f"{CORE} deny"),

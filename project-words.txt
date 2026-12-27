@@ -12,7 +12,3 @@ prerelease
 OLDPWD
 nocapture
 TMPDIR
-addin
-nuget
-powerbi
-tmdl
