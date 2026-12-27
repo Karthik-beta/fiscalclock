@@ -69,6 +69,7 @@ export default defineConfig({
             "guides/labels",
             "guides/dates-and-intervals",
             "guides/date-dimension",
+            "guides/warehouses-and-notebooks",
             "guides/from-fiscalyear",
             "guides/coding-agents",
           ],
