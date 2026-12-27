@@ -351,11 +351,21 @@ fn locate_chunk(
     else {
         return Err(malformed("a negative length or offset"));
     };
+    // No allocation is longer than isize::MAX bytes, and no slice may be.
+    if offset
+        .checked_add(rows)
+        .is_none_or(|end| end > isize::MAX as usize / 4)
+    {
+        return Err(malformed("a length or offset that no buffer can have"));
+    }
     if array.is_released() || array.n_buffers != 2 || array.buffers.is_null() {
         return Err(malformed("a date32 array must have two buffers"));
     }
     // SAFETY: `buffers` points to `n_buffers` pointers, and that is 2.
     let [validity, values] = unsafe { *array.buffers.cast::<[*const u8; 2]>() };
+    if validity.is_null() && array.null_count > 0 {
+        return Err(malformed("nulls without a validity bitmap"));
+    }
     let values: &[[u8; 4]] = if rows == 0 {
         &[]
     } else if values.is_null() {
