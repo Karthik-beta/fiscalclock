@@ -25,6 +25,7 @@ const WORDS: &[&str] = &[
     "overlapping",
     "to_date",
     "trailing",
+    "check",
     "explain",
     "describe",
     "infer",
@@ -37,6 +38,12 @@ const WORDS: &[&str] = &[
     r#"{"level":"year","year":2024}"#,
     r#"{"start":"2024-01-01","end_exclusive":"2024-03-01"}"#,
     r#"{"year_ends":["2024-02-03"]}"#,
+    r#"{"ends":"exclusive","rows":[{"label":"FY2024","start":"2024-01-01","end":"2025-01-01"}]}"#,
+    "--csv",
+    "rows.csv",
+    "--ends",
+    "inclusive",
+    "exclusive",
     "--start",
     "--end-exclusive",
     "2024-01-01",
@@ -54,6 +61,30 @@ const WORDS: &[&str] = &[
     "--version",
 ];
 
+// The pieces of the file rows.csv.
+const CSV: &[&str] = &[
+    "label",
+    "level",
+    "year",
+    "index",
+    "start",
+    "end",
+    ",",
+    ",",
+    ",",
+    ",",
+    "\n",
+    "\n",
+    "\r",
+    "\"",
+    "FY2024",
+    "quarter",
+    "2024",
+    "1",
+    "2024-01-01",
+    "2024-12-31",
+];
+
 fuzz_target!(init: { fiscalclock_fuzz::definitions(); }, |data: &[u8]| {
     let mut u = Unstructured::new(data);
     let defs = fiscalclock_fuzz::definitions();
@@ -66,7 +97,18 @@ fuzz_target!(init: { fiscalclock_fuzz::definitions(); }, |data: &[u8]| {
             args.push(WORDS[u.choose_index(WORDS.len()).unwrap_or(0)].into());
         }
     }
-    let out = fiscalclock_cli::run(&args, &mut |_| Ok(definition.as_bytes().to_vec()));
+    let mut csv = String::new();
+    for _ in 0..u.int_in_range(0..=40).unwrap_or(0) {
+        if u.ratio(1u8, 8).unwrap_or(false) {
+            csv.push(u.arbitrary().unwrap_or_default());
+        } else {
+            csv.push_str(CSV[u.choose_index(CSV.len()).unwrap_or(0)]);
+        }
+    }
+    let out = fiscalclock_cli::run(&args, &mut |path: &str| {
+        let text = if path == "rows.csv" { &csv } else { &definition };
+        Ok(text.as_bytes().to_vec())
+    });
     match out.code {
         0 => assert!(out.stderr.is_empty(), "stderr on success: {}", out.stderr),
         1 => {
