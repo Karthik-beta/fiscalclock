@@ -23,7 +23,8 @@ CRATE = {".cargo_vcs_info.json", "Cargo.lock", "Cargo.toml", "Cargo.toml.orig", 
 PYTHON = {"__init__.py", "_fiscalclock.pyi", "_mcp.py", "compat/__init__.py", "compat/fiscalyear.py",
           "definition-v1.schema.json", "py.typed"}
 # File name pattern, the README it carries, the file that holds it, and every file in the package.
-# A folder of source files counts as one entry, such as "src/".
+# A folder of source files counts as one entry, such as "src/". It may hold only the kinds of file in SOURCE.
+SOURCE = re.compile(r"\.(rs|toml|md|py|sh|yml|jsonl)$|/LICENSE-(APACHE|MIT)$")
 PACKAGES = [
     ("fiscalclock-[0-9]*.crate", "crates/core/README.md", "README.md", CRATE),
     ("fiscalclock-cli-[0-9]*.crate", "cli/README.md", "README.md", CRATE),
@@ -77,7 +78,7 @@ def package_problems(folder: Path, root: Path = ROOT) -> list[str]:
         for package in packages:
             files = files_in(package)
             folders = tuple(e for e in expected if e.endswith("/"))
-            found = {next((f for f in folders if n.startswith(f)), n) for n in files}
+            found = {next((f for f in folders if n.startswith(f) and SOURCE.search(n)), n) for n in files}
             out += [f"{package.name}: {n} is missing" for n in sorted(expected - found)]
             out += [f"{package.name}: {n} is not expected" for n in sorted(found - expected)]
             out += [f"{package.name}: {n} is empty" for n, data in sorted(files.items())
@@ -131,6 +132,9 @@ def self_test() -> None:
             assert package_problems(built, root) == [wrong]
             build(*package, files={"extra.txt": "x"})
             assert package_problems(built, root) == [f"{name}: extra.txt is not expected"]
+            for folder in (n for n in package[3] if n.endswith("/")):
+                build(*package, files={f"{folder}sbom1.json": "{}"})
+                assert package_problems(built, root) == [f"{name}: {folder}sbom1.json is not expected"]
             build(*package)
         (built / "fiscalclock-1.tgz").unlink()
         assert len(package_problems(built, root)) == 1
