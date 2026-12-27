@@ -105,6 +105,27 @@ export interface Candidate {
   level: Level;
 }
 
+/** A row of `check`: a period, named by a label or by coordinates, and the bounds a dataset gives it. */
+export type CheckRow = { start: DateLike; end: DateLike } & (
+  | { label: string; level?: null }
+  | { label?: null; level: Level; year: number; index?: number | null }
+);
+
+/** The result of `check` for one row. */
+export type CheckRowResult =
+  /** The row names `period`, and its bounds are the period's (`match`) or differ from them (`mismatch`). */
+  | { status: "match" | "mismatch"; period: Period; code: null; candidates: Candidate[] }
+  /** The row's label or coordinates denote no period; `code` says why. */
+  | { status: "unknown"; period: null; code: "LABEL_NOT_RECOGNISED" | "OUT_OF_RANGE" | "PERIOD_NOT_FOUND"; candidates: Candidate[] }
+  /** The row's label denotes more than one period: every one is in `candidates`. */
+  | { status: "ambiguous"; period: null; code: "AMBIGUOUS_LABEL"; candidates: Candidate[] };
+
+/** The result of `check`: one result per row, in the order of the rows, and the number of rows with each status. */
+export interface CheckResult {
+  rows: CheckRowResult[];
+  counts: { match: number; mismatch: number; unknown: number; ambiguous: number };
+}
+
 /** One fiscal year in which an `anchored` subdivision's rules conflict. */
 export interface RuleConflict {
   start: string;
@@ -293,6 +314,14 @@ function periodArg(period: PeriodRef): unknown {
   return { level: period.level, year: period.year, index: period.index ?? null };
 }
 
+function checkRowArg(row: unknown, path: string): unknown {
+  // As for a period: the core reads only these keys, and reports a row that is not an object at `path`.
+  if (row === null || typeof row !== "object") return row;
+  const { label, level, year, index, start, end } = row as Record<string, unknown>;
+  const date = (value: unknown, key: string) => (value === undefined ? value : dateArg(value, `${path}.${key}`));
+  return { label, level, year, index, start: date(start, "start"), end: date(end, "end") };
+}
+
 // A BigInt becomes {"unsupported_type": "BigInt"}, which the core reports at
 // its path. Input JSON cannot represent at all (a cycle, or nesting too deep)
 // becomes empty text, which the core rejects at path "".
@@ -450,6 +479,17 @@ export class FiscalCalendar {
   /** The `n` periods at `level` ending with the one containing `date`, oldest first. */
   trailing(level: Level, date: DateLike, n: number): Period[] {
     return this.#call("trailing", { level, date: dateArg(date, "date"), n });
+  }
+
+  /**
+   * Compares the start and end of each row with the period the row names.
+   * `ends` says whether each row's `end` is the period's last day
+   * (`"inclusive"`) or the day after it (`"exclusive"`). It has no default. A
+   * label that denotes no period, or several, is a result and does not throw.
+   */
+  check(rows: readonly CheckRow[], ends: "inclusive" | "exclusive"): CheckResult {
+    const values: unknown = Array.isArray(rows) ? rows.map((row, i) => checkRowArg(row, `rows[${i}]`)) : rows;
+    return this.#call("check", { ends, rows: values });
   }
 
   /** The rules applied to locate `date`, step by step. */

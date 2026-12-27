@@ -47,6 +47,7 @@
 extern crate alloc;
 
 mod calendar;
+mod check;
 mod date;
 mod definition;
 mod dimension;
@@ -60,6 +61,7 @@ mod strict;
 mod timeline;
 
 pub use calendar::{FiscalCalendar, Level, Location, Period};
+pub use check::{CheckRow, Checked, Ends, PeriodName};
 pub use date::{Date, ParseDateError, Weekday};
 pub use definition::Definition;
 pub use dimension::{DimensionRow, FIXED_COLUMNS};
