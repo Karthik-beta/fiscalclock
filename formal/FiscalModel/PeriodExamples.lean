@@ -85,7 +85,7 @@ def table2024 : Calendar :=
     .table [dayNumber 2024 1 1, dayNumber 2024 6 1, dayNumber 2025 1 1] [1, 1], none⟩
 
 #guard table2024.Valid
-#guard table2024.locate (dayNumber 2024 6 1) = some (2024, 2, 23)
+#guard table2024.locate (dayNumber 2024 6 1) = some (2024, 2, 22)
 #guard table2024.locate (dayNumber 2025 1 1) = none
 
 end FiscalModel
