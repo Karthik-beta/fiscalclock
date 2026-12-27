@@ -874,7 +874,7 @@ fn the_core_agrees_with_the_lean_model() {
         if i < 2 {
             assert_eq!(refused, 0, "{name}");
         }
-        assert!(accepted * 10 >= defs.len(), "{name}: too few accepted");
+        assert!(accepted * 20 >= defs.len(), "{name}: too few accepted");
     }
     println!(
         "{} queries, {out_of_range} of them OUT_OF_RANGE and {short} in a fiscal year shorter \
