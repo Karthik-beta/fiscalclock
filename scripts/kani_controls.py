@@ -85,7 +85,7 @@ CONTROLS = [
      "self.origin.days_until(date) / 7", "(self.origin.days_until(date) + 1) / 7"),
 ]
 
-PROOF = re.compile(r"#\[kani::proof\]((?:\s*#\[[^\n]*\])*)\s*fn (\w+)")
+PROOF = re.compile(r"#\[kani::proof\]\n((?:[ \t]*#\[[^\n]*\]\n)*)[ \t]*fn (\w+)")
 # The text of an assertion can run over several lines.
 FAILED_ASSERTION = re.compile(
     r'^Failed Checks: (assertion failed(?:(?!^Failed Checks:).)*?)^ *File: "[^"\n]*proofs\.rs", line (\d+)', re.M | re.S)
