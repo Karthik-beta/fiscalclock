@@ -31,6 +31,9 @@ classifiers = [
     "Typing :: Typed",
 ]
 
+[project.optional-dependencies]
+pandas = ["pandas>=2.2"]
+
 [project.scripts]
 fiscalclock-mcp = "fiscalclock._mcp:main"
 

@@ -1,0 +1,1 @@
+- A dbt package in `integrations/dbt/`: a model over a date dimension exported as a seed, and the `join_dimension` and `period_filter` macros, as [ADR-0051](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0051-dbt-package) decides.
