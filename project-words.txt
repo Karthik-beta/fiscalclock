@@ -70,3 +70,7 @@ stdint
 chrono
 cyanoptera
 libduckdb
+leanprover
+zstd
+wfail
+leanchecker
