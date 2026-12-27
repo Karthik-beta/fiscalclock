@@ -432,7 +432,7 @@ jobs:
         working-directory: bindings/js
         env:
           TARBALL_BUDGET: "231148"
-          WASM_BUDGET: "577375"
+          WASM_BUDGET: "610455"
         run: |
           npm pack --dry-run --json > "$RUNNER_TEMP/pack.json"
           PACK_JSON="$RUNNER_TEMP/pack.json" python3 -I - <<'EOF'

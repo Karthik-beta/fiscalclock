@@ -21,6 +21,15 @@ from . import _fiscalclock as _core
 
 __all__ = [
     "Candidate",
+    "CheckAmbiguous",
+    "CheckCompared",
+    "CheckCounts",
+    "CheckLabelRow",
+    "CheckPeriodRow",
+    "CheckResult",
+    "CheckRow",
+    "CheckRowResult",
+    "CheckUnknown",
     "DateLike",
     "Description",
     "DimensionRow",
@@ -133,6 +142,81 @@ class Candidate(TypedDict):
     period: PeriodJson
     scheme: str
     level: Level
+
+
+class CheckLabelRow(TypedDict):
+    """A row of ``check`` that names its period by a label."""
+
+    label: str
+    start: DateLike
+    end: DateLike
+
+
+class _CheckPeriodRow(TypedDict):
+    level: Level
+    year: int
+    start: DateLike
+    end: DateLike
+
+
+class CheckPeriodRow(_CheckPeriodRow, total=False):
+    """A row of ``check`` that names its period by coordinates; ``index`` is
+    omitted or ``None`` for a year."""
+
+    index: Optional[int]
+
+
+CheckRow = Union[CheckLabelRow, CheckPeriodRow]
+
+
+@final
+class CheckCompared(TypedDict):
+    """The row names ``period``, and its bounds are the period's (``match``) or
+    differ from them (``mismatch``)."""
+
+    status: Literal["match", "mismatch"]
+    period: PeriodJson
+    code: None
+    candidates: list[Candidate]
+
+
+@final
+class CheckUnknown(TypedDict):
+    """The row's label or coordinates denote no period; ``code`` says why."""
+
+    status: Literal["unknown"]
+    period: None
+    code: Literal["LABEL_NOT_RECOGNISED", "OUT_OF_RANGE", "PERIOD_NOT_FOUND"]
+    candidates: list[Candidate]
+
+
+@final
+class CheckAmbiguous(TypedDict):
+    """The row's label denotes more than one period: every one is in ``candidates``."""
+
+    status: Literal["ambiguous"]
+    period: None
+    code: Literal["AMBIGUOUS_LABEL"]
+    candidates: list[Candidate]
+
+
+CheckRowResult = Union[CheckCompared, CheckUnknown, CheckAmbiguous]
+
+
+class CheckCounts(TypedDict):
+    """The number of rows with each status."""
+
+    match: int
+    mismatch: int
+    unknown: int
+    ambiguous: int
+
+
+class CheckResult(TypedDict):
+    """The result of ``check``: one result per row, in the order of the rows."""
+
+    rows: list[CheckRowResult]
+    counts: CheckCounts
 
 
 class RuleConflict(TypedDict):
@@ -545,6 +629,18 @@ def _dates_arg(values: Any, name: str) -> Any:
     return _date_arg(values, name)
 
 
+def _check_row_arg(row: Any, path: str) -> Any:
+    # As for a period: the core reads only these keys, and reports a row that
+    # is not a mapping at `path`.
+    if not isinstance(row, Mapping):
+        return row
+    out = {k: row[k] for k in ("label", "level", "year", "index", "start", "end") if k in row}
+    for k in ("start", "end"):
+        if k in out:
+            out[k] = _date_arg(out[k], f"{path}.{k}")
+    return out
+
+
 def _period_arg(period: Union[Period, PeriodRef]) -> Any:
     if isinstance(period, Period):
         return {"level": period.level, "year": period.year, "index": period.index}
@@ -698,6 +794,19 @@ class FiscalCalendar:
         """The ``n`` periods at ``level`` ending with the one containing ``date``, oldest first."""
         out = self._call("trailing", {"level": level, "date": _date_arg(date, "date"), "n": n})
         return [Period._from_json(p) for p in out]
+
+    def check(self, rows: Sequence[CheckRow], ends: Literal["inclusive", "exclusive"]) -> CheckResult:
+        """Compares the start and end of each row with the period the row names.
+
+        ``ends`` says whether each row's ``end`` is the period's last day
+        (``"inclusive"``) or the day after it (``"exclusive"``). It has no
+        default. A label that denotes no period, or several, is a result, not
+        an exception.
+        """
+        values: Any = rows
+        if isinstance(rows, Sequence) and not isinstance(rows, (str, bytes)):
+            values = [_check_row_arg(row, f"rows[{i}]") for i, row in enumerate(rows)]
+        return cast(CheckResult, self._call("check", {"ends": ends, "rows": values}))
 
     def explain(self, date: DateLike) -> Explanation:
         """The rules applied to locate ``date``, step by step."""

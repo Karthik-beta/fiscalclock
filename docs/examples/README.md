@@ -12,4 +12,6 @@ The website's guides show these definitions, and its code examples in [`website/
 | [`last-saturday-september.json`](last-saturday-september.json) | A 4-4-5 year that ends on the last Saturday of September and gives the 53rd week to period 1. Its definition is identical to that of the cited conformance vector [`apple-10q-2023-12-30.json`](../../conformance/vectors/cited/apple-10q-2023-12-30.json). | Choosing where the 53rd week goes |
 | [`short-year-labels.json`](short-year-labels.json) | A 1 April to 31 March year with two naming schemes that both write `FY{yy} Q{q}`, so `FY26 Q3` is ambiguous. Its year and quarter bounds are those of [`april-march.json`](april-march.json); the names are illustrative. | Labels |
 
+[`reported-periods.csv`](reported-periods.csv) is an illustrative dataset for the `check` example in [`docs/cli.md`](../cli.md). It cites no filing.
+
 `npm run test:examples` in `website/` runs every code example from this folder, so a change here that alters an example's output fails that check.

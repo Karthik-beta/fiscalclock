@@ -24,7 +24,7 @@ gh attestation verify fiscalclock-cli-0.5.0-x86_64-unknown-linux-musl --repo Kar
 fiscalclock <operation> --definition <file or -> [--args <JSON>]
 ```
 
-- `<operation>` is one of the operations in the [API spec](../spec/api-v1.md#operations): `validate`, `locate`, `period`, `shift`, `parent`, `children`, `years`, `format`, `parse`, `dimension`, `dimension_csv`, `overlapping`, `to_date`, `trailing`, `explain` or `describe`.
+- `<operation>` is one of the operations in the [API spec](../spec/api-v1.md#operations): `validate`, `locate`, `period`, `shift`, `parent`, `children`, `years`, `format`, `parse`, `dimension`, `dimension_csv`, `overlapping`, `to_date`, `trailing`, `check`, `explain` or `describe`.
 - `--definition` names the definition file, or `-` to read it from standard input.
 - `--args` is the operation's arguments as one JSON object, `{}` when left out.
 - `fiscalclock --help` and `fiscalclock <operation> --help` list the options.
@@ -63,6 +63,22 @@ $ fiscalclock locate --definition docs/examples/retail-4-5-4.json --args '{"date
 ```
 
 The command above exits with 1, because 30 February is not a date.
+
+## Check a dataset
+
+`check` compares the periods in a dataset with the calendar ([`check`](../spec/api-v1.md#check)). It is not in a release yet. Instead of `--args` it can read a CSV file:
+
+- `--csv` names the file, or `-` for standard input. Its first line is a header with the columns `start`, `end`, and `label` or `level`, `year` and `index`. Other columns are ignored, an empty cell counts as missing, and dates are `YYYY-MM-DD`.
+- `--ends` is required with `--csv`: `inclusive` when `end` is a period's last day, or `exclusive` when it is the day after it.
+
+The dataset [`reported-periods.csv`](examples/reported-periods.csv) is illustrative. Its first row matches, its second leaves out the 53rd week, and its third has a label that the definition does not use:
+
+```console
+$ fiscalclock check --definition docs/examples/retail-4-5-4.json --csv docs/examples/reported-periods.csv --ends inclusive
+{"rows":[{"status":"match","period":{"level":"quarter","year":2023,"index":3,"start":"2023-07-30","end_exclusive":"2023-10-29","last_day":"2023-10-28","days":91,"weeks":13,"has_extra_week":false},"code":null,"candidates":[]},{"status":"mismatch","period":{"level":"quarter","year":2023,"index":4,"start":"2023-10-29","end_exclusive":"2024-02-04","last_day":"2024-02-03","days":98,"weeks":14,"has_extra_week":true},"code":null,"candidates":[]},{"status":"unknown","period":null,"code":"LABEL_NOT_RECOGNISED","candidates":[]}],"counts":{"match":1,"mismatch":1,"unknown":1,"ambiguous":0}}
+```
+
+The exit code is 0 when every row could be read, whatever the counts say. Read `counts` to find out whether every row matches. A cell that cannot be used, such as a date in another format, gives exit code 1 and an error whose path counts the rows from 0 below the header: `rows[0]` is the first. Blank lines are not counted.
 
 ## Export the date dimension
 
