@@ -79,19 +79,32 @@ The model takes the most literal reading, and marks each place in `Model.lean` o
 1. **Calendar years before 1.** A `week_based` year is defined "for each calendar year *Y*", with no lower limit. The first supported year can start the day after a boundary whose target date is in December of the year before year 1. The model has a year 0 there, as the proleptic Gregorian calendar with [astronomical year numbering](https://en.wikipedia.org/wiki/Astronomical_year_numbering) does.
 2. **"Wholly between 0001-01-02 and 9999-12-30".** The model includes both dates.
 3. **Week 1 of a year shorter than a week.** The text ends week 1 the day before the next `starts_on` day, which could be after the end of the year. The model ends it with the year. No `fixed_date` or `week_based` year is that short, but a table year can be: nothing in the spec sets a shortest table year.
-4. **An empty stub period.** `STUB_OUT_OF_BOUNDS` applies when a stub period "is empty". The model also rejects one that would end before it starts, which `RULE_CONFLICT` names separately for `anchored` periods.
+4. **An empty stub period.** `STUB_OUT_OF_BOUNDS` applies when a stub period "is empty". The model also rejects one that would end before it starts, which `RULE_CONFLICT` names separately for `anchored` periods. Both readings reject the same definitions: a stub period is nominally at least a week long, so one with no days or fewer differs from that by seven days or more.
 
 ## Comparison with the Rust core
 
 [`crates/core/tests/lean_model.rs`](../crates/core/tests/lean_model.rs) asks the model and the crate the same questions and fails on any difference. **It is a test, not a proof:** it covers only the definitions and dates it tries.
 
-- **Questions.** A definition and a date. The answer is the fiscal year's `start` and `end_exclusive`, the week number and the week's `start` and `end_exclusive`, or `OUT_OF_RANGE`. [`Compare.lean`](Compare.lean) answers for the model, from `Definition.locate`, `yearBounds` and `weekBounds`, and reports a definition that `Definition.Valid` rejects.
-- **Definitions.** A pull request takes a random 400 `fixed_date` and 800 `week_based` definitions. The weekly and manual runs take all 2,856 `fixed_date` and all 14,616 `week_based` ones.
-- **Dates.** The ends of 0001-01-01 to 9999-12-31, the edges of the first and last supported fiscal years, the edges of random fiscal years and of their first and last weeks, and random dates. The seed is fixed and printed.
-- **Year numbering.** The crate also needs a `year_number`. The test takes the first of `"start"`, `"end"` and `"majority"` that validation accepts, and prints any definition for which it refuses all three.
-- **Negative control.** After a successful comparison, the test alters one of the model's answers and checks that the comparison then fails.
+- **Questions.** A definition without `exceptions`: is it valid? And a date in a definition that both accept: which fiscal year, week and regular period hold it, and which special periods does that year have? The answer gives the `start` and `end_exclusive` of each and the number of each week and period, or `OUT_OF_RANGE`. [`Compare.lean`](Compare.lean) answers for the model, from `Calendar.Valid`, `Calendar.locate`, `yearBounds`, `weekBounds`, `periodBounds` and `specialBounds`.
+- **Definitions.** Every subdivision in every year type that allows it. The table gives how many definitions each run takes. Quarters, week patterns and special periods are random.
 
-Not compared: year numbers, periods, quarters, labels and everything [not modelled](#what-is-modelled).
+  | Kind | Pull request | Weekly and manual |
+  | --- | --- | --- |
+  | `fixed_date` with `calendar_months` | 400 | all 2,856 `year` and `starts_on` choices |
+  | `week_based` with `week_pattern` | 800 | all 14,616 `year` and `starts_on` choices |
+  | `fixed_date` with `week_pattern` and `stub` | 200 | 2,000 |
+  | `week_based` with `anchored` | 200 | 2,000 |
+  | `table` with `table`, years of any length from one day | 300 | 3,000 |
+  | `fixed_date` with `table` | 100 | 1,000 |
+  | `week_based` with `table` | 100 | 1,000 |
+  | One of these with one change, most of them invalid | 800 | 8,000 |
+
+- **Invalid definitions.** Stub anchors just outside the bound, period anchors that do not match the year anchor, and the changed definitions, for example a table with an entry moved by a day. The test compares whether each side accepts the definition, not the error code, and fails if the crate never gives one of six codes, `STUB_OUT_OF_BOUNDS` and `RULE_CONFLICT` among them.
+- **Dates.** The ends of 0001-01-01 to 9999-12-31, the edges of the calendar's first and last fiscal years, the edges of random fiscal years and of some of their weeks and periods, and random dates. The seed is fixed and printed.
+- **Year numbering.** The crate also needs a `year_number`. The test takes the first of `"start"`, `"end"` and `"majority"` that validation accepts. When validation refuses all three, and for nothing else, the definition counts as valid but no date in it is compared. The test prints how many there are of each kind.
+- **Negative control.** After a successful comparison, the test alters each word of one of the model's answers in turn, the period's number and bounds included, and one verdict on a definition, and checks that the comparison then fails each time.
+
+Not compared: year numbers, quarters, labels, error codes and details, how the JSON is read, and everything [not modelled](#what-is-modelled).
 
 ## Checks
 
