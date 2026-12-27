@@ -1,10 +1,17 @@
 ---
 title: Labels
-description: Turn periods into labels such as "FY2023 Q4" and labels back into periods, and what happens when a label could mean more than one period.
+description: Turn periods into labels such as "FY2023 Q4", parse labels such as "FY26 Q3" back into periods, and what happens when a label could mean more than one period.
 ---
 
 import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
 import twoSchemesJson from "../../../../../docs/examples/two-schemes.json?raw";
+import shortYearJson from "../../../../../docs/examples/short-year-labels.json?raw";
+import shortLabelsPy from "../../../../examples/python/short_labels.py?raw";
+import shortLabelsPyOut from "../../../../examples/python/short_labels.out?raw";
+import shortLabelsJs from "../../../../examples/js/short_labels.mjs?raw";
+import shortLabelsJsOut from "../../../../examples/js/short_labels.out?raw";
+import shortLabelsRs from "../../../../examples/rust/src/bin/short_labels.rs?raw";
+import shortLabelsRsOut from "../../../../examples/rust/src/bin/short_labels.out?raw";
 import labelsPy from "../../../../examples/python/labels.py?raw";
 import labelsPyOut from "../../../../examples/python/labels.out?raw";
 import labelsJs from "../../../../examples/js/labels.mjs?raw";
@@ -71,3 +78,34 @@ This happens, for example, when two schemes use the same template but number yea
 </Tabs>
 
 `FY2024` is the year that starts on 4 Feb 2024 under `by_start`, and the year that ends on 3 Feb 2024 under `by_end`. Each candidate's `year` is its number under the default scheme, `by_start`, so the `by_end` reading appears as year 2023. To make every label unambiguous, give each scheme a template that the others cannot match, such as `FY{yyyy}` and `FYE{yyyy}`.
+
+## Short years, such as "FY26 Q3"
+
+`FY26 Q3` does not say which century `26` is in, or whether the year is named after its first or its last day. The definition has to say both: `century_pivot` for the century and `year_number` for the naming.
+
+This illustrative April to March definition keeps two schemes that write the same label, one named by the end year and one by the start year:
+
+<Code code={shortYearJson} lang="json" title="short-year-labels.json" />
+
+The example parses `FY26 Q3` with it and gets both readings. It then parses `Q1 FY23` with [last-saturday-september.json](/guides/53rd-week/#the-two-choices-side-by-side), which has one scheme, so one period answers. The last line shows that case matters.
+
+<Tabs syncKey="lang">
+  <TabItem label="Python">
+    <Code code={shortLabelsPy} lang="python" title="short_labels.py" />
+    <Code code={shortLabelsPyOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="JavaScript">
+    <Code code={shortLabelsJs} lang="js" title="short_labels.mjs" />
+    <Code code={shortLabelsJsOut} lang="txt" title="Output" />
+  </TabItem>
+  <TabItem label="Rust">
+    <Code code={shortLabelsRs} lang="rust" title="short_labels.rs" />
+    <Code code={shortLabelsRsOut} lang="txt" title="Output" />
+  </TabItem>
+</Tabs>
+
+For your own data:
+
+- If your organisation uses one naming, keep only that scheme. In the file above, removing `by_start` leaves one reading of `FY26 Q3`.
+- If two sources name years differently, pick from the candidates by their `scheme`, using what you know about the source of the label. Do not take the first one.
+- `parse` takes the label exactly as the template writes it. To read `Q3 FY26` and `FY26 Q3`, add a scheme for each form; a scheme has one template per level.

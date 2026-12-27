@@ -66,10 +66,13 @@ export default defineConfig({
           items: [
             "guides/write-a-definition",
             "guides/week-based-years",
+            "guides/53rd-week",
             "guides/labels",
             "guides/dates-and-intervals",
             "guides/date-dimension",
+            "guides/date-tables-sql",
             "guides/from-fiscalyear",
+            "guides/moving-from",
             "guides/coding-agents",
           ],
         },
