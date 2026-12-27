@@ -288,24 +288,39 @@ fn year_with_weeks((start, end): (Date, Date), week_start: Weekday) -> FiscalYea
 
 // Week 1 runs from the year's first day to the day before the first
 // `week_start` day after it, or to the year's last day if that comes first.
-#[kani::proof]
-fn week_1_starts_with_the_year_and_ends_before_the_next_week_start() {
-    let (dates, week_start) = (any_year_dates(), any_weekday());
-    let fy = year_with_weeks(dates, week_start);
+fn check_week_1(week_start: Weekday, counted_from: Weekday) {
+    let fy = year_with_weeks(any_year_dates(), counted_from);
     let next = fy.start.add(kani::any_where(|n| (1..=7).contains(n)));
     kani::assume(next.weekday() == week_start);
     assert!(fy.week_bounds(1) == (fy.start, next.min(fy.end)));
     assert!((fy.count(Level::Week) == 1) == (next >= fy.end));
 }
 
-// With week 1 above, this makes the weeks tile the year.
-fn check_later_weeks(week_start: Weekday, counted_from: Weekday) {
-    let fy = year_with_weeks(any_year_dates(), counted_from);
+#[kani::proof]
+fn week_1_starts_with_the_year_and_ends_before_the_next_week_start() {
+    let week_start = any_weekday();
+    check_week_1(week_start, week_start);
+}
+
+#[kani::proof]
+#[kani::should_panic]
+fn control_weeks_counted_from_the_wrong_weekday() {
+    let week_start = any_weekday();
+    check_week_1(week_start, week_start.plus(1));
+}
+
+// With week 1 above, this makes the weeks tile the year. That every later week
+// starts on `week_start` is by induction, because one proof of it for any week
+// did not finish in 15 minutes: week 2 starts where week 1 ends, on
+// `week_start`; week w + 1 starts 7 days after week w; and 7 days after a
+// `week_start` day is another, as the proof after this one shows.
+#[kani::proof]
+fn later_weeks_follow_on_and_have_7_days_except_the_last() {
+    let fy = year_with_weeks(any_year_dates(), any_weekday());
     let (w, weeks): (u32, u32) = (kani::any(), fy.count(Level::Week));
     kani::assume(2 <= w && w <= weeks);
     let (start, end) = fy.week_bounds(w);
     assert!(start == fy.week_bounds(w - 1).1);
-    assert!(start.weekday() == week_start);
     if w < weeks {
         assert!(start.days_until(end) == 7);
     } else {
@@ -315,16 +330,9 @@ fn check_later_weeks(week_start: Weekday, counted_from: Weekday) {
 }
 
 #[kani::proof]
-fn later_weeks_follow_on_week_start_and_have_7_days_except_the_last() {
-    let week_start = any_weekday();
-    check_later_weeks(week_start, week_start);
-}
-
-#[kani::proof]
-#[kani::should_panic]
-fn control_weeks_counted_from_the_wrong_weekday() {
-    let week_start = any_weekday();
-    check_later_weeks(week_start, week_start.plus(1));
+fn seven_days_later_is_the_same_weekday() {
+    let day = any_day();
+    assert!(day.add(7).weekday() == day.weekday());
 }
 
 /// `shift` moves the day that `week_of`, but not `week_bounds`, counts from.
