@@ -1,6 +1,6 @@
 'FiscalModel.Date.number_next' depends on axioms: [propext, Classical.choice, Quot.sound]
 'FiscalModel.Date.next_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
-'FiscalModel.Date.number_day_one' depends on axioms: [propext, Classical.choice, Quot.sound]
+'FiscalModel.Date.number_day_one' does not depend on any axioms
 'FiscalModel.boundary_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'FiscalModel.secondWeekStart_spec' depends on axioms: [propext, Classical.choice, Quot.sound]
 'FiscalModel.fixedDate_year_length' depends on axioms: [propext, Classical.choice, Quot.sound]
