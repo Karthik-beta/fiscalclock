@@ -116,6 +116,10 @@ test("typed results equal the JSON", () => {
       const ref = { level, year: period.year, index: period.index };
       const end = addDays(date, 40);
       const span = { start: date, end_exclusive: end };
+      const rows = [
+        { label: cal.format(period), start: period.start, end: period.last_day },
+        { ...ref, start: date, end: date },
+      ];
       const cases = [
         ["locate", { date }, location],
         ["period", ref, cal.period(level, period.year, period.index)],
@@ -130,6 +134,7 @@ test("typed results equal the JSON", () => {
         ["overlapping", { level, ...span }, cal.overlapping(level, date, end)],
         ["to_date", { level, date }, cal.toDate(level, date)],
         ["trailing", { level, date, n: 5 }, cal.trailing(level, date, 5)],
+        ["check", { ends: "inclusive", rows }, cal.check(rows, "inclusive")],
         ["explain", { date }, cal.explain(date)],
       ];
       for (const [op, args, typed] of cases) {

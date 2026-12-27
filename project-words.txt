@@ -59,6 +59,7 @@ glibc
 esac
 prerelease
 pkgid
+varchar
 cfgs
 Kani
 sboms

@@ -339,6 +339,9 @@ fn exit_codes() {
         "a;b",
     ]);
 
+    usage(&["check", "--definition", "def.json", "--csv", "def.json"]);
+    usage(&["check", "--definition", "def.json", "--ends", "inclusive"]);
+
     let missing = run(
         ["fiscalclock", "validate", "--definition", "nowhere.json"],
         &mut |_: &str| Err(std::io::Error::from(std::io::ErrorKind::NotFound)),
@@ -384,6 +387,48 @@ fn exit_codes() {
         text(&version),
         format!("fiscalclock {}\n", env!("CARGO_PKG_VERSION"))
     );
+}
+
+#[test]
+fn check_reads_a_csv_file() {
+    let check = |definition: &'static str, csv: &'static str, text: &'static str| {
+        run(
+            [
+                "fiscalclock",
+                "check",
+                "--definition",
+                definition,
+                "--csv",
+                csv,
+                "--ends",
+                "inclusive",
+            ],
+            &mut |path: &str| {
+                let text = if path == definition { DEFINITION } else { text };
+                Ok(text.as_bytes().to_vec())
+            },
+        )
+    };
+    let table = "revenue,label,level,year,index,start,end\r\n\
+                 \"1,000\",FY'26,,,,2025-04-01,2026-03-31\r\n\
+                 2,,quarter,2026,1,2025-04-01,2025-06-29\r\n";
+    let args = r#"{"ends":"inclusive","rows":[{"label":"FY'26","start":"2025-04-01","end":"2026-03-31"},{"level":"quarter","year":2026,"index":1,"start":"2025-04-01","end":"2025-06-29"}]}"#;
+    let out = check("def.json", "rows.csv", table);
+    assert_eq!(text(&out), json::call(DEFINITION, "check", args));
+    assert!(
+        text(&out).ends_with(r#""counts":{"match":1,"mismatch":1,"unknown":0,"ambiguous":0}}"#)
+    );
+    // Rows that do not match are a result, not a failure of the operation.
+    assert_eq!((out.code, out.stderr.as_str()), (0, ""));
+
+    let out = check("def.json", "-", "label,start,end\nFY'26,2025-04-01,\n");
+    assert_eq!(out.code, 1);
+    assert!(text(&out).contains(r#""code":"INVALID_ARGUMENT","path":"rows[0].end""#));
+    for (definition, csv, table) in [("def.json", "rows.csv", ""), ("-", "-", "start,end\n")] {
+        let out = check(definition, csv, table);
+        assert_eq!((out.code, out.stdout.len()), (2, 0));
+        assert!(out.stderr.starts_with("error: "), "{}", out.stderr);
+    }
 }
 
 /// The binary itself, reading the definition from standard input.
