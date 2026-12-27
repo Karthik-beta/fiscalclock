@@ -1,0 +1,42 @@
+---
+title: Date tables in DuckDB, Postgres and Snowflake
+description: Export a fiscal date table with the fiscalclock command and load it into DuckDB, PostgreSQL or Snowflake.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import exportSh from "../../../../examples/sql/export.sh?raw";
+import duckdbSql from "../../../../examples/sql/duckdb.sql?raw";
+import postgresSql from "../../../../examples/sql/postgres.sql?raw";
+import quartersOut from "../../../../examples/sql/quarters.out?raw";
+
+The [command-line tool](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/cli.md) writes the [date dimension](/guides/date-dimension/) as CSV, Parquet or SQL, so a database needs no fiscalclock code. Load it once and join your tables to it on the date. Export it again when the definition changes or before the dates run out.
+
+The project's CI runs the commands and the DuckDB and PostgreSQL scripts below. Nothing here has been run in Snowflake.
+
+## Export
+
+These commands write fiscal year 2023 of [the illustrative 4-5-4 definition](/calendars/retail-4-5-4/#the-definition), a 53-week year, in three formats. `--end-exclusive` is the day after the last one you want. Run them in a POSIX shell, in the folder that holds the definition.
+
+<Code code={exportSh} lang="sh" title="export.sh" />
+
+## DuckDB
+
+Load the Parquet file, which keeps the column types, then count the days of each quarter:
+
+<Code code={duckdbSql} lang="sql" title="duckdb.sql" />
+<Code code={quartersOut} lang="txt" title="Output, as CSV" />
+
+## PostgreSQL
+
+The SQL export creates the table and inserts one row per day. Run this file with `psql` in the same folder; `\i` reads the export:
+
+<Code code={postgresSql} lang="sql" title="postgres.sql" />
+<Code code={quartersOut} lang="txt" title="Output, as CSV" />
+
+`date` is a column name, so the examples quote it as `"date"`. The script creates the table, so drop the old one before you load a new export.
+
+## Snowflake
+
+Upload `fiscal_date.csv` in Snowsight and [create a table from the file](https://docs.snowflake.com/en/user-guide/data-load-web-ui). Check that the date columns are inferred as `DATE`.
+
+The SQL export is a poor fit here. It quotes every column name, and Snowflake [keeps the case of a quoted name](https://docs.snowflake.com/en/sql-reference/identifiers-syntax), so the columns would be lower-case and every later query would have to quote them.

@@ -51,7 +51,7 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             # HEAD is the pull request merged into its base, HEAD^1 the base.
             changed=$(git diff --name-only HEAD^1 HEAD)
-            if ! grep -qE '^(crates/|bindings/|cli/|conformance/|fuzz/|bench/|docs/examples/|spec/definition-v1\.schema\.json$|Cargo\.(toml|lock)$|deny\.toml$|scripts/(check_binding_types|previous_vectors)\.py$|server\.json$|\.gitattributes$|\.github/requirements/(arrow|hypothesis)\.txt$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
+            if ! grep -qE '^(crates/|bindings/|cli/|conformance/|fuzz/|bench/|docs/examples/|website/examples/sql/|spec/definition-v1\.schema\.json$|Cargo\.(toml|lock)$|deny\.toml$|scripts/(check_binding_types|previous_vectors)\.py$|server\.json$|\.gitattributes$|\.github/requirements/(arrow|hypothesis)\.txt$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
               packages=false
             fi
             if grep -qE '^(crates/core/|Cargo\.(toml|lock)$|\.github/workflows/ci\.yml$)' <<< "$changed"; then
@@ -137,8 +137,14 @@ jobs:
       - name: Crates package
         run: cargo package -p fiscalclock -p fiscalclock-cli --locked
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: SQL loads into SQLite and DuckDB, and Parquet into pyarrow and DuckDB, equal to the JSON and CSV rows
-        run: uv run --no-project --with duckdb==2.0.1 --with pyarrow==26.0.1 python -I cli/tests/load_check.py target/release/fiscalclock
+      # The runner image ships PostgreSQL, stopped.
+      - name: Start PostgreSQL
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres createuser --superuser "$USER"
+          createdb "$USER"
+      - name: SQL loads into SQLite and DuckDB, and Parquet into pyarrow and DuckDB, equal to the JSON and CSV rows; the date table guide's SQL prints its output
+        run: uv run --no-project --with duckdb==2.0.1 --with pyarrow==26.0.1 python -I cli/tests/load_check.py target/release/fiscalclock --postgres
 
   # The MCP server (ADR-0048): its test session, whose replies identical-output
   # compares with the packages' replies, and its results against its schemas.

@@ -555,7 +555,8 @@ fn conflict_errors(structure: &Structure, ws: Weekday, prefix: &str, errors: &mu
     };
     let (lo, hi) = (Date::civil(1, 1, 2), Date::MAX);
     let mut years = Vec::new();
-    for y in 1..=10_001 {
+    // From 0: a target date in December of year 0 can start the first supported year.
+    for y in 0..=10_001 {
         let (start, end) = structure.bounds(ws, y);
         if start < lo || end > hi {
             continue;

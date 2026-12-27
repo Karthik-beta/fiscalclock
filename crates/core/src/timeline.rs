@@ -49,21 +49,17 @@ fn month_start(day: u32, short_month: Option<ShortMonth>, index: i32) -> Date {
     }
 }
 
-/// The boundary date `B(y)` of a `week_based` rule.
-fn week_boundary(
-    (edge, month, day, rule): (Edge, u32, AnchorDay, Rule),
-    week_start: Weekday,
-    y: i32,
-) -> Date {
+/// The date (`y`, `month`, `day`) that an anchor rule starts from.
+fn anchor_target(y: i32, month: u32, day: AnchorDay) -> Date {
     let day = match day {
         AnchorDay::Day(d) => d,
         AnchorDay::Last => days_in_month(y, month),
     };
-    let target = Date::civil(y, month, day);
-    let qualifying = match edge {
-        Edge::End => week_start.plus(-1),
-        Edge::Start => week_start,
-    };
+    Date::civil(y, month, day)
+}
+
+/// The `qualifying` weekday that `rule` picks from `target`.
+fn pick_weekday(target: Date, qualifying: Weekday, rule: Rule) -> Date {
     let forward = (qualifying.index() as i32 - target.weekday().index() as i32).rem_euclid(7);
     let back = if forward == 0 { 0 } else { forward - 7 };
     match rule {
@@ -74,18 +70,25 @@ fn week_boundary(
     }
 }
 
+/// The boundary date `B(y)` of a `week_based` rule.
+fn week_boundary(
+    (edge, month, day, rule): (Edge, u32, AnchorDay, Rule),
+    week_start: Weekday,
+    y: i32,
+) -> Date {
+    let qualifying = match edge {
+        Edge::End => week_start.plus(-1),
+        Edge::Start => week_start,
+    };
+    pick_weekday(anchor_target(y, month, day), qualifying, rule)
+}
+
 /// The anchor date of the stub year that starts on `start` (ADR-0024): the
 /// day before `week.starts_on` chosen by `anchor.rule` from the first
 /// occurrence of (`anchor.month`, `anchor.day`) on or after `start`. Period 1
 /// ends on it, and every later period starts on `week.starts_on`.
 pub(crate) fn stub_anchor(s: &StubYear, week_start: Weekday, start: Date) -> Date {
-    let target = |y: i32| {
-        let day = match s.anchor_day {
-            AnchorDay::Day(d) => d,
-            AnchorDay::Last => days_in_month(y, s.anchor_month),
-        };
-        Date::civil(y, s.anchor_month, day)
-    };
+    let target = |y: i32| anchor_target(y, s.anchor_month, s.anchor_day);
     let y = if target(start.year()) >= start {
         start.year()
     } else {
@@ -117,13 +120,7 @@ pub(crate) fn anchored_starts(
     let mut out = [start; MAX_ANCHORED + 1];
     let mut previous = start.add(-1);
     for (k, &month) in a.months.iter().enumerate() {
-        let target = |y: i32| {
-            let day = match a.anchor_day {
-                AnchorDay::Day(d) => d,
-                AnchorDay::Last => days_in_month(y, month),
-            };
-            Date::civil(y, month, day)
-        };
+        let target = |y: i32| anchor_target(y, month, a.anchor_day);
         let y = if target(previous.year()) > previous {
             previous.year()
         } else {
@@ -138,6 +135,13 @@ pub(crate) fn anchored_starts(
         .add(1);
     }
     out
+}
+
+/// The `week_start` day on or before `start`, from which the weeks of a fiscal
+/// year that starts on `start` are counted.
+fn week_origin(start: Date, week_start: Weekday) -> Date {
+    let back = (start.weekday().index() as i32 - week_start.index() as i32).rem_euclid(7);
+    start.add(-back)
 }
 
 /// `[start, end_exclusive)` of the fixed-date year with rule key `y`.
@@ -172,14 +176,18 @@ fn search_key(bounds: impl Fn(i32) -> (Date, Date), date: Date) -> i32 {
     let y = date.year();
     // A boundary lies within six days of its target, so a late-December
     // target with edge "start" can put a date in the year keyed y - 2, and
-    // an early-January target with edge "end" in the year keyed y + 2.
-    [y, y - 1, y + 1, y - 2, y + 2]
+    // an early-January target with edge "end" in the year keyed y + 2. The
+    // years y - 2 to y + 2 meet and cover the calendar year y, so a date in
+    // none of the first four is in y + 2. Kani proves this in parts for every
+    // rule and supported date: `search_key_finds_the_date_when_five_years_cover_it`
+    // in `timeline/proofs.rs`, and the proofs named in the comment above it.
+    [y, y - 1, y + 1, y - 2]
         .into_iter()
         .find(|&k| {
             let (s, e) = bounds(k);
             s <= date && date < e
         })
-        .unwrap_or(y)
+        .unwrap_or(y + 2)
 }
 
 impl YearRule {
@@ -660,7 +668,6 @@ impl Timeline {
                 (seg.start, seg.end, division)
             }
         };
-        let back = (start.weekday().index() as i32 - self.week_start.index() as i32).rem_euclid(7);
         FiscalYear {
             key,
             segment: i,
@@ -668,7 +675,7 @@ impl Timeline {
             source: seg.source,
             start,
             end,
-            origin: start.add(-back),
+            origin: week_origin(start, self.week_start),
             quarter_totals: &seg.totals.quarters,
             division,
             special,
@@ -950,6 +957,9 @@ impl FiscalYear<'_> {
         self.extra_period().map(|p| self.weeks_through(p))
     }
 }
+
+#[cfg(kani)]
+mod proofs;
 
 #[cfg(test)]
 mod tests {
