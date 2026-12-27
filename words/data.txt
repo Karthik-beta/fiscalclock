@@ -5,3 +5,4 @@ lakehouse
 Postgres
 runtimes
 Snowsight
+varchar
