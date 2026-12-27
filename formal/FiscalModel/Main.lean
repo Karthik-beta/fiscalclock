@@ -212,7 +212,7 @@ theorem locate_eq_some_iff (c : Definition) (h : c.Valid) (n y k : Int) :
     subst e
     have e := week_unique _ _ hk.1 hw.1 hk.2.2 hw.2.2
     subst e
-    exact if_pos hs
+    exact ite_eq_left hs
 
 /-- `locate` returns nothing exactly for the days in no supported fiscal year. -/
 theorem locate_eq_none_iff (c : Definition) (h : c.Valid) (n : Int) :
@@ -223,9 +223,9 @@ theorem locate_eq_none_iff (c : Definition) (h : c.Valid) (n : Int) :
   · intro e ⟨z, hz, hzn⟩
     have := year_unique c h hzn hc
     subst this
-    rw [if_pos hz] at e
+    rw [ite_eq_left hz] at e
     contradiction
   · intro hn
-    exact if_neg fun hs => hn ⟨_, hs, hc⟩
+    exact ite_eq_right fun hs => hn ⟨_, hs, hc⟩
 
 end FiscalModel
