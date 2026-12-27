@@ -1,0 +1,147 @@
+---
+title: Fiscal columns in Snowflake, Databricks, Fabric and Power BI
+description: Load an exported fiscal date table and join it, or call fiscalclock from a Snowflake Python UDF, a Databricks or Fabric notebook, or Power BI's Python script source.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import dateTablePy from "../../../../examples/recipes/date_table.py?raw";
+import dateTableOut from "../../../../examples/recipes/date_table.out?raw";
+import snowflakeUdfPy from "../../../../examples/recipes/snowflake_udf.py?raw";
+import snowflakeUdfOut from "../../../../examples/recipes/snowflake_udf.out?raw";
+
+**None of these recipes has been run in Snowflake, Databricks, Fabric or Power BI.** The project has no accounts there. The Python functions are tested outside those products, against the published package. The SQL, the Spark lines and the steps in each product come from the vendor's documentation, read as of 2026-12-27.
+
+## Export the date table first
+
+For most reports, the best recipe needs no Python in the warehouse: export the [date dimension](/guides/date-dimension/) once, load it as a table, and join it on the date. This command of the [command-line tool](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/cli.md) writes it for the [illustrative 4-5-4 definition](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/examples/retail-4-5-4.json) in a POSIX shell. Without the tool, save the text that [`dimension_csv`](/guides/date-dimension/#csv) returns.
+
+```sh
+fiscalclock dimension --definition retail-4-5-4.json --start 2020-01-01 --end-exclusive 2036-01-01 --format csv > fiscal_date.csv
+```
+
+Export it again when the definition changes, or before the dates run out. Every row carries the `calendar_id` of the definition that made it.
+
+The join is the same everywhere. Here `orders` stands for your own table:
+
+```sql
+SELECT f.fiscal_year, f.period, SUM(o.amount) AS amount
+FROM orders AS o
+JOIN fiscal_date AS f ON f.date = o.order_date
+GROUP BY f.fiscal_year, f.period;
+```
+
+## The wheels
+
+[fiscalclock 0.5.0 on PyPI](https://pypi.org/project/fiscalclock/0.5.0/#files) needs Python 3.10 or later. It has wheels for Linux (x86_64 and aarch64, for [glibc 2.28 or later](https://peps.python.org/pep-0600/) and for musl 1.2), macOS (x86_64 and arm64) and Windows (x86_64 only), as of 2026-12-27.
+
+## Snowflake
+
+**Load the table.** In Snowsight, [create a table from a file](https://docs.snowflake.com/en/user-guide/data-load-web-ui) and name it `fiscal_date`. Check that the date columns are inferred as `DATE`. A file uploaded this way can be up to 250 MB.
+
+**Or call the library from a Python UDF**, which gives the columns of any date under any definition you pass in. Save this file as `snowflake_udf.py`:
+
+<Code code={snowflakeUdfPy} lang="python" title="snowflake_udf.py" />
+
+Run outside Snowflake, next to the definition file, it prints:
+
+<Code code={snowflakeUdfOut} lang="txt" title="Output" />
+
+Upload the file to a stage with [`PUT`](https://docs.snowflake.com/en/developer-guide/udf/python/udf-python-creating), which Snowsight cannot run, and create the function. `PACKAGES` installs from PyPI through Snowflake's [artifact repository](https://docs.snowflake.com/en/developer-guide/udf/python/udf-python-packages):
+
+```sql
+CREATE STAGE IF NOT EXISTS fiscal_code;
+PUT file://snowflake_udf.py @fiscal_code AUTO_COMPRESS = FALSE OVERWRITE = TRUE;
+
+CREATE OR REPLACE FUNCTION fiscal_columns(definition STRING, day DATE)
+RETURNS OBJECT
+LANGUAGE PYTHON
+STRICT
+RUNTIME_VERSION = 3.12
+ARTIFACT_REPOSITORY = snowflake.snowpark.pypi_shared_repository
+PACKAGES = ('fiscalclock==0.5.0')
+IMPORTS = ('@fiscal_code/snowflake_udf.py')
+HANDLER = 'snowflake_udf.fiscal_columns';
+
+-- Put the text of your definition file between the $$ marks.
+CREATE TABLE fiscal_definition (body STRING);
+INSERT INTO fiscal_definition SELECT $$<definition JSON>$$;
+
+SELECT o.order_date, fiscal_columns(d.body, o.order_date):period::INTEGER AS fiscal_period
+FROM orders AS o CROSS JOIN fiscal_definition AS d;
+```
+
+Limits to check:
+
+- A role that creates or runs the function needs the database role `SNOWFLAKE.PYPI_REPOSITORY_USER`, which is granted to `PUBLIC` unless your administrator revoked it ([packages](https://docs.snowflake.com/en/developer-guide/udf/python/udf-python-packages)).
+- Use a runtime from 3.10 to 3.14. Snowflake also lists 3.9, which fiscalclock does not support ([versions](https://docs.snowflake.com/en/developer-guide/udf/python/udf-python-introduction)).
+- The Snowflake pages linked here do not state the glibc version of the UDF sandbox, so that the wheel installs there is unconfirmed.
+- The function reads the definition for every row. For large fact tables, join the loaded table instead.
+- A date outside the calendar's supported years raises an error, which fails the query.
+
+## Databricks
+
+**Load the table.** [Upload the CSV to a volume and create a table from it](https://docs.databricks.com/aws/en/ingestion/file-upload/upload-data), named `fiscal_date`, checking the column types in the preview.
+
+**Or build the table in a notebook.** Install the package [for the notebook](https://docs.databricks.com/aws/en/libraries/notebooks-python-libraries) and restart Python, in a cell of its own:
+
+```python
+%pip install fiscalclock==0.5.0
+dbutils.library.restartPython()
+```
+
+Define `date_table` with [the function below](#the-date-table-function), then save the table:
+
+```python
+definition = open("/Volumes/<catalog>/<schema>/<volume>/retail-4-5-4.json", encoding="utf-8").read()
+days = date_table(definition, "2020-01-01", "2036-01-01")
+spark.createDataFrame(days).write.mode("overwrite").saveAsTable("fiscal_date")
+```
+
+The supported runtimes run from [14.3 LTS upwards](https://docs.databricks.com/aws/en/release-notes/runtime/), and 14.3 LTS has [Python 3.10](https://docs.databricks.com/aws/en/release-notes/runtime/14.3lts) on Ubuntu 22.04. Databricks also offers [Arm (Graviton) instances](https://docs.databricks.com/aws/en/compute/configure), for which the aarch64 wheel is published. A workspace that cannot reach PyPI cannot use the `%pip` line as written.
+
+## Microsoft Fabric
+
+**Load the table.** Upload a CSV or Parquet file to a lakehouse and use [Load to Tables](https://learn.microsoft.com/en-us/fabric/data-engineering/load-to-tables). It does not let you set column types, so export with `--format parquet`, which keeps dates, integers and booleans ([formats](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/cli.md#export-the-date-dimension)).
+
+**Or build the table in a Spark notebook.** [Install inline](https://learn.microsoft.com/en-us/fabric/data-engineering/library-management) at the start of the notebook, because the command restarts the Python interpreter:
+
+```python
+%pip install fiscalclock==0.5.0
+```
+
+Define `date_table` with [the function below](#the-date-table-function), upload the definition to the default lakehouse's files, which the notebook sees under [`/lakehouse/default/`](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-notebook-load-data), then save the table:
+
+```python
+definition = open("/lakehouse/default/Files/retail-4-5-4.json", encoding="utf-8").read()
+days = date_table(definition, "2020-01-01", "2036-01-01")
+spark.createDataFrame(days).write.mode("overwrite").saveAsTable("fiscal_date")
+```
+
+Fabric's [runtimes](https://learn.microsoft.com/en-us/fabric/data-engineering/runtime) 1.3 and 2.0 have Python 3.11 and 3.13 on Mariner Linux. Inline installation is off by default in pipeline runs. For scheduled work, add the package to a [Fabric environment](https://learn.microsoft.com/en-us/fabric/data-engineering/library-management) instead.
+
+## Power BI
+
+**Load the table.** In Power BI Desktop, get the data from the CSV file, set the date columns to the Date type, and relate `fiscal_date[date]` to the date column of your fact table. No Python is needed, here or at refresh.
+
+**Or use the Python script source.** Install Python 3.10 or later on the computer, then `pip install fiscalclock==0.5.0 pandas matplotlib` ([Power BI needs pandas and matplotlib](https://learn.microsoft.com/en-us/power-bi/connect-data/desktop-python-scripts)). Choose **Get data**, **Other**, **Python script**, and paste [the function below](#the-date-table-function), replacing its last three lines with these, with the full path of your definition:
+
+```python
+definition = Path(r"C:\fiscal\retail-4-5-4.json").read_text(encoding="utf-8")
+fiscal_date = date_table(definition, "2020-01-01", "2036-01-01")
+```
+
+Load the `fiscal_date` table and set its date columns to the Date type. Limits:
+
+- A script that runs longer than 30 minutes times out ([Python scripts](https://learn.microsoft.com/en-us/power-bi/connect-data/desktop-python-scripts)).
+- Scheduled refresh in the Power BI service needs a [personal gateway on a computer with that Python installation](https://learn.microsoft.com/en-us/power-bi/transform-model/desktop-python-in-query-editor).
+- There is no Windows Arm wheel, so use an x86_64 Python.
+
+## The date table function
+
+Databricks, Fabric and Power BI use the same function. It returns the dimension as a pandas `DataFrame` with real dates rather than strings:
+
+<Code code={dateTablePy} lang="python" title="date_table.py" />
+
+Run outside those products, next to the definition file, it prints:
+
+<Code code={dateTableOut} lang="txt" title="Output" />
