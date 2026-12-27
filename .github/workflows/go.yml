@@ -1,0 +1,184 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Go package (bindings/go): its tests and the conformance replay, on the
+# WebAssembly module that this run builds once. The module is not in git.
+name: go
+
+on:
+  pull_request:
+    paths: &paths
+      - "bindings/go/**"
+      - "crates/core/**"
+      - "crates/ffi/**"
+      - "conformance/cases.jsonl"
+      - "Cargo.*"
+      - ".github/workflows/go.yml"
+  push:
+    branches: [main, feat/v07-go] # the branch only while trying
+    paths: *paths
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: go-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  module:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --target wasm32-unknown-unknown
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build the module
+        run: cargo build --release --locked -p fiscalclock-ffi --target wasm32-unknown-unknown
+      - name: Write the reference transcript
+        run: cargo test --release --locked -p fiscalclock --test conformance
+      - name: Collect both
+        run: |
+          mkdir module
+          cp target/wasm32-unknown-unknown/release/fiscalclock.wasm target/transcripts/rust.txt module/
+          ls -l module
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-module
+          path: module/
+          if-no-files-found: error
+
+  test:
+    needs: module
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15]
+        go: ["1.27"]
+        include:
+          # The oldest version that go.mod allows.
+          - os: ubuntu-24.04
+            go: "1.26"
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: bindings/go
+    env:
+      GOTOOLCHAIN: local
+      GOFLAGS: -mod=readonly
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache-dependency-path: bindings/go/go.sum
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: go-module
+          path: module
+      - name: Put the module where go:embed reads it
+        run: cp ../../module/fiscalclock.wasm .
+      - name: Formatting
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          gofmt -d .
+          test -z "$(gofmt -l .)"
+      - name: Vet
+        run: go vet .
+      - name: Tests, and the conformance cases replay
+        run: go test -v .
+      - name: The transcript equals the Rust one
+        run: cmp ../../module/rust.txt ../../target/transcripts/go.txt
+      - name: Data races
+        if: matrix.os == 'ubuntu-24.04'
+        run: CGO_ENABLED=1 go test -short -race .
+      # wazero has no compiler for 32-bit x86, so this runs its interpreter.
+      - name: The interpreter, on 32-bit x86
+        if: matrix.os == 'ubuntu-24.04'
+        run: GOARCH=386 go test -short -v .
+      - name: Speed, for information
+        run: go test -run '^$' -bench . -benchmem .
+
+  # Removed again before review: the figures in ADR-0059.
+  trial:
+    needs: module
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: bindings/go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: go-module
+          path: module
+      - name: Build and time each option
+        run: |
+          cp ../../module/fiscalclock.wasm .
+          (cd ../.. && cargo build --release --locked -p fiscalclock-ffi)
+          ls -l ../../target/release/libfiscalclock.{a,so} fiscalclock.wasm
+          mkdir -p hello && printf 'package main\nimport "fmt"\nfunc main() { fmt.Println() }\n' > hello/main.go
+          go build -o /tmp/hello ./hello && ls -l /tmp/hello
+          try() {
+            echo "=== $1"
+            go build -o "/tmp/$1" ${2:+-tags "$2"} ./trial 2>&1 | tail -20
+            touch trial/main.go
+            ls -l "/tmp/$1"
+            "/tmp/$1" ../../conformance/cases.jsonl "/tmp/$1.txt" && cmp ../../module/rust.txt "/tmp/$1.txt" && echo identical
+          }
+          export CGO_ENABLED=0
+          time try wazero ""
+          CGO_ENABLED=1 try cgo trial_cgo
+          for flag in "" -unsafe; do
+            mkdir -p trial/core
+            go run github.com/ncruces/wasm2go@v0.5.0 -pkg core $flag -o trial/core/core.go fiscalclock.wasm
+            wc trial/core/core.go
+            gzip -k -c trial/core/core.go | wc -c
+            time go build ./trial/core
+            try "wasm2go$flag" trial_wasm2go
+          done
+
+  trial-windows-cgo:
+    runs-on: windows-2025
+    continue-on-error: true
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+      - name: Link the MSVC library that the C package ships with the gcc that cgo uses
+        run: |
+          cargo build --release --locked -p fiscalclock-ffi
+          cd bindings/go && gcc --version | head -1
+          CGO_ENABLED=1 CGO_LDFLAGS_ALLOW='.*' go build -tags trial_cgo -o cgo.exe ./trial 2>&1 | tail -40
+          ./cgo.exe ../../conformance/cases.jsonl out.txt

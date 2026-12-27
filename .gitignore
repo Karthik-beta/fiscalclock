@@ -45,3 +45,6 @@ research/filers/pdfs/
 # Lean build output and the manifest that lake writes (formal/)
 .lake/
 /formal/lake-manifest.json
+
+# Go: the WebAssembly module that go:embed reads
+bindings/go/*.wasm
