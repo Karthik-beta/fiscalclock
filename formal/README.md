@@ -110,6 +110,8 @@ Not compared: year numbers, quarters, labels, error codes and details, how the J
 
 [`lean.yml`](../.github/workflows/lean.yml) runs for each pull request that changes this directory or the core files that decide the answers, weekly and on demand. It builds the proofs with warnings as errors, so an unfinished proof (`sorry`) fails, compares the output of [`Axioms.lean`](Axioms.lean) with `axioms.expected.txt`, replays the proofs through the kernel with `leanchecker`, and runs the comparison.
 
+**Negative controls.** [`lean-controls.yml`](../.github/workflows/lean-controls.yml) runs [`lean_controls.py`](../scripts/lean_controls.py) weekly and on demand. For each theorem above it makes one mistake in `Model.lean` or `Periods.lean`. Lean must then derive a contradiction from the theorem's statement and a counterexample, and the build must report a failed proof in the theorem or in a lemma it uses. `lean.yml` fails if a theorem has no control or an edit no longer fits the definitions; add or update the entry in the script.
+
 With the Lean version that [`lean-toolchain`](lean-toolchain) names, the same checks run from this directory:
 
 ```sh
@@ -117,5 +119,6 @@ lake build --wfail
 lake env lean Axioms.lean | diff -u axioms.expected.txt -
 lake env leanchecker FiscalModel
 lake build --wfail compare
+python3 -I ../scripts/lean_controls.py
 cd .. && LEAN_COMPARE_BIN="$PWD/formal/.lake/build/bin/compare" cargo test --release -p fiscalclock --test lean_model -- --ignored --nocapture
 ```

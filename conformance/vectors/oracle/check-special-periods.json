@@ -1,0 +1,224 @@
+{
+  "name": "check-special-periods",
+  "description": "ILLUSTRATIVE: fiscal months from 1 April with four special periods of zero days. A special period starts and ends on the day after the year, so its inclusive end is the day before its start.",
+  "source": {
+    "kind": "oracle",
+    "citation": "Independent implementation of the spec in conformance/generators/fiscal_oracle.py, written with Python datetime and no fiscalclock code",
+    "url": null,
+    "checked_by": "fiscal_oracle.py: Calendar.check"
+  },
+  "definition": {
+    "spec_version": 1,
+    "year": {
+      "type": "fixed_date",
+      "start": {
+        "month": 4,
+        "day": 1
+      }
+    },
+    "week": {
+      "starts_on": "monday",
+      "numbering": "contains_start"
+    },
+    "subdivision": {
+      "type": "calendar_months",
+      "month_start_day": 1,
+      "quarters": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "special_periods": 4
+    },
+    "naming": {
+      "default": "fy",
+      "schemes": {
+        "fy": {
+          "year_number": "start",
+          "templates": {
+            "year": "FY{yyyy}",
+            "quarter": "FY{yyyy} Q{q}",
+            "period": "FY{yyyy} P{pp}",
+            "week": "FY{yyyy} W{ww}"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "op": "validate",
+      "args": {},
+      "expect": {
+        "ok": true,
+        "calendar_id": "6929bab7179d5926",
+        "canonical": "{\"naming\":{\"default\":\"fy\",\"schemes\":{\"fy\":{\"century_pivot\":null,\"offset\":0,\"templates\":{\"period\":\"FY{yyyy} P{pp}\",\"quarter\":\"FY{yyyy} Q{q}\",\"week\":\"FY{yyyy} W{ww}\",\"year\":\"FY{yyyy}\"},\"year_number\":\"start\"}}},\"spec_version\":1,\"subdivision\":{\"month_start_day\":1,\"quarters\":[3,3,3,3],\"special_periods\":4,\"type\":\"calendar_months\"},\"week\":{\"numbering\":\"contains_start\",\"starts_on\":\"monday\"},\"year\":{\"short_month\":null,\"start\":{\"day\":1,\"month\":4},\"type\":\"fixed_date\"}}"
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "exclusive",
+        "rows": [
+          {
+            "level": "period",
+            "year": 2024,
+            "index": 13,
+            "start": "2025-04-01",
+            "end": "2025-04-01"
+          },
+          {
+            "level": "period",
+            "year": 2024,
+            "index": 12,
+            "start": "2025-03-01",
+            "end": "2025-04-01"
+          },
+          {
+            "level": "period",
+            "year": 2024,
+            "index": 13,
+            "start": "2025-03-01",
+            "end": "2025-04-01"
+          },
+          {
+            "level": "period",
+            "year": 2024,
+            "index": 17,
+            "start": "2025-04-01",
+            "end": "2025-04-01"
+          }
+        ]
+      },
+      "expect": {
+        "rows": [
+          {
+            "status": "match",
+            "period": {
+              "level": "period",
+              "year": 2024,
+              "index": 13,
+              "start": "2025-04-01",
+              "end_exclusive": "2025-04-01",
+              "last_day": "2025-03-31",
+              "days": 0,
+              "weeks": null,
+              "has_extra_week": false
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "match",
+            "period": {
+              "level": "period",
+              "year": 2024,
+              "index": 12,
+              "start": "2025-03-01",
+              "end_exclusive": "2025-04-01",
+              "last_day": "2025-03-31",
+              "days": 31,
+              "weeks": null,
+              "has_extra_week": false
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "mismatch",
+            "period": {
+              "level": "period",
+              "year": 2024,
+              "index": 13,
+              "start": "2025-04-01",
+              "end_exclusive": "2025-04-01",
+              "last_day": "2025-03-31",
+              "days": 0,
+              "weeks": null,
+              "has_extra_week": false
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "unknown",
+            "period": null,
+            "code": "PERIOD_NOT_FOUND",
+            "candidates": []
+          }
+        ],
+        "counts": {
+          "match": 2,
+          "mismatch": 1,
+          "unknown": 1,
+          "ambiguous": 0
+        }
+      }
+    },
+    {
+      "op": "check",
+      "args": {
+        "ends": "inclusive",
+        "rows": [
+          {
+            "level": "period",
+            "year": 2024,
+            "index": 13,
+            "start": "2025-04-01",
+            "end": "2025-03-31"
+          },
+          {
+            "level": "period",
+            "year": 2024,
+            "index": 13,
+            "start": "2025-04-01",
+            "end": "2025-04-01"
+          }
+        ]
+      },
+      "expect": {
+        "rows": [
+          {
+            "status": "match",
+            "period": {
+              "level": "period",
+              "year": 2024,
+              "index": 13,
+              "start": "2025-04-01",
+              "end_exclusive": "2025-04-01",
+              "last_day": "2025-03-31",
+              "days": 0,
+              "weeks": null,
+              "has_extra_week": false
+            },
+            "code": null,
+            "candidates": []
+          },
+          {
+            "status": "mismatch",
+            "period": {
+              "level": "period",
+              "year": 2024,
+              "index": 13,
+              "start": "2025-04-01",
+              "end_exclusive": "2025-04-01",
+              "last_day": "2025-03-31",
+              "days": 0,
+              "weeks": null,
+              "has_extra_week": false
+            },
+            "code": null,
+            "candidates": []
+          }
+        ],
+        "counts": {
+          "match": 1,
+          "mismatch": 1,
+          "unknown": 0,
+          "ambiguous": 0
+        }
+      }
+    }
+  ]
+}

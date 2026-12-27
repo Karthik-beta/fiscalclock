@@ -13,10 +13,11 @@ use clap::{Arg, ArgAction, ArgMatches, Command};
 use fiscalclock::{Date, FIXED_COLUMNS, FiscalCalendar, json};
 use serde_json::{Map, Value};
 
+mod csv;
 mod parquet;
 
 /// The operations of `spec/api-v1.md`, in its order.
-pub const OPERATIONS: [&str; 16] = [
+pub const OPERATIONS: [&str; 17] = [
     "validate",
     "locate",
     "period",
@@ -31,6 +32,7 @@ pub const OPERATIONS: [&str; 16] = [
     "overlapping",
     "to_date",
     "trailing",
+    "check",
     "explain",
     "describe",
 ];
@@ -107,18 +109,33 @@ fn command() -> Command {
                 .action(ArgAction::SetTrue)
                 .help("With --format sql, start with a CREATE TABLE statement"),
         );
+    let check = operation("check")
+        .about("Compares the periods of a dataset with the calendar and prints JSON")
+        .arg(
+            Arg::new("csv")
+                .long("csv")
+                .value_name("FILE")
+                .help("The dataset: a CSV file with the columns start, end, and label or level, year and index; or - for standard input")
+                .conflicts_with("args")
+                .requires("ends"),
+        )
+        .arg(
+            Arg::new("ends")
+                .long("ends")
+                .value_parser(["inclusive", "exclusive"])
+                .help("With --csv: whether end is a period's last day or the day after it")
+                .requires("csv"),
+        );
     Command::new("fiscalclock")
         // The same usage text whatever the program file is called.
         .bin_name("fiscalclock")
         .version(env!("CARGO_PKG_VERSION"))
         .about("Fiscal calendar engine: runs an operation on a JSON calendar definition")
         .subcommand_required(true)
-        .subcommands(OPERATIONS.iter().map(|&name| {
-            if name == "dimension" {
-                dimension.clone()
-            } else {
-                operation(name)
-            }
+        .subcommands(OPERATIONS.iter().map(|&name| match name {
+            "dimension" => dimension.clone(),
+            "check" => check.clone(),
+            _ => operation(name),
         }))
         .subcommand(
             Command::new("infer")
@@ -165,14 +182,11 @@ where
     let path = m
         .get_one::<String>("definition")
         .map_or("-", String::as_str);
-    let definition = match read(path) {
-        Ok(bytes) => match String::from_utf8(bytes) {
-            Ok(text) => text,
-            Err(_) => return Output::usage(format!("error: {path} is not UTF-8 text\n")),
-        },
-        Err(e) => return Output::usage(format!("error: cannot read {path}: {e}\n")),
+    let definition = match read_text(path, read) {
+        Ok(text) => text,
+        Err(message) => return Output::usage(message),
     };
-    let args = match op_args(m) {
+    let args = match op_args(m, path, read) {
         Ok(a) => a,
         Err(message) => return Output::usage(message),
     };
@@ -246,16 +260,40 @@ fn result_ok(stdout: Vec<u8>) -> Output {
     }
 }
 
-/// The JSON arguments: `--args`, or for `dimension` the object that
-/// `--start` and `--end-exclusive` make.
-fn op_args(m: &ArgMatches) -> Result<String, String> {
+/// Reads the file `path`, or standard input for `-`, as UTF-8 text.
+fn read_text(
+    path: &str,
+    read: &mut dyn FnMut(&str) -> std::io::Result<Vec<u8>>,
+) -> Result<String, String> {
+    let bytes = read(path).map_err(|e| format!("error: cannot read {path}: {e}\n"))?;
+    String::from_utf8(bytes).map_err(|_| format!("error: {path} is not UTF-8 text\n"))
+}
+
+/// The JSON arguments: `--args`, or the object that `--csv` and `--ends` make
+/// for `check`, and `--start` and `--end-exclusive` for `dimension`.
+fn op_args(
+    m: &ArgMatches,
+    definition: &str,
+    read: &mut dyn FnMut(&str) -> std::io::Result<Vec<u8>>,
+) -> Result<String, String> {
     if let Some(a) = m.get_one::<String>("args") {
         return Ok(a.clone());
     }
-    let date = |id: &str| m.try_get_one::<String>(id).ok().flatten();
+    let option = |id: &str| m.try_get_one::<String>(id).ok().flatten();
     let mut a = Map::new();
+    if let (Some(path), Some(ends)) = (option("csv"), option("ends")) {
+        if path == "-" && definition == "-" {
+            return Err(String::from(
+                "error: --definition and --csv cannot both read standard input\n",
+            ));
+        }
+        let rows = csv::rows(&read_text(path, read)?)
+            .map_err(|message| format!("error: {path}: {message}\n"))?;
+        a.insert("ends".into(), Value::from(ends.as_str()));
+        a.insert("rows".into(), Value::Array(rows));
+    }
     for (id, key) in [("start", "start"), ("end_exclusive", "end_exclusive")] {
-        if let Some(d) = date(id) {
+        if let Some(d) = option(id) {
             a.insert(key.into(), Value::from(d.as_str()));
         }
     }

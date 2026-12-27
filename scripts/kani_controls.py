@@ -137,8 +137,12 @@ CONTROLS = [
     ("timeline::table_proofs::listed_years_tile_the_table_and_key_of_is_the_only_one_that_contains_the_date",
      "timeline.rs", "b.partition_point(|&d| d <= date)", "b.partition_point(|&d| d < date)"),
     # Every year gets the periods of the first year in the table.
-    ("timeline::table_proofs::listed_periods_tile_the_year", "timeline.rs",
+    ("timeline::table_proofs::year_in_gives_a_year_the_boundaries_from_its_first_day_to_its_end", "timeline.rs",
      "t.boundaries.binary_search(&start).unwrap_or(0)", "0"),
+    # Each period ends a day early.
+    ("timeline::table_proofs::listed_periods_tile_the_year", "timeline.rs",
+     "Division::Table { starts } => (starts[k as usize - 1], starts[k as usize])",
+     "Division::Table { starts } => (starts[k as usize - 1], starts[k as usize].add(-1))"),
     ("timeline::table_proofs::period_of_is_the_only_listed_period_that_contains_the_date", "timeline.rs",
      "Division::Table { starts } => {\n                starts[..periods as usize].partition_point(|&d| d <= date)",
      "Division::Table { starts } => {\n                starts[..periods as usize].partition_point(|&d| d < date)"),
