@@ -76,3 +76,12 @@ wfail
 leanchecker
 nocapture
 TMPDIR
+ncruces
+cgo
+goroutine
+Goroutines
+GOTOOLCHAIN
+GOFLAGS
+gofmt
+GOARCH
+benchmem

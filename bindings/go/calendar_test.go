@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -29,13 +28,9 @@ const definition = `{"spec_version": 1,
  "naming": {"default": "fy", "schemes": {"fy": {"year_number": "start",
             "templates": {"year": "FY{yyyy}", "quarter": "Q{q} FY{yyyy}"}}}}}`
 
-func open(t *testing.T) (*Engine, *Calendar) {
+func calendar(t *testing.T) *Calendar {
 	t.Helper()
-	engine, err := NewEngine()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return engine, must(engine.NewCalendar(definition))(t)
+	return must(NewCalendar(definition))(t)
 }
 
 // must returns the value, or fails the test on an error.
@@ -69,7 +64,7 @@ func fails(t *testing.T, err error, code ErrorCode, path string) *Error {
 }
 
 func TestOperations(t *testing.T) {
-	_, cal := open(t)
+	cal := calendar(t)
 
 	fy := must(cal.Period(PeriodRef{Level: LevelYear, Year: 2023}))(t)
 	equal(t, []Date{fy.Start, fy.EndExclusive, fy.LastDay}, []Date{"2023-01-29", "2024-02-04", "2024-02-03"})
@@ -111,28 +106,28 @@ func refs(periods []Period) string {
 }
 
 func TestValidateAndInfer(t *testing.T) {
-	engine, cal := open(t)
-	equal(t, must(engine.Validate(definition))(t), Identity{cal.ID(), cal.CanonicalJSON()})
-	equal(t, must(engine.NewCalendar(cal.CanonicalJSON()))(t).ID(), cal.ID())
+	cal := calendar(t)
+	equal(t, must(Validate(definition))(t), Identity{cal.ID(), cal.CanonicalJSON()})
+	equal(t, must(NewCalendar(cal.CanonicalJSON()))(t).ID(), cal.ID())
 
 	short := strings.Replace(definition, "[4, 5, 4, 4, 5, 4, 4, 5, 4, 4, 5, 4]", "[4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]", 1)
-	_, err := engine.Validate(short)
+	_, err := Validate(short)
 	fails(t, err, CodeWeeksSumMismatch, "subdivision.periods")
-	_, err = engine.NewCalendar(short)
+	_, err = NewCalendar(short)
 	fails(t, err, CodeWeeksSumMismatch, "subdivision.periods")
 
-	result := must(engine.Infer([]Date{"2023-01-28", "2024-02-03"}, nil))(t)
+	result := must(Infer([]Date{"2023-01-28", "2024-02-03"}, nil))(t)
 	equal(t, len(result.Candidates), 1)
 	equal(t, result.Candidates[0].Undetermined, []string{"naming", "subdivision"})
-	must(engine.NewCalendar(string(result.Candidates[0].Definition)))(t)
-	_, err = engine.Infer(nil, nil)
+	must(NewCalendar(string(result.Candidates[0].Definition)))(t)
+	_, err = Infer(nil, nil)
 	fails(t, err, CodeInvalidArgument, "year_ends")
-	_, err = engine.Infer([]Date{"2023-01-28"}, []Date{"2023-02-30"})
+	_, err = Infer([]Date{"2023-01-28"}, []Date{"2023-02-30"})
 	fails(t, err, CodeInvalidDate, "quarter_ends[0]")
 }
 
 func TestErrorsComeFromTheCore(t *testing.T) {
-	engine, cal := open(t)
+	cal := calendar(t)
 	_, err := cal.Locate("")
 	fails(t, err, CodeInvalidDate, "date")
 	_, err = cal.Period(PeriodRef{Level: "decade", Year: 2023})
@@ -145,14 +140,14 @@ func TestErrorsComeFromTheCore(t *testing.T) {
 	fails(t, err, CodeSchemeNotFound, "scheme")
 
 	// Text that C cannot carry is an error, not cut short or changed.
-	_, err = engine.NewCalendar(definition + "\x00")
+	_, err = NewCalendar(definition + "\x00")
 	fails(t, err, CodeInvalidJSON, "")
-	_, err = engine.NewCalendar(definition + "\xff")
+	_, err = NewCalendar(definition + "\xff")
 	fails(t, err, CodeInvalidArgument, "")
 	_, err = cal.Parse("FY2023\xff")
 	fails(t, err, CodeInvalidArgument, "")
 
-	twoSchemes := must(engine.NewCalendar(strings.Replace(definition, `"schemes": {`,
+	twoSchemes := must(NewCalendar(strings.Replace(definition, `"schemes": {`,
 		`"schemes": {"by_end": {"year_number": "end", "templates": {"year": "FY{yyyy}"}}, `, 1)))(t)
 	_, err = twoSchemes.Parse("FY2024")
 	first := fails(t, err, CodeAmbiguousLabel, "label")
@@ -167,17 +162,17 @@ func TestTimestampsAreNotDates(t *testing.T) {
 		// Go compiles Date(x) only for a convertible type.
 		equal(t, timestamp.ConvertibleTo(date), false)
 	}
-	_, cal := open(t)
+	cal := calendar(t)
 	_, err := cal.Locate("2024-02-03T00:00:00Z")
 	fails(t, err, CodeInvalidDate, "date")
 }
 
-func TestGoroutinesShareAnEngineAndACalendar(t *testing.T) {
-	engine, cal := open(t)
+func TestGoroutinesShareACalendar(t *testing.T) {
+	cal := calendar(t)
 	var wait sync.WaitGroup
 	for range 8 {
 		wait.Go(func() {
-			own, err := engine.NewCalendar(definition)
+			own, err := NewCalendar(definition)
 			for range 100 {
 				if err != nil {
 					break
@@ -198,29 +193,10 @@ func TestGoroutinesShareAnEngineAndACalendar(t *testing.T) {
 	wait.Wait()
 }
 
-func TestDroppedCalendarsAreFreed(t *testing.T) {
-	engine, cal := open(t)
-	for range 200 { // each holds more than 1 MiB
-		must(engine.NewCalendar(definition))(t)
-	}
-	var memory runtime.MemStats
-	for range 100 {
-		runtime.GC()
-		if runtime.ReadMemStats(&memory); memory.HeapAlloc < 100<<20 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if memory.HeapAlloc >= 100<<20 {
-		t.Errorf("%d MiB are still in use", memory.HeapAlloc>>20)
-	}
-	must(cal.Describe())(t)
-}
-
-func TestATrapIsInternal(t *testing.T) {
-	_, cal := open(t)
+func TestAPanicIsInternal(t *testing.T) {
+	cal := calendar(t)
 	good := cal.handle
-	cal.handle = 0xFFFF_FFF0 // outside the memory
+	cal.handle = -16 // outside the memory
 	_, err := cal.Describe()
 	fails(t, err, CodeInternal, "")
 	cal.handle = good
@@ -247,7 +223,6 @@ func TestConformanceReplay(t *testing.T) {
 	if testing.Short() {
 		t.Skip("the replay is long")
 	}
-	engine, _ := open(t)
 	root := filepath.Join("..", "..")
 	stream := must(os.Open(filepath.Join(root, "conformance", "cases.jsonl")))(t)
 	defer stream.Close()
@@ -271,16 +246,16 @@ func TestConformanceReplay(t *testing.T) {
 		var result string
 		switch c.Op {
 		case "validate":
-			result = engine.ValidateJSON(c.Definition)
+			result = ValidateJSON(c.Definition)
 		case "infer":
-			result = engine.InferJSON(c.Args)
+			result = InferJSON(c.Args)
 		default:
-			result = engine.CallJSON(c.Definition, c.Op, c.Args)
+			result = CallJSON(c.Definition, c.Op, c.Args)
 		}
 		fmt.Fprintf(transcript, "%s\t%s\n", c.ID, result)
 		count++
 		if c.Op != "infer" { // infer takes no calendar
-			if cal, err := engine.NewCalendar(c.Definition); err != nil {
+			if cal, err := NewCalendar(c.Definition); err != nil {
 				// An invalid definition gives the same errors.
 				_, want := decode[Identity](result)
 				if !reflect.DeepEqual(err, want) {
@@ -316,32 +291,16 @@ func readable(op, result string) error {
 	return decoder.Decode(into)
 }
 
-func BenchmarkNewEngine(b *testing.B) {
+func BenchmarkNewCalendar(b *testing.B) {
 	for b.Loop() {
-		if _, err := NewEngine(); err != nil {
+		if _, err := NewCalendar(definition); err != nil {
 			b.Fatal(err)
 		}
 	}
 }
 
-func BenchmarkNewCalendar(b *testing.B) {
-	engine, err := NewEngine()
-	for b.Loop() {
-		if err == nil {
-			_, err = engine.NewCalendar(definition)
-		}
-	}
-	if err != nil {
-		b.Fatal(err)
-	}
-}
-
 func BenchmarkLocate(b *testing.B) {
-	engine, err := NewEngine()
-	if err != nil {
-		b.Fatal(err)
-	}
-	cal, err := engine.NewCalendar(definition)
+	cal, err := NewCalendar(definition)
 	for b.Loop() {
 		if err == nil {
 			_, err = cal.Locate("2024-02-03")

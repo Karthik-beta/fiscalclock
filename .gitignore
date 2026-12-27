@@ -46,5 +46,5 @@ research/filers/pdfs/
 .lake/
 /formal/lake-manifest.json
 
-# Go: the WebAssembly module that go:embed reads
-bindings/go/*.wasm
+# Go: the core, compiled to WebAssembly and translated to Go
+bindings/go/internal/core/core.go

@@ -5,118 +5,87 @@
 // describe as a JSON definition: which fiscal year, quarter, period and week a
 // date falls in, the bounds of any period, and its labels.
 //
-// Every computation happens in the fiscalclock Rust core, which this package
-// runs as a WebAssembly module, without cgo. This package only converts values.
+// Every computation happens in the fiscalclock Rust core, translated to Go
+// through WebAssembly, without cgo. This package only converts values.
 // The operations are specified in
 // https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md.
 package fiscalclock
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
-
-	"github.com/tetratelabs/wazero"
-	"github.com/tetratelabs/wazero/api"
 )
 
-// Engine is the compiled core. Compiling takes much longer than any call, so
-// make one and share it: it is safe for concurrent use. There is nothing to
-// close; the garbage collector frees it.
-type Engine struct {
-	runtime wazero.Runtime
-	module  wazero.CompiledModule
-}
-
-// NewEngine compiles the core for this machine.
-func NewEngine() (*Engine, error) {
-	e := &Engine{runtime: wazero.NewRuntime(context.Background())}
-	var err error
-	if e.module, err = e.runtime.CompileModule(context.Background(), []byte(wasm)); err != nil {
-		return nil, internal("the WebAssembly module does not compile: " + err.Error())
-	}
-	in, err := e.instantiate()
-	if err != nil {
-		return nil, internal("the WebAssembly module does not start: " + err.Error())
-	}
-	defer in.close()
-	if version, ok := in.invoke("fiscalclock_abi_version"); !ok || version>>16 != 1 {
-		return nil, internal(fmt.Sprintf("the WebAssembly module has ABI version %#x, and this package needs major version 1", version))
-	}
-	return e, nil
-}
-
-// once runs an export that takes no calendar, in an instance of its own.
-func (e *Engine) once(export string, texts ...string) string {
-	in, err := e.instantiate()
-	if err != nil {
-		return failed
-	}
-	defer in.close()
-	return in.call(export, 0, texts...)
-}
-
 // ValidateJSON validates a definition and returns the core's JSON unchanged.
-func (e *Engine) ValidateJSON(definition string) string {
-	return e.once("fiscalclock_validate", definition)
+func ValidateJSON(definition string) string {
+	in := newInstance()
+	return in.text(func() int32 {
+		at := in.write(definition)
+		return in.core.Xfiscalclock_validate(at[0])
+	})
 }
 
 // CallJSON runs one operation on a definition and returns the core's JSON
-// unchanged. An error is JSON too.
-func (e *Engine) CallJSON(definition, op, args string) string {
-	return e.once("fiscalclock_call", definition, op, args)
+// unchanged. An error is JSON too. To make many calls with one definition, use
+// NewCalendar, which validates it once.
+func CallJSON(definition, op, args string) string {
+	in := newInstance()
+	return in.text(func() int32 {
+		at := in.write(definition, op, args)
+		return in.core.Xfiscalclock_call(at[0], at[1], at[2])
+	})
 }
 
 // InferJSON runs infer on JSON arguments and returns the core's JSON unchanged.
-func (e *Engine) InferJSON(args string) string {
-	return e.once("fiscalclock_infer", args)
+func InferJSON(args string) string {
+	in := newInstance()
+	return in.text(func() int32 {
+		at := in.write(args)
+		return in.core.Xfiscalclock_infer(at[0])
+	})
 }
 
 // Validate returns the identity of a definition, or every error in it.
-func (e *Engine) Validate(definition string) (Identity, error) {
-	return decode[Identity](e.ValidateJSON(definition))
+func Validate(definition string) (Identity, error) {
+	return decode[Identity](ValidateJSON(definition))
 }
 
 // Infer finds the definitions that fit the known last days of fiscal years and,
 // if quarterEnds is not nil, of quarters. The Undetermined fields of a
 // candidate are placeholders that the dates cannot decide: decide them before
 // use.
-func (e *Engine) Infer(yearEnds, quarterEnds []Date) (InferResult, error) {
-	return decode[InferResult](e.InferJSON(fmt.Sprintf(`{"year_ends":%s,"quarter_ends":%s}`, quoteAll(yearEnds), quoteAll(quarterEnds))))
+func Infer(yearEnds, quarterEnds []Date) (InferResult, error) {
+	return decode[InferResult](InferJSON(fmt.Sprintf(`{"year_ends":%s,"quarter_ends":%s}`, quoteAll(yearEnds), quoteAll(quarterEnds))))
 }
 
 // Calendar is a validated definition. It never changes, and it is safe for
-// concurrent use, but it runs one call at a time. There is nothing to close;
-// the garbage collector frees it.
+// concurrent use, but it runs one call at a time. It holds more than 1 MiB of
+// ordinary Go memory, so there is nothing to close.
 type Calendar struct {
 	mu       sync.Mutex // guards in
 	in       *instance
-	handle   uint64
+	handle   int32
 	identity Identity
 }
 
 // NewCalendar validates a definition, given as JSON text. The error holds every
 // problem that the core found.
-func (e *Engine) NewCalendar(definition string) (*Calendar, error) {
-	in, err := e.instantiate()
-	if err != nil {
-		return nil, internal("the WebAssembly module does not start: " + err.Error())
-	}
-	c := &Calendar{in: in}
-	// The runtime holds every open instance, so dropping c is not enough.
-	runtime.AddCleanup(c, func(module api.Module) { _ = module.Close(context.Background()) }, in.module)
-	handle, text := in.newCalendar(definition)
-	if handle == 0 {
-		in.close()
-		_, err := decode[Identity](text)
+func NewCalendar(definition string) (*Calendar, error) {
+	c := &Calendar{in: newInstance()}
+	errors := c.in.text(func() int32 {
+		at := c.in.write(definition)
+		c.handle = c.in.core.Xfiscalclock_calendar_new(at[0], int32(c.in.scratch))
+		return c.in.slot() // the errors, or 0
+	})
+	if errors != "" {
+		_, err := decode[Identity](errors)
 		return nil, err
 	}
-	c.handle = handle
+	var err error
 	if c.identity, err = decode[Identity](c.CallJSON("validate", "{}")); err != nil {
 		return nil, err
 	}
@@ -134,7 +103,10 @@ func (c *Calendar) CanonicalJSON() string { return c.identity.Canonical }
 func (c *Calendar) CallJSON(op, args string) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.in.call("fiscalclock_calendar_call", c.handle, op, args)
+	return c.in.text(func() int32 {
+		at := c.in.write(op, args)
+		return c.in.core.Xfiscalclock_calendar_call(c.handle, at[0], at[1])
+	})
 }
 
 // Locate returns the year, quarter, period and week containing a date.

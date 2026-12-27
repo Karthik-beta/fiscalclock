@@ -5,7 +5,7 @@ each pinned tool version agrees everywhere it is written.
 
 With a tag argument (for example ``v0.1.0``), also checks that the tag names
 that version. The pinned tools are the minimum supported Rust version, maturin,
-wasm-bindgen, cbindgen, pandas, duckdb, pyarrow, the CI lint tools and the release the website runs;
+wasm-bindgen, wasm2go, cbindgen, pandas, duckdb, pyarrow, the CI lint tools and the release the website runs;
 PINS lists every file that states one.
 
 Standard library only, and needs Python 3.11 or later (``tomllib``). Run with
@@ -59,6 +59,11 @@ PINS = {
     "wasm-bindgen": [
         ("bindings/js/Cargo.toml", r'^wasm-bindgen = "=([^"]+)"'),
         ("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"'),
+    ],
+    "wasm2go": [
+        (".github/workflows/go.yml", r'WASM2GO_VERSION: "([^"]+)"'),
+        ("AGENTS.md", r"wasm2go@v(\d+\.\d+\.\d+)"),
+        ("bindings/go/README.md", r"wasm2go@v(\d+\.\d+\.\d+)"),
     ],
     "cbindgen": [
         (".github/workflows/ci.yml", r'CBINDGEN_VERSION: "([^"]+)"'),

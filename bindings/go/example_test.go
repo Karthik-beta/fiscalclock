@@ -21,11 +21,7 @@ const definition = `{"spec_version": 1,
             "templates": {"year": "FY{yyyy}", "quarter": "Q{q} FY{yyyy}"}}}}}`
 
 func Example() {
-	engine, err := fiscalclock.NewEngine()
-	if err != nil {
-		log.Fatal(err)
-	}
-	cal, err := engine.NewCalendar(definition)
+	cal, err := fiscalclock.NewCalendar(definition)
 	if err != nil {
 		log.Fatal(err)
 	}

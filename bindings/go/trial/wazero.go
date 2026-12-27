@@ -1,11 +1,9 @@
 // SPDX-FileCopyrightText: The fiscalclock contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//go:build !trial_cgo && !trial_wasm2go
-
 package main
 
-import fiscalclock "github.com/Karthik-beta/fiscalclock-go"
+import fiscalclock "trial/wz"
 
 var engine *fiscalclock.Engine
 

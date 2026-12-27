@@ -154,8 +154,8 @@ func (d *ErrorDetails) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// failed is what the C ABI returns for a panic. In WebAssembly a panic stops the
-// module instead of returning, and so does running out of its 4 GiB of memory.
+// failed is the errors JSON for a panic in the core, or for running out of its
+// 4 GiB of memory. The C ABI returns the same shape.
 const failed = `{"errors":[{"code":"INTERNAL","path":"","message":"the library panicked or ran out of memory","hint":"if the arguments are not very long, this is a bug in fiscalclock: report it with the definition, operation and arguments","details":null}]}`
 
 func internal(message string) error {

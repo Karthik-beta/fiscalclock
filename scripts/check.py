@@ -8,8 +8,8 @@ last 20 lines of a failing log are printed. The python group builds the wheel in
 its own virtual environment at target/check/venv, with the maturin version that
 .github/workflows/ci.yml pins. Lint commands take their file lists from
 git ls-files, so untracked copies are never linted. The transcripts group
-compares the files the rust, mcp, python, js and c groups write in the same run, so
-name those groups too.
+compares the files the rust, mcp, python, js, c and go groups write in the same run,
+so name those groups too.
 
 Standard library only, and needs Python 3.11 or later. Run with
 ``python -I scripts/check.py [--list] [group ...]``. With no group it runs all of
@@ -57,6 +57,7 @@ HINTS = {
     "markdownlint-cli2": "npm install --global markdownlint-cli2",
     "cspell": "npm install --global cspell",
     "lychee": "cargo install lychee --locked",
+    "go": "install Go 1.26 or later",
 }
 
 
@@ -67,6 +68,7 @@ def pinned(path, pattern):
     return match.group(1)
 
 
+WASM2GO = pinned(".github/workflows/go.yml", r'WASM2GO_VERSION: "([^"]+)"')
 CBINDGEN = pinned(".github/workflows/ci.yml", r'CBINDGEN_VERSION: "([^"]+)"')
 WASM_BINDGEN = pinned("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"')
 MSRV = pinned("crates/core/Cargo.toml", r'^rust-version = "([^"]+)"')
@@ -208,6 +210,16 @@ GROUPS = {
         Step("c_header", ["cbindgen", "--config", "crates/ffi/cbindgen.toml", "--verify",
                           "--output", "crates/ffi/include/fiscalclock.h", "crates/ffi/src/lib.rs"]),
     ],
+    "go": [
+        Step("go_module", ["cargo", "build", "--release", "-p", "fiscalclock-ffi", "--locked",
+                           "--target", "wasm32-unknown-unknown"]),
+        Step("go_core", ["go", "run", f"github.com/ncruces/wasm2go@v{WASM2GO}", "-pkg", "core",
+                         "-o", "internal/core/core.go",
+                         Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
+                         / "wasm32-unknown-unknown" / "release" / "fiscalclock.wasm"], cwd="bindings/go", gate=True),
+        Step("go_vet", ["go", "vet", "."], cwd="bindings/go"),
+        Step("go_test", ["go", "test", "."], cwd="bindings/go"),
+    ],
     "transcripts": [
         Step("transcript_python", functools.partial(transcripts_match, language="python"),
              "target/transcripts/rust.txt equals target/transcripts/python.txt"),
@@ -215,6 +227,8 @@ GROUPS = {
              "target/transcripts/rust.txt equals target/transcripts/js.txt"),
         Step("transcript_c", functools.partial(transcripts_match, language="c"),
              "target/transcripts/rust.txt equals target/transcripts/c.txt"),
+        Step("transcript_go", functools.partial(transcripts_match, language="go"),
+             "target/transcripts/rust.txt equals target/transcripts/go.txt"),
         Step("transcript_mcp_python", functools.partial(transcripts_match, language="python", prefix="mcp-"),
              "target/transcripts/mcp-rust.txt equals target/transcripts/mcp-python.txt"),
         Step("transcript_mcp_js", functools.partial(transcripts_match, language="js", prefix="mcp-"),
