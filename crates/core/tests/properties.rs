@@ -3,7 +3,7 @@
 mod common;
 
 use common::{WEEKDAYS, fixed_date, week_based};
-use fiscalclock::{Date, FiscalCalendar, Level, Period};
+use fiscalclock::{CheckRow, Checked, Date, Ends, FiscalCalendar, Level, Period, PeriodName};
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
 use serde_json::{Value, json};
@@ -286,6 +286,35 @@ proptest! {
             prop_assert_eq!(cal.shift(&w[0], 1).unwrap(), w[1]);
         }
         prop_assert_eq!(&ps[1..], &cal.trailing(level, date, n - 1).unwrap()[..]);
+    }
+
+    // ADR-0056: a period's own bounds match it, by label and by coordinates and
+    // with either end convention, and any other start or end is a mismatch.
+    #[test]
+    fn check_matches_only_the_period_s_own_bounds(
+        definition in any_definition(),
+        date in date_1900_to_2200(),
+        level in any_level(),
+        (start_by, end_by) in (-3i64..=3, -3i64..=3),
+    ) {
+        let cal = build(&definition)?;
+        let p = at(&cal, date, level);
+        let label = cal.format(&p, None).unwrap();
+        let coordinates = PeriodName::Coordinates { level, year: p.year, index: p.index };
+        for name in [PeriodName::Label(&label), coordinates] {
+            for (ends, end) in [(Ends::Inclusive, p.last_day()), (Ends::Exclusive, p.end_exclusive)] {
+                let row = CheckRow { name, start: p.start, end };
+                prop_assert_eq!(cal.check(&row, ends).unwrap(), Checked::Match(p));
+                let moved = CheckRow {
+                    name,
+                    start: p.start.checked_add_days(start_by).unwrap(),
+                    end: end.checked_add_days(end_by).unwrap(),
+                };
+                if moved != row {
+                    prop_assert_eq!(cal.check(&moved, ends).unwrap(), Checked::Mismatch(p));
+                }
+            }
+        }
     }
 }
 

@@ -67,3 +67,15 @@ cbindgen
 libfiscalclock
 staticlib
 stdint
+createdb
+createuser
+Postgres
+lakehouse
+runtimes
+Snowsight
+leanprover
+zstd
+wfail
+leanchecker
+nocapture
+TMPDIR

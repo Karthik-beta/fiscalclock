@@ -18,8 +18,9 @@ use core::fmt::Write;
 use serde_json::{Map, Value};
 
 use crate::calendar::{FiscalCalendar, Level, Location, Period};
+use crate::check::{CheckRow, Checked, Ends, MAX_CANDIDATES, MAX_ROWS, PeriodName};
 use crate::date::Date;
-use crate::error::{Details, Error, ErrorCode};
+use crate::error::{Candidate, Details, Error, ErrorCode};
 
 /// Validates a definition: `{"ok":true,"calendar_id":"…","canonical":"…"}` or errors.
 ///
@@ -194,6 +195,7 @@ impl FiscalCalendar {
                     })?;
                 write_periods(&mut out, &self.trailing(level, date, n)?);
             }
+            "check" => self.write_check(&mut out, a)?,
             "explain" => {
                 let e = self.explain(arg_date(a, "date")?)?;
                 out.push_str("{\"date\":");
@@ -225,10 +227,88 @@ impl FiscalCalendar {
                     "op",
                     format!("\"{op}\" is not an operation"),
                 )
-                .hint("operations: validate, locate, period, shift, parent, children, years, format, parse, dimension, dimension_csv, overlapping, to_date, trailing, explain, describe"));
+                .hint("operations: validate, locate, period, shift, parent, children, years, format, parse, dimension, dimension_csv, overlapping, to_date, trailing, check, explain, describe"));
             }
         }
         Ok(out)
+    }
+
+    /// Writes `{"rows":[…],"counts":{…}}`, one result per row in order.
+    fn write_check(&self, out: &mut String, a: &Map<String, Value>) -> Result<(), Error> {
+        let ends = match required(a, "ends")? {
+            Value::String(s) if s == "inclusive" => Ends::Inclusive,
+            Value::String(s) if s == "exclusive" => Ends::Exclusive,
+            _ => {
+                return Err(wrong_type("ends", "\"inclusive\" or \"exclusive\"")
+                    .hint("inclusive: end is the last day; exclusive: end is the day after it"));
+            }
+        };
+        let Value::Array(rows) = required(a, "rows")? else {
+            return Err(wrong_type("rows", "an array"));
+        };
+        if rows.len() > MAX_ROWS {
+            return Err(Error::new(
+                ErrorCode::InvalidArgument,
+                "rows",
+                format!("rows has more than {MAX_ROWS} rows"),
+            )
+            .hint("check the dataset in parts"));
+        }
+        let (mut matches, mut mismatches, mut unknown, mut ambiguous) = (0, 0, 0, 0);
+        let mut candidate_count = 0;
+        let none: &[Candidate] = &[];
+        out.push_str("{\"rows\":[");
+        for (i, row) in rows.iter().enumerate() {
+            let checked = arg_row(row)
+                .and_then(|row| self.check(&row, ends))
+                .map_err(|mut e| {
+                    let dot = if e.path.is_empty() { "" } else { "." };
+                    e.path = format!("rows[{i}]{dot}{}", e.path);
+                    e
+                })?;
+            let (count, status, period, code, candidates) = match &checked {
+                Checked::Match(p) => (&mut matches, "match", Some(p), None, none),
+                Checked::Mismatch(p) => (&mut mismatches, "mismatch", Some(p), None, none),
+                Checked::Unknown(code) => (&mut unknown, "unknown", None, Some(*code), none),
+                Checked::Ambiguous(c) => {
+                    candidate_count += c.len();
+                    if candidate_count > MAX_CANDIDATES {
+                        return Err(Error::new(
+                            ErrorCode::InvalidArgument,
+                            "rows",
+                            format!("the ambiguous rows have more than {MAX_CANDIDATES} candidates"),
+                        )
+                        .hint("check the dataset in parts, or name the periods by level, year and index"));
+                    }
+                    let code = Some(ErrorCode::AmbiguousLabel);
+                    (&mut ambiguous, "ambiguous", None, code, &c[..])
+                }
+            };
+            *count += 1;
+            if i > 0 {
+                out.push(',');
+            }
+            out.push_str("{\"status\":");
+            write_str(out, status);
+            out.push_str(",\"period\":");
+            match period {
+                Some(p) => write_period(out, p),
+                None => out.push_str("null"),
+            }
+            out.push_str(",\"code\":");
+            match code {
+                Some(c) => write_str(out, c.as_str()),
+                None => out.push_str("null"),
+            }
+            out.push_str(",\"candidates\":[");
+            write_list(out, candidates, write_candidate);
+            out.push_str("]}");
+        }
+        let _ = write!(
+            out,
+            "],\"counts\":{{\"match\":{matches},\"mismatch\":{mismatches},\"unknown\":{unknown},\"ambiguous\":{ambiguous}}}}}"
+        );
+        Ok(())
     }
 
     /// Reads the `period` argument: a Period value or its coordinates. Only
@@ -375,6 +455,49 @@ fn arg_index(a: &Map<String, Value>, name: &str, level: Level) -> Result<Option<
     }
 }
 
+/// One row of `check`. The paths of its errors are relative to the row.
+fn arg_row(row: &Value) -> Result<CheckRow<'_>, Error> {
+    let invalid =
+        |path: &str, message: &str| Err(Error::new(ErrorCode::InvalidArgument, path, message));
+    let Value::Object(r) = row else {
+        return invalid("", "a row must be an object");
+    };
+    let given = |name: &str| r.get(name).is_some_and(|v| !v.is_null());
+    let name = match (given("label"), given("level")) {
+        (true, false) => match required(r, "label")? {
+            Value::String(s) => PeriodName::Label(s),
+            _ => return Err(wrong_type("label", "a string")),
+        },
+        (false, true) => {
+            let level = arg_level(r, "level")?;
+            PeriodName::Coordinates {
+                level,
+                // No fiscal year is numbered i32::MAX and no index is 0, so a
+                // number too large for its type, or negative, names no period.
+                year: arg_year(r, "year")?.unwrap_or(i32::MAX),
+                index: arg_index(r, "index", level).or_else(|e| match e.code {
+                    ErrorCode::PeriodNotFound => Ok(Some(0)),
+                    _ => Err(e),
+                })?,
+            }
+        }
+        (true, true) => {
+            return invalid(
+                "label",
+                "a row names its period by label or by level, not both",
+            );
+        }
+        (false, false) => {
+            return invalid("", "a row needs a label, or a level and year");
+        }
+    };
+    Ok(CheckRow {
+        name,
+        start: arg_date(r, "start")?,
+        end: arg_date(r, "end")?,
+    })
+}
+
 fn arg_n(a: &Map<String, Value>) -> Result<i64, Error> {
     let v = required(a, "n")?;
     if let Some(n) = v.as_i64() {
@@ -491,6 +614,16 @@ fn write_location(out: &mut String, l: &Location) {
     );
 }
 
+fn write_candidate(out: &mut String, c: &Candidate) {
+    out.push_str("{\"period\":");
+    write_period(out, &c.period);
+    out.push_str(",\"scheme\":");
+    write_str(out, &c.scheme);
+    out.push_str(",\"level\":");
+    write_str(out, c.level.name());
+    out.push('}');
+}
+
 fn write_error(out: &mut String, e: &Error) {
     out.push_str("{\"code\":");
     write_str(out, e.code.as_str());
@@ -532,15 +665,7 @@ fn write_error(out: &mut String, e: &Error) {
         }
         Some(Details::Candidates(candidates)) => {
             out.push_str("{\"candidates\":[");
-            write_list(out, candidates, |out, c| {
-                out.push_str("{\"period\":");
-                write_period(out, &c.period);
-                out.push_str(",\"scheme\":");
-                write_str(out, &c.scheme);
-                out.push_str(",\"level\":");
-                write_str(out, c.level.name());
-                out.push('}');
-            });
+            write_list(out, candidates, write_candidate);
             out.push_str("]}");
         }
     }
