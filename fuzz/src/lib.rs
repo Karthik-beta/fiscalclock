@@ -91,6 +91,10 @@ pub fn exercise(definition: &str, u: &mut Unstructured) {
         u.int_in_range(0..=32).unwrap_or(1)
     );
     let period = serde_json::json!({"level": level, "year": year, "index": if level == "year" { Value::Null } else { index.into() }});
+    let rows = serde_json::json!([
+        {"label": label, "start": date, "end": date2},
+        {"level": level, "year": year, "index": period["index"], "start": date, "end": date2},
+    ]);
     let calls = [
         ("locate", serde_json::json!({"date": date})),
         ("explain", serde_json::json!({"date": date})),
@@ -109,6 +113,10 @@ pub fn exercise(definition: &str, u: &mut Unstructured) {
         (
             "overlapping",
             serde_json::json!({"level": level, "start": date, "end_exclusive": date2}),
+        ),
+        (
+            "check",
+            serde_json::json!({"ends": "inclusive", "rows": rows}),
         ),
         ("to_date", serde_json::json!({"level": level, "date": date})),
         (

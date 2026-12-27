@@ -67,6 +67,9 @@ cbindgen
 libfiscalclock
 staticlib
 stdint
+createdb
+createuser
+Postgres
 lakehouse
 runtimes
 Snowsight
