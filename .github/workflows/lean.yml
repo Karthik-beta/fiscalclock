@@ -70,7 +70,7 @@ jobs:
       - name: Compare the Rust core with the model
         env:
           CARGO_TERM_COLOR: always
-          LEAN_COMPARE_LARGE: '1'
+          LEAN_COMPARE_LARGE: ${{ github.event_name != 'pull_request' && '1' || '0' }}
         run: |
           LEAN_COMPARE_BIN="$GITHUB_WORKSPACE/formal/.lake/build/bin/compare" \
             cargo test --release -p fiscalclock --locked --test lean_model -- --ignored --nocapture
