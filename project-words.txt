@@ -70,6 +70,8 @@ stdint
 createdb
 createuser
 Postgres
+lakehouse
+runtimes
 Snowsight
 leanprover
 zstd

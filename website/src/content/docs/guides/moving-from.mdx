@@ -48,9 +48,11 @@ The `_seq` columns are running numbers too, but they start from a different poin
 | --- | --- |
 | `year_end_month` | `year.anchor`: `"edge": "end"`, that `month`, `"day": "last"`, `"rule": "nearest"` |
 | `week_start_day` | `week.starts_on`, the weekday that the number stands for in your warehouse |
-| `shift_year`, default 1 | `"year_number": "end"` with `"offset"` set to minus `shift_year` |
+| `shift_year`, default 1 | `"year_number": "end"`, or `"majority"` when `year_end_month` is 12, with `"offset"` set to minus `shift_year` |
 
 Use `periods` of `[4, 5, 4]` four times and `"extra_week": { "period": 12 }`.
+
+A December year can end in early January. dbt-date still numbers it by its December, but `"end"` would number it by the January, so two years could share a number and the definition is rejected with `YEAR_NUMBER_COLLISION`. `"majority"` numbers each year by the calendar year that holds most of its days.
 
 | dbt-date column | fiscalclock column |
 | --- | --- |

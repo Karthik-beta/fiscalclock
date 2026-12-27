@@ -71,6 +71,7 @@ export default defineConfig({
             "guides/dates-and-intervals",
             "guides/date-dimension",
             "guides/date-tables-sql",
+            "guides/warehouses-and-notebooks",
             "guides/from-fiscalyear",
             "guides/moving-from",
             "guides/coding-agents",
