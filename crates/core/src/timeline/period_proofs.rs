@@ -1,0 +1,392 @@
+// SPDX-FileCopyrightText: The fiscalclock contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Kani proofs of the periods and quarters of a fiscal year (K5 of ADR-0054).
+//! Run by `.github/workflows/kani.yml`.
+//!
+//! A period proof takes any year whose `Division` meets the conditions that
+//! validation and the year's own arithmetic guarantee, which each one states.
+//! The `year_in_…` proofs show that `Timeline::year_in` builds the division
+//! from the definition in the way those conditions say.
+
+use alloc::vec;
+
+use super::proofs::*;
+use super::*;
+use crate::definition::{FixedDate, WeekBased};
+
+/// More weeks than there are between the first and the last supported date.
+const MAX_WEEKS: u32 = 521_723;
+
+pub(super) fn any_edge() -> Edge {
+    if kani::any() { Edge::End } else { Edge::Start }
+}
+
+/// Running totals `[0, a, a + b, …]` of 1 to 13 positive sizes with a sum of
+/// at most `max`, in the first `n + 1` entries. Every rule has 4, 12 or 13
+/// periods and no more quarters than periods; only a transition can have more.
+fn any_running_totals(max: u32) -> ([u32; 14], usize) {
+    let totals: [u32; 14] = kani::any();
+    let n: usize = kani::any_where(|n| (1..=13).contains(n));
+    kani::assume(totals[0] == 0 && totals[n] <= max);
+    for i in 1..14 {
+        kani::assume(i > n || totals[i - 1] < totals[i]);
+    }
+    (totals, n)
+}
+
+/// A year of the periods that `quarter_totals` and `division` give.
+fn year_of_periods<'a>(
+    dates: (Date, Date),
+    quarter_totals: &'a [u32],
+    division: Division<'a>,
+) -> FiscalYear<'a> {
+    FiscalYear {
+        quarter_totals,
+        division,
+        ..year_with_weeks(dates, Weekday::Monday)
+    }
+}
+
+/// Period 1 starts with the year, each later one starts where the one before
+/// it ends, none is empty, and the last one ends with the year. So the periods
+/// tile the year, and no two share a day.
+pub(super) fn check_periods_tile(fy: &FiscalYear<'_>) {
+    let n = fy.count(Level::Period);
+    let k: u32 = kani::any_where(|k| (1..=n).contains(k));
+    let (start, end) = fy.period_bounds(k);
+    assert!(start < end);
+    if k == 1 {
+        assert!(start == fy.start);
+    } else {
+        assert!(start == fy.period_bounds(k - 1).1);
+    }
+    if k == n {
+        assert!(end == fy.end);
+    }
+}
+
+/// `period_of` returns the only period that contains the date.
+pub(super) fn check_period_of(fy: &FiscalYear<'_>) {
+    let n = fy.count(Level::Period);
+    let date = any_day();
+    kani::assume(fy.start <= date && date < fy.end);
+    let k: u32 = kani::any_where(|k| (1..=n).contains(k));
+    let found = fy.period_of(date);
+    assert!(1 <= found && found <= n);
+    let (start, end) = fy.period_bounds(k);
+    assert!((start <= date && date < end) == (k == found));
+}
+
+// Fiscal months. The number of months is not bounded, so these proofs cover
+// `calendar_months` transitions as well as the 12 periods of a rule.
+
+/// A year of any number of fiscal months, from any month on, that starts and
+/// ends on a month's start.
+fn check_months(check: impl Fn(&FiscalYear<'_>)) {
+    let (month, day, short_month) = any_fixed_start();
+    let first = month_index(any_year(), month);
+    let last = month_index(any_year(), any_month());
+    kani::assume(first < last);
+    let dates = (
+        month_start(day, short_month, first),
+        month_start(day, short_month, last),
+    );
+    let division = Division::Months {
+        first,
+        day,
+        short_month,
+    };
+    check(&year_of_periods(
+        dates,
+        &[0, (last - first) as u32],
+        division,
+    ));
+}
+
+#[kani::proof]
+fn fiscal_months_tile_the_year() {
+    check_months(check_periods_tile);
+}
+
+// The periods tile the year, so the one that contains the date is the only one.
+#[kani::proof]
+fn period_of_is_the_fiscal_month_that_contains_the_date() {
+    check_months(|fy| {
+        let date = any_day();
+        kani::assume(fy.start <= date && date < fy.end);
+        let found = fy.period_of(date);
+        assert!(1 <= found && found <= fy.count(Level::Period));
+        let (start, end) = fy.period_bounds(found);
+        assert!(start <= date && date < end);
+    });
+}
+
+/// A timeline of one year with `shape`, to look at what `year_in` makes of it.
+/// `year_in` takes a rule's bounds from the rule, so `dates` is for transitions.
+pub(super) fn one_year(
+    shape: Shape,
+    dates: (Date, Date),
+    periods: u32,
+    week_start: Weekday,
+) -> Timeline {
+    Timeline {
+        week_start,
+        segments: vec![Segment {
+            source: Source::TopLevel,
+            first: Key(0),
+            last: Key(0),
+            start: dates.0,
+            end: dates.1,
+            shape,
+            totals: Totals {
+                quarters: vec![0, periods],
+                weeks: vec![0],
+            },
+        }],
+    }
+}
+
+fn one_year_of_rule(rule: Structure, first_rule_key: i32, week_start: Weekday) -> Timeline {
+    let shape = Shape::Rule {
+        rule,
+        first_rule_key,
+    };
+    one_year(shape, (Date::MIN, Date::MIN), 12, week_start)
+}
+
+#[kani::proof]
+fn year_in_gives_a_fixed_date_year_its_fiscal_months() {
+    let (month, day, short_month) = any_fixed_start();
+    let y = any_year();
+    let rule = Structure::FixedDate(FixedDate {
+        month,
+        day,
+        short_month,
+        quarters: Vec::new(),
+        special_periods: 0,
+    });
+    let timeline = one_year_of_rule(rule, y, Weekday::Monday);
+    let fy = timeline.year_in(0, Key(0));
+    let Division::Months {
+        first,
+        day: d,
+        short_month: s,
+    } = fy.division
+    else {
+        panic!("not fiscal months");
+    };
+    assert!(d == day && s == short_month);
+    assert!(fy.start == month_start(d, s, first));
+    assert!(fy.end == month_start(d, s, first + 12));
+}
+
+// Runs of weeks. The year is `7 * total` days, or 7 more with an extra week,
+// which a week-based year has exactly when it is 371 days long: it has 364 or
+// 371 days, and its periods have 52 weeks. A `week_pattern` transition has
+// whole weeks and no extra one.
+
+fn check_week_pattern(check: impl Fn(&FiscalYear<'_>)) {
+    let (totals, n) = any_running_totals(MAX_WEEKS);
+    let has_extra: bool = kani::any();
+    let start = any_day();
+    let end = start.add(7 * (totals[n] + u32::from(has_extra)) as i32);
+    kani::assume(Date::MIN <= start && end <= Date::MAX);
+    let division = Division::Weeks {
+        week_totals: &totals[..=n],
+        extra_period: Some(kani::any_where(|k| (1..=n as u32).contains(k))),
+        has_extra,
+    };
+    check(&year_of_periods((start, end), &[0, n as u32], division));
+}
+
+#[kani::proof]
+#[kani::unwind(15)]
+fn week_pattern_periods_tile_the_year() {
+    check_week_pattern(check_periods_tile);
+}
+
+#[kani::proof]
+#[kani::unwind(15)]
+fn period_of_is_the_only_week_pattern_period_that_contains_the_date() {
+    check_week_pattern(check_period_of);
+}
+
+#[kani::proof]
+fn year_in_gives_a_371_day_week_based_year_its_extra_week() {
+    let extra: u32 = kani::any();
+    let rule = Structure::WeekBased(WeekBased {
+        edge: any_edge(),
+        month: any_month(),
+        day: any_anchor_day(),
+        rule: any_rule(),
+        periods: Vec::new(),
+        quarters: Vec::new(),
+        extra_period: extra,
+        special_periods: 0,
+    });
+    let timeline = one_year_of_rule(rule, any_year(), any_weekday());
+    let fy = timeline.year_in(0, Key(0));
+    let Division::Weeks {
+        extra_period,
+        has_extra,
+        ..
+    } = fy.division
+    else {
+        panic!("not runs of weeks");
+    };
+    assert!(extra_period == Some(extra));
+    assert!(has_extra == (fy.start.days_until(fy.end) == 371));
+}
+
+// Stub years. Validation (`STUB_OUT_OF_BOUNDS`) checks in every supported year
+// that period 1, which ends where the anchor says, and the last period, which
+// starts at the end of the whole weeks after that, are not empty.
+
+fn check_stub(check: impl Fn(&FiscalYear<'_>)) {
+    let (totals, n) = any_running_totals(MAX_WEEKS);
+    kani::assume(n >= 2);
+    let (start, end) = any_year_dates();
+    let grid = any_day();
+    kani::assume(start < grid.add(7 * totals[1] as i32));
+    kani::assume(grid.add(7 * totals[n - 1] as i32) < end);
+    let division = Division::Stub {
+        week_totals: &totals[..=n],
+        grid,
+    };
+    check(&year_of_periods((start, end), &[0, n as u32], division));
+}
+
+#[kani::proof]
+#[kani::unwind(15)]
+fn stub_year_periods_tile_the_year() {
+    check_stub(check_periods_tile);
+}
+
+#[kani::proof]
+#[kani::unwind(15)]
+fn period_of_is_the_only_stub_year_period_that_contains_the_date() {
+    check_stub(check_period_of);
+}
+
+// `stub_errors` checks this year and this anchor.
+#[kani::proof]
+fn year_in_ends_the_first_stub_period_at_the_anchor() {
+    let (month, day, short_month) = any_fixed_start();
+    let (y, week_start) = (any_year(), any_weekday());
+    let weeks: u32 = kani::any_where(|n| (1..=52).contains(n));
+    let (anchor_month, anchor_day, anchor_rule) = (any_month(), any_anchor_day(), any_rule());
+    let stub = || StubYear {
+        month,
+        day,
+        short_month,
+        anchor_month,
+        anchor_day,
+        anchor_rule,
+        periods: vec![weeks],
+        quarters: Vec::new(),
+        special_periods: 0,
+    };
+    let timeline = one_year_of_rule(Structure::Stub(stub()), y, week_start);
+    let fy = timeline.year_in(0, Key(0));
+    let Division::Stub { grid, .. } = fy.division else {
+        panic!("not a stub year");
+    };
+    assert!((fy.start, fy.end) == fixed_bounds(month, day, short_month, y));
+    assert!(grid.add(7 * weeks as i32) == stub_anchor(&stub(), week_start, fy.start).add(1));
+}
+
+// Anchored periods. Validation (`RULE_CONFLICT`) checks in every supported year
+// that the period starts increase and that the last period ends with the year.
+
+fn check_anchored(check: impl Fn(&FiscalYear<'_>)) {
+    let starts: [Date; MAX_ANCHORED + 1] = core::array::from_fn(|_| any_day());
+    let n: usize = kani::any_where(|n| (1..=MAX_ANCHORED).contains(n));
+    for i in 1..=MAX_ANCHORED {
+        kani::assume(i > n || starts[i - 1] < starts[i]);
+    }
+    let division = Division::Anchored { starts };
+    check(&year_of_periods(
+        (starts[0], starts[n]),
+        &[0, n as u32],
+        division,
+    ));
+}
+
+#[kani::proof]
+#[kani::unwind(15)]
+fn anchored_periods_tile_the_year() {
+    check_anchored(check_periods_tile);
+}
+
+#[kani::proof]
+#[kani::unwind(15)]
+fn period_of_is_the_only_anchored_period_that_contains_the_date() {
+    check_anchored(check_period_of);
+}
+
+// The other starts are those that `conflict_errors` checks: both call
+// `anchored_starts` with the year's first day.
+#[kani::proof]
+#[kani::unwind(14)]
+fn year_in_starts_the_first_anchored_period_with_the_year() {
+    let rule = Structure::Anchored(AnchoredYear {
+        edge: any_edge(),
+        month: any_month(),
+        day: any_anchor_day(),
+        rule: any_rule(),
+        months: Vec::from(core::array::from_fn::<u32, MAX_ANCHORED, _>(|_| {
+            any_month()
+        })),
+        anchor_day: any_anchor_day(),
+        anchor_rule: any_rule(),
+        quarters: Vec::new(),
+        special_periods: 0,
+    });
+    let timeline = one_year_of_rule(rule, any_year(), any_weekday());
+    let fy = timeline.year_in(0, Key(0));
+    let Division::Anchored { starts } = fy.division else {
+        panic!("not anchored periods");
+    };
+    assert!(starts[0] == fy.start);
+}
+
+// Quarters are runs of periods, so they need no dates. `running_totals` gives
+// the totals that the proofs above and this one start from.
+
+#[kani::proof]
+#[kani::unwind(15)]
+fn quarters_tile_the_periods_and_quarter_of_period_is_the_only_one_that_contains_it() {
+    let (totals, quarters) = any_running_totals(MAX_WEEKS);
+    let fy = year_of_periods(
+        (Date::MIN, Date::MAX),
+        &totals[..=quarters],
+        Division::Table { starts: &[] },
+    );
+    let (n, last) = (fy.count(Level::Period), fy.count(Level::Quarter));
+    let q: u32 = kani::any_where(|q| (1..=last).contains(q));
+    let (first_period, last_period) = fy.quarter_periods(q);
+    assert!(first_period <= last_period);
+    if q == 1 {
+        assert!(first_period == 1);
+    } else {
+        assert!(first_period == fy.quarter_periods(q - 1).1 + 1);
+    }
+    if q == last {
+        assert!(last_period == n);
+    }
+    let k: u32 = kani::any_where(|k| (1..=n).contains(k));
+    let found = fy.quarter_of_period(k);
+    assert!(1 <= found && found <= last);
+    assert!((first_period <= k && k <= last_period) == (q == found));
+}
+
+#[kani::proof]
+#[kani::unwind(15)]
+fn running_totals_are_the_sums_of_the_first_sizes() {
+    let sizes: [u32; 13] = core::array::from_fn(|_| kani::any_where(|n| *n <= MAX_WEEKS));
+    let n: usize = kani::any_where(|n| (1..=13).contains(n));
+    let totals = running_totals(&sizes[..n]);
+    assert!(totals.len() == n + 1 && totals[0] == 0);
+    let k: usize = kani::any_where(|k| (1..=n).contains(k));
+    assert!(totals[k] == totals[k - 1] + sizes[k - 1]);
+}

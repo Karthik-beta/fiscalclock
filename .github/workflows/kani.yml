@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: The fiscalclock contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Kani (https://model-checking.github.io/kani/) proves the harnesses in
-# crates/core/src/date/proofs.rs (ADR-0040) and crates/core/src/timeline/proofs.rs
-# (ADR-0054).
+# Kani (https://model-checking.github.io/kani/) proves the harnesses in the
+# *proofs.rs files of crates/core/src/date (ADR-0040) and
+# crates/core/src/timeline (ADR-0054), one job for each file.
 # The harnesses marked should_panic are negative controls: they pass only if Kani
 # finds the failure they contain. kani-controls.yml breaks the code under each
 # proof. ASSURANCE.md lists what is proved.
@@ -26,6 +26,13 @@ permissions: {}
 jobs:
   kani:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        proofs:
+          - date::proofs
+          - timeline::proofs
+          - timeline::period_proofs
     timeout-minutes: 360
     permissions:
       contents: read
@@ -45,4 +52,4 @@ jobs:
           cargo install kani-verifier --version "$KANI_VERSION" --locked
           cargo kani setup
       - name: Prove every harness
-        run: cargo kani -p fiscalclock -j --output-format=terse -Z unstable-options --harness-timeout 15m
+        run: cargo kani -p fiscalclock --harness ${{ matrix.proofs }}:: -j --output-format=terse -Z unstable-options --harness-timeout 15m

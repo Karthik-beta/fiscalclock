@@ -10,7 +10,8 @@ does not count. Every proof needs at least one control.
 Standard library only. ``python -I scripts/kani_controls.py`` runs every control
 and needs Kani, so it runs in ``.github/workflows/kani-controls.yml``; it edits
 the source files and restores them. ``--check`` runs no proof: it checks that
-every proof has a control and that every edit still fits the code.
+every proof has a control, that every edit still fits the code and that
+``kani.yml`` runs every module of proofs.
 """
 
 import re
@@ -19,7 +20,9 @@ import sys
 import time
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parents[1] / "crates" / "core" / "src"
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "crates" / "core" / "src"
+WORKFLOW = ROOT / ".github" / "workflows" / "kani.yml"
 
 # (proof, file, code, the same code with a mistake)
 CONTROLS = [
@@ -83,6 +86,50 @@ CONTROLS = [
     # The last day of each week is in the next one.
     ("timeline::proofs::week_of_is_the_only_week_that_contains_the_date", "timeline.rs",
      "self.origin.days_until(date) / 7", "(self.origin.days_until(date) + 1) / 7"),
+    # Every month starts a day late.
+    ("timeline::period_proofs::fiscal_months_tile_the_year", "timeline.rs",
+     "(at(k - 1), end)", "(at(k - 1).add(1), end)"),
+    # The first day of each month is in the one before.
+    ("timeline::period_proofs::period_of_is_the_fiscal_month_that_contains_the_date", "timeline.rs",
+     "if date >= month_start(day, short_month, first + m)",
+     "if date > month_start(day, short_month, first + m)"),
+    # The months are those of the next year.
+    ("timeline::period_proofs::year_in_gives_a_fixed_date_year_its_fiscal_months", "timeline.rs",
+     "first: month_index(y, f.month)", "first: month_index(y + 1, f.month)"),
+    # The extra week comes after the period that should hold it.
+    ("timeline::period_proofs::week_pattern_periods_tile_the_year", "timeline.rs",
+     "is_some_and(|e| e <= k)", "is_some_and(|e| e < k)"),
+    ("timeline::period_proofs::period_of_is_the_only_week_pattern_period_that_contains_the_date", "timeline.rs",
+     "self.weeks_through(mid) > week", "self.weeks_through(mid) >= week"),
+    # No year has an extra week.
+    ("timeline::period_proofs::year_in_gives_a_371_day_week_based_year_its_extra_week", "timeline.rs",
+     "has_extra: start.days_until(end) == 371", "has_extra: start.days_until(end) > 371"),
+    # The last period keeps its nominal length.
+    ("timeline::period_proofs::stub_year_periods_tile_the_year", "timeline.rs",
+     "if k == n { self.end }", "if k > n { self.end }"),
+    ("timeline::period_proofs::period_of_is_the_only_stub_year_period_that_contains_the_date", "timeline.rs",
+     "grid.add(7 * w as i32) <= date", "grid.add(7 * w as i32) < date"),
+    ("timeline::period_proofs::year_in_ends_the_first_stub_period_at_the_anchor", "timeline.rs",
+     "start).add(1 - weeks)", "start).add(-weeks)"),
+    # Each period ends a day early.
+    ("timeline::period_proofs::anchored_periods_tile_the_year", "timeline.rs",
+     "Division::Anchored { starts } => (starts[k as usize - 1], starts[k as usize])",
+     "Division::Anchored { starts } => (starts[k as usize - 1], starts[k as usize].add(-1))"),
+    ("timeline::period_proofs::period_of_is_the_only_anchored_period_that_contains_the_date", "timeline.rs",
+     "Division::Anchored { starts } => {\n                starts[..periods as usize].partition_point(|&d| d <= date)",
+     "Division::Anchored { starts } => {\n                starts[..periods as usize].partition_point(|&d| d < date)"),
+    ("timeline::period_proofs::year_in_starts_the_first_anchored_period_with_the_year", "timeline.rs",
+     "let mut out = [start; MAX_ANCHORED + 1]", "let mut out = [start.add(1); MAX_ANCHORED + 1]"),
+    # Each quarter starts with the last period of the one before.
+    ("timeline::period_proofs::quarters_tile_the_periods_and_quarter_of_period_is_the_only_one_that_contains_it", "timeline.rs",
+     "(self.quarter_totals[q - 1] + 1, self.quarter_totals[q])",
+     "(self.quarter_totals[q - 1], self.quarter_totals[q])"),
+    # The last period of each quarter is in the next one.
+    ("timeline::period_proofs::quarters_tile_the_periods_and_quarter_of_period_is_the_only_one_that_contains_it", "timeline.rs",
+     "partition_point(|&total| total < k)", "partition_point(|&total| total <= k)"),
+    # Each total leaves out its own size.
+    ("timeline::period_proofs::running_totals_are_the_sums_of_the_first_sizes", "timeline.rs",
+     "*total += n;\n            Some(*total)", "*total += n;\n            Some(*total - n)"),
 ]
 
 PROOF = re.compile(r"#\[kani::proof\]\n((?:[ \t]*#\[[^\n]*\]\n)*)[ \t]*fn (\w+)")
@@ -112,13 +159,16 @@ def self_test():
 def check():
     """What is wrong with the table above, as messages."""
     proofs = set()
-    for path in SRC.rglob("proofs.rs"):
+    for path in SRC.rglob("*proofs.rs"):
         module = "::".join(path.relative_to(SRC).with_suffix("").parts)
         proofs |= {f"{module}::{name}" for attributes, name in PROOF.findall(path.read_text(encoding="utf-8"))
                    if "should_panic" not in attributes}
     controlled = {proof for proof, *_ in CONTROLS}
     problems = [f"{proof} has no control" for proof in sorted(proofs - controlled)]
     problems += [f"{proof} does not exist" for proof in sorted(controlled - proofs)]
+    kani = WORKFLOW.read_text(encoding="utf-8")
+    problems += [f"kani.yml does not run {module}" for module in sorted({proof.rpartition("::")[0] for proof in proofs})
+                 if f"- {module}\n" not in kani]
     for proof, file, code, _ in CONTROLS:
         found = (SRC / file).read_text(encoding="utf-8").count(code)
         if found != 1:
