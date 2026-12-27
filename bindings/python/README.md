@@ -107,6 +107,22 @@ print(call_json(json.dumps(definition), "format", args))
 # {"label":"Q4 FY2023","scheme":"fy"}
 ```
 
+## pandas
+
+`pip install "fiscalclock[pandas]"` adds a `fiscalclock` accessor to pandas Series. It is registered when you import `fiscalclock.pandas`; `import fiscalclock` alone never imports pandas. The calendar is passed on each use:
+
+```python
+import pandas as pd
+import fiscalclock.pandas
+
+sales = pd.DataFrame({"sold_on": pd.to_datetime(["2023-01-29", "2024-02-03", None])})
+rows = sales["sold_on"].fiscalclock.dimension(cal)
+```
+
+`rows` has the columns of `dimension` (`fiscal_year`, `quarter`, `period`, `week`, the label columns and so on) on the Series' index, so `sales.join(rows[["fiscal_year", "quarter"]])` adds them. Numbers are `Int64`, flags `boolean`, and dates and labels `string`; a missing date gives a row of `<NA>`.
+
+A `datetime64` value is read as the date it shows. A value with a time zone or a time of day raises `TIMESTAMP_REJECTED`: convert it to the date you mean first. A column of `datetime.date` objects also works. The dates in one Series must lie within 146,097 days (400 years) of each other, the limit of one `dimension` call. Type checkers cannot see the accessor, so typed code can write `fiscalclock.pandas.FiscalAccessor(series).dimension(cal)`.
+
 ## Coming from fiscalyear
 
 `fiscalclock.compat.fiscalyear` has the classes of the [fiscalyear](https://github.com/adamjstewart/fiscalyear) package, computed by fiscalclock. There is no global setup: you make a calendar and use its classes.
