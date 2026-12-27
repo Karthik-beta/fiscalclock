@@ -154,6 +154,72 @@ public sealed record InferResult(IReadOnlyList<InferCandidate> Candidates);
 /// <summary>One period an ambiguous label could denote.</summary>
 public sealed record Candidate(Period Period, string Scheme, Level Level);
 
+/// <summary>Which day the <c>End</c> of every row of <see cref="FiscalCalendar.Check"/> is.</summary>
+public enum CheckEnds
+{
+    /// <summary>The period's last day.</summary>
+    Inclusive,
+
+    /// <summary>The day after the period's last day.</summary>
+    Exclusive,
+}
+
+/// <summary>One row of a dataset: a period, named by a label or by its coordinates, and the bounds the dataset gives it.</summary>
+public sealed record CheckRow
+{
+    /// <summary>A row that names its period by a label.</summary>
+    public CheckRow(string label, DateLike start, DateLike end) => (Label, Start, End) = (label, start, end);
+
+    /// <summary>A row that names its period by its coordinates.</summary>
+    public CheckRow(PeriodRef period, DateLike start, DateLike end) => (Period, Start, End) = (period, start, end);
+
+    /// <summary>The label, or null for a row with coordinates.</summary>
+    public string? Label { get; }
+
+    /// <summary>The coordinates, or null for a row with a label.</summary>
+    public PeriodRef? Period { get; }
+
+    /// <summary>The first day in the dataset.</summary>
+    public DateLike Start { get; }
+
+    /// <summary>The end in the dataset: the last day or the day after it, as <see cref="CheckEnds"/> says.</summary>
+    public DateLike End { get; }
+}
+
+/// <summary>What <see cref="FiscalCalendar.Check"/> found for one row.</summary>
+[JsonConverter(typeof(CheckStatusConverter))]
+public enum CheckStatus
+{
+    /// <summary>Both bounds are the period's.</summary>
+    Match,
+
+    /// <summary>One or both bounds differ from the period's.</summary>
+    Mismatch,
+
+    /// <summary>The label or coordinates denote no period.</summary>
+    Unknown,
+
+    /// <summary>The label denotes more than one period.</summary>
+    Ambiguous,
+}
+
+/// <summary>The result of <see cref="FiscalCalendar.Check"/> for one row.</summary>
+/// <param name="Status">Whether the bounds match, or why they could not be compared.</param>
+/// <param name="Period">The period the row names, with the expected bounds; null when unknown or ambiguous.</param>
+/// <param name="Code">Why the row names no single period; null for a match or mismatch.</param>
+/// <param name="Candidates">Every period an ambiguous label could denote; otherwise empty.</param>
+public sealed record CheckRowResult(
+    CheckStatus Status,
+    Period? Period,
+    ErrorCode? Code,
+    IReadOnlyList<Candidate> Candidates);
+
+/// <summary>The number of rows with each status.</summary>
+public sealed record CheckCounts(int Match, int Mismatch, int Unknown, int Ambiguous);
+
+/// <summary>One result per row, in the order of the rows, and the number of rows with each status.</summary>
+public sealed record CheckResult(IReadOnlyList<CheckRowResult> Rows, CheckCounts Counts);
+
 /// <summary>One fiscal year in which an <c>anchored</c> subdivision's rules conflict.</summary>
 /// <param name="Start">The first day of the fiscal year.</param>
 /// <param name="EndExclusive">The day after its last day.</param>

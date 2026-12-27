@@ -69,6 +69,23 @@ FiscalCalendar cal = new(Definition);
         IReadOnlyList<Period> quarters = cal.Trailing(Level.Quarter, "2024-02-04", 2);
         Equal("2023/4 2024/1", string.Join(' ', quarters.Select(q => $"{q.Year}/{q.Index}")));
     }),
+    ("check", () =>
+    {
+        DateOnly start = new(2023, 1, 29);
+        CheckRow good = new("FY2023", start, "2024-02-03");
+        CheckRow[] rows = [good, new(cal.Period(Level.Quarter, 2023, 4), "2023-10-29", "2024-02-02"), new("nope", start, "2024-02-03")];
+        CheckResult result = cal.Check(rows, CheckEnds.Inclusive);
+        Equal("Match Mismatch Unknown", string.Join(' ', result.Rows.Select(row => row.Status)));
+        Equal(new DateOnly(2024, 2, 3), result.Rows[1].Period!.LastDay);
+        Equal(ErrorCode.LabelNotRecognised, result.Rows[2].Code!.Value);
+        Equal(new CheckCounts(1, 1, 1, 0), result.Counts);
+        Equal(1, cal.Check([good], CheckEnds.Exclusive).Counts.Mismatch);
+        Throws(ErrorCode.InvalidArgument, "ends", () => cal.Check([good], (CheckEnds)9));
+        Throws(ErrorCode.InvalidArgument, "rows", () => cal.Check(null!, CheckEnds.Inclusive));
+        Throws(ErrorCode.InvalidArgument, "rows[1]", () => cal.Check([good, null!], CheckEnds.Inclusive));
+        Throws(ErrorCode.InvalidDate, "rows[1].end", () => cal.Check([good, new("FY2023", start, "2024-02-30")], CheckEnds.Inclusive));
+        Throws(ErrorCode.InvalidArgument, "rows[0].end", () => cal.Check([new("FY2023", start, default)], CheckEnds.Inclusive));
+    }),
     ("dimension", () =>
     {
         IReadOnlyList<DimensionRow> rows = cal.Dimension(new DateOnly(2024, 2, 3), "2024-02-05");
@@ -95,6 +112,9 @@ FiscalCalendar cal = new(Definition);
         Same(cal.CallJson("parent", Q4), cal.Parent(new(Level.Quarter, 2023, 4)));
         Same(cal.CallJson("to_date", """{"level":"week","date":"2024-02-03"}"""), cal.ToDate(Level.Week, "2024-02-03"));
         Same(cal.CallJson("dimension", Days), cal.Dimension("2024-02-03", "2024-02-05"));
+        Same(
+            cal.CallJson("check", """{"ends":"exclusive","rows":[{"label":"FY2023","start":"2023-01-29","end":"2024-02-04"},{"level":"year","year":20230,"start":"2023-01-29","end":"2024-02-04"}]}"""),
+            cal.Check([new("FY2023", "2023-01-29", "2024-02-04"), new(new PeriodRef(Level.Year, 20230), "2023-01-29", "2024-02-04")], CheckEnds.Exclusive));
         Same(cal.CallJson("explain", Date), cal.Explain("2024-02-03"));
         Same(cal.CallJson("describe", "{}"), cal.Describe());
         Same(FiscalCalendar.InferJson("""{"year_ends":["2023-01-28"]}"""), FiscalCalendar.Infer(["2023-01-28"]));
@@ -122,6 +142,8 @@ FiscalCalendar cal = new(Definition);
             "\"schemes\": {", "\"schemes\": {\"by_end\": {\"year_number\": \"end\", \"templates\": {\"year\": \"FY{yyyy}\"}}, "));
         FiscalclockException error = Throws(ErrorCode.AmbiguousLabel, "label", () => twoSchemes.Parse("FY2024"));
         Equal("by_end fy", string.Join(' ', error.Details!.Candidates!.Select(candidate => candidate.Scheme).Order()));
+        CheckRowResult row = twoSchemes.Check([new("FY2024", "2024-02-04", "2025-02-01")], CheckEnds.Inclusive).Rows[0];
+        Equal((CheckStatus.Ambiguous, 2), (row.Status, row.Candidates.Count));
         Equal(true, error.Message.StartsWith("AMBIGUOUS_LABEL at label: ", StringComparison.Ordinal));
     }),
     ("wrong arguments are errors from the core", () =>

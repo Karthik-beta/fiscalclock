@@ -75,6 +75,7 @@ string label = cal.Format(here.Quarter); // "Q4 FY2023"
 | `Overlapping(level, start, endExclusive)` | The `Period`s at `level` that share a day with the range. |
 | `ToDate(level, date)` | The `Period` containing a date, and its days up to and including that date. |
 | `Trailing(level, date, n)` | The `n` `Period`s ending with the one that contains a date, oldest first. |
+| `Check(rows, ends)` | Whether each `CheckRow`'s start and end are those of the period it names, by a label or a `PeriodRef`, and the number of rows with each status. `ends` is `CheckEnds.Inclusive` or `CheckEnds.Exclusive` and has no default. |
 | `Explain(date)` | The rules applied to locate a date, step by step. |
 | `Describe()` | The whole definition as one paragraph of English, for a person to confirm. |
 | `CalendarId`, `CanonicalJson` | The definition's identity and canonical form, computed on each read. |

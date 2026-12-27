@@ -123,6 +123,13 @@ public sealed class FiscalCalendar
     public IReadOnlyList<Period> Trailing(Level level, DateLike date, int n) =>
         Call("trailing", new() { ["level"] = Name(level), ["date"] = date.Text, ["n"] = n }, ApiJson.Default.PeriodArray);
 
+    /// <summary>
+    /// Compares the start and end of each row with the period the row names. <paramref name="ends"/> says which day a row's
+    /// end is, and has no default. A label that denotes no period, or several, is a result and does not throw.
+    /// </summary>
+    public CheckResult Check(IEnumerable<CheckRow> rows, CheckEnds ends) =>
+        Call("check", new() { ["ends"] = Name(ends), ["rows"] = Rows(rows) }, ApiJson.Default.CheckResult);
+
     /// <summary>The rules applied to locate a date, step by step.</summary>
     public Explanation Explain(DateLike date) =>
         Call("explain", new() { ["date"] = date.Text }, ApiJson.Default.Explanation);
@@ -141,7 +148,7 @@ public sealed class FiscalCalendar
             : JsonSerializer.Deserialize(json, type)!;
 
     // A value outside the enum becomes its number, which the core rejects at the argument's path.
-    private static string Name(Level level) => level.ToString().ToLowerInvariant();
+    private static string Name(Enum value) => value.ToString().ToLowerInvariant();
 
     private static JsonObject? Coordinates(PeriodRef? period) => period is null
         ? null
@@ -152,4 +159,21 @@ public sealed class FiscalCalendar
 
     private static JsonArray? Dates(IEnumerable<DateLike>? dates) =>
         dates is null ? null : new JsonArray([.. dates.Select(date => (JsonNode?)date.Text)]);
+
+    // A null row stays null, and the core reports it at its place in "rows".
+    private static JsonArray? Rows(IEnumerable<CheckRow>? rows) =>
+        rows is null ? null : new JsonArray([.. rows.Select(row => (JsonNode?)Row(row))]);
+
+    private static JsonObject? Row(CheckRow? row)
+    {
+        if (row is null)
+        {
+            return null;
+        }
+        JsonObject args = Coordinates(row.Period) ?? new();
+        args["label"] = row.Label;
+        args["start"] = row.Start.Text;
+        args["end"] = row.End.Text;
+        return args;
+    }
 }

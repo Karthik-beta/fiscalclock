@@ -15,6 +15,7 @@ namespace Fiscalclock;
 [JsonSerializable(typeof(ToDate))]
 [JsonSerializable(typeof(FormatResult))]
 [JsonSerializable(typeof(DimensionRow[]))]
+[JsonSerializable(typeof(CheckResult))]
 [JsonSerializable(typeof(Explanation))]
 [JsonSerializable(typeof(Description))]
 [JsonSerializable(typeof(InferResult))]
@@ -31,6 +32,8 @@ internal sealed partial class ApiJson : JsonSerializerContext
 internal sealed record FormatResult(string Label, string Scheme);
 
 internal sealed class LevelConverter() : JsonStringEnumConverter<Level>(JsonNamingPolicy.SnakeCaseLower);
+
+internal sealed class CheckStatusConverter() : JsonStringEnumConverter<CheckStatus>(JsonNamingPolicy.SnakeCaseLower);
 
 internal sealed class ErrorCodeConverter() : JsonStringEnumConverter<ErrorCode>(JsonNamingPolicy.SnakeCaseUpper);
 
