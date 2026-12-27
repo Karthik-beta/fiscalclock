@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Temporary: a deliberate slowdown must fail the comparison. Removed before review.
+name: bench-demo
+
+on:
+  push:
+    branches: [ci/bench-threshold]
+
+permissions:
+  contents: read
+
+jobs:
+  slowdown:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: An unchanged build passes and a slowed one fails
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          build() { cargo build --release --locked -p fiscalclock-bench && cp target/release/fiscalclock-bench "$RUNNER_TEMP/$1"; }
+          build base
+          sed -i 's/black_box(cal.call_json(black_box(op), black_box(args)));/&\n                &/' bench/src/main.rs
+          git diff --stat --exit-code && exit 1
+          build slow
+          for round in 1 2 3; do
+            "$RUNNER_TEMP/base" >> base.txt
+            "$RUNNER_TEMP/base" >> same.txt
+            "$RUNNER_TEMP/slow" >> slow.txt
+          done
+          python3 -I scripts/check_bench.py base.txt same.txt
+          if python3 -I scripts/check_bench.py base.txt slow.txt; then
+            echo "the slowdown passed"; exit 1
+          fi
