@@ -8,6 +8,12 @@ use std::sync::OnceLock;
 use libfuzzer_sys::arbitrary::Unstructured;
 use serde_json::{Map, Value};
 
+// The Python binding's own files. That crate needs Python to link, and these do not.
+#[path = "../../bindings/python/src/arrow.rs"]
+pub mod arrow;
+#[path = "../../bindings/python/src/arrow_producer.rs"]
+pub mod arrow_producer;
+
 /// Every `definition` object in `conformance/vectors/`, read once per process.
 pub fn definitions() -> &'static [Value] {
     static DEFS: OnceLock<Vec<Value>> = OnceLock::new();

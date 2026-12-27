@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Miri (https://github.com/rust-lang/miri) runs the tests of the Python
+# binding's `unsafe` code that reads and writes Arrow data (ADR-0057), and fails
+# on undefined behaviour, a double free or a leak. It runs no Python, so it does
+# not cover capsule.rs, nor how pyarrow or Polars use the structs; the tests in
+# bindings/python/tests/arrow/ do, without a memory checker.
+name: miri
+
+on:
+  pull_request:
+    paths:
+      - "bindings/python/src/arrow*.rs"
+      - ".github/workflows/miri.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: miri-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  miri:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      # The same nightly as FUZZ_NIGHTLY in ci.yml.
+      MIRI_NIGHTLY: nightly-2026-11-01
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install nightly Rust with Miri
+        run: rustup toolchain install "$MIRI_NIGHTLY" --profile minimal --no-self-update --component miri,rust-src
+      - name: Run the tests under Miri
+        run: cargo +"$MIRI_NIGHTLY" miri test -p fiscalclock-python --lib --locked

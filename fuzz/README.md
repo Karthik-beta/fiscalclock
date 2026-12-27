@@ -1,6 +1,6 @@
 # Fuzzing
 
-Coverage-guided fuzz targets for the definition parser, the label parser, the `parent`, `dimension` and `describe` operations, `infer`, the command line of the CLI and the MCP server, run with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and libFuzzer. Gate D on the [Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap#phase-3-v03) asks for at least 24 CPU hours of fuzzing with no panic, hang or unbounded allocation; the [log](#cpu-hours-so-far) below counts them.
+Coverage-guided fuzz targets for the definition parser, the label parser, the `parent`, `dimension` and `describe` operations, `infer`, the command line of the CLI, the MCP server and the Python package's Arrow reader, run with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) and libFuzzer. Gate D on the [Roadmap](https://github.com/Karthik-beta/fiscalclock/wiki/Roadmap#phase-3-v03) asks for at least 24 CPU hours of fuzzing with no panic, hang or unbounded allocation; the [log](#cpu-hours-so-far) below counts them.
 
 This crate is not part of the repository's Cargo workspace. It builds only with nightly Rust, and its dependency `libfuzzer-sys` is a dependency of this crate alone, not of `fiscalclock`.
 
@@ -16,6 +16,7 @@ This crate is not part of the repository's Cargo workspace. It builds only with 
 | `describe` | A conformance vector's definition with up to four fields replaced, added or removed | The JSON API rule, and a valid definition has a `description`. |
 | `infer` | The input as argument text, and lists of year and quarter ends that are often a whole number of weeks apart | The JSON API rule. A result has at most 57 candidates, and the first is a valid definition. |
 | `mcp` | Any UTF-8 text, passed to the MCP server in [`crates/mcp/`](../crates/mcp/) as a message, and as the `definition` in a call of each tool that takes one | No panic; every reply is one line of JSON-RPC 2.0. A tool error meets the rule above, and structured content equals the text beside it. |
+| `arrow` | A conformance vector's definition, and an Arrow C array or stream of dates: up to four chunks, sliced and with nulls, sometimes of another type, failing at any call, or with a struct that breaks a rule of the interface. It is read by [`arrow.rs`](../bindings/python/src/arrow.rs), the `unsafe` code behind `locate_arrow`, compiled here without Python | Every row equals `locate` for its date, or the error has the expected code and path. Every input struct is released once. The exported table is read in full, also after its source is freed. AddressSanitizer reports any other memory error. A false length that a real buffer could have, and a pointer that is not valid, are not generated: no consumer can detect them. |
 
 libFuzzer itself reports a hang (`-timeout=10`, in seconds per input) and a runaway allocation (`-rss_limit_mb=2048`).
 
@@ -42,7 +43,7 @@ cargo +nightly-2026-11-01 fuzz run validate_json corpus/validate_json -- -max_to
 
 On Windows, cargo-fuzz builds with the MSVC AddressSanitizer, so the folder holding `clang_rt.asan_dynamic-x86_64.dll` (in the Visual Studio build tools, under `VC/Tools/MSVC/<version>/bin/Hostx64/x64`) must be on `PATH`; without it the target exits with `STATUS_DLL_NOT_FOUND`. `--sanitizer none` does not help on Windows: the link then fails on the `__sancov_pcs` symbols. On 24 Nov 2026, a Windows run with AddressSanitizer managed 6 to 17 inputs per second, so long runs belong on Linux.
 
-A crash, hang or out-of-memory input is saved in `artifacts/<target>/`. `cargo +nightly-2026-11-01 fuzz run <target> <file>` reproduces it. Each one becomes a regression test in `crates/core/tests/` and a fix, in the same pull request.
+A crash, hang or out-of-memory input is saved in `artifacts/<target>/`. `cargo +nightly-2026-11-01 fuzz run <target> <file>` reproduces it. Each one becomes a regression test in `crates/core/tests/` (for `arrow`, in [`arrow_producer.rs`](../bindings/python/src/arrow_producer.rs)) and a fix, in the same pull request.
 
 ## Long runs
 

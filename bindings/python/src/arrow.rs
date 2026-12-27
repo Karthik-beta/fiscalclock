@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The bulk path of `FiscalCalendar.locate_arrow` (ADR-0057): the part of the
 //! Arrow C data and stream interfaces that reads one date32 column and exports
-//! one table, passed in PyCapsules.
+//! one table. `capsule` moves the structs in and out of PyCapsules.
 //!
 //! It only converts. Every value in the result is a field of the
 //! `fiscalclock::Location` that the core returns for that date.
 //!
-//! This is the one module of the binding with `unsafe` code. The struct
-//! layouts and the ownership rules are those of
+//! It uses no Python, so that Miri (`miri.yml`) and the fuzz target
+//! `fuzz/fuzz_targets/arrow.rs`, which includes this file by its path, can run
+//! it against the producer in `arrow_producer`.
+//!
+//! The struct layouts and the ownership rules are those of
 //! <https://arrow.apache.org/docs/format/CDataInterface.html> and
 //! <https://arrow.apache.org/docs/format/CStreamInterface.html>.
 
@@ -17,48 +20,46 @@ use std::sync::Arc;
 use std::{ptr, slice};
 
 use fiscalclock::{Date, Error, ErrorCode, FiscalCalendar, Location, json};
-use pyo3::prelude::*;
-use pyo3::types::PyCapsule;
 
 #[repr(C)]
-struct ArrowSchema {
-    format: *const c_char,
-    name: *const c_char,
-    metadata: *const c_char,
-    flags: i64,
-    n_children: i64,
-    children: *mut *mut ArrowSchema,
-    dictionary: *mut ArrowSchema,
-    release: Option<unsafe extern "C" fn(*mut ArrowSchema)>,
-    private_data: *mut c_void,
+pub struct ArrowSchema {
+    pub format: *const c_char,
+    pub name: *const c_char,
+    pub metadata: *const c_char,
+    pub flags: i64,
+    pub n_children: i64,
+    pub children: *mut *mut ArrowSchema,
+    pub dictionary: *mut ArrowSchema,
+    pub release: Option<unsafe extern "C" fn(*mut ArrowSchema)>,
+    pub private_data: *mut c_void,
 }
 
 #[repr(C)]
-struct ArrowArray {
-    length: i64,
-    null_count: i64,
-    offset: i64,
-    n_buffers: i64,
-    n_children: i64,
-    buffers: *mut *const c_void,
-    children: *mut *mut ArrowArray,
-    dictionary: *mut ArrowArray,
-    release: Option<unsafe extern "C" fn(*mut ArrowArray)>,
-    private_data: *mut c_void,
+pub struct ArrowArray {
+    pub length: i64,
+    pub null_count: i64,
+    pub offset: i64,
+    pub n_buffers: i64,
+    pub n_children: i64,
+    pub buffers: *mut *const c_void,
+    pub children: *mut *mut ArrowArray,
+    pub dictionary: *mut ArrowArray,
+    pub release: Option<unsafe extern "C" fn(*mut ArrowArray)>,
+    pub private_data: *mut c_void,
 }
 
 #[repr(C)]
-struct ArrowArrayStream {
-    get_schema: Option<unsafe extern "C" fn(*mut ArrowArrayStream, *mut ArrowSchema) -> c_int>,
-    get_next: Option<unsafe extern "C" fn(*mut ArrowArrayStream, *mut ArrowArray) -> c_int>,
-    get_last_error: Option<unsafe extern "C" fn(*mut ArrowArrayStream) -> *const c_char>,
-    release: Option<unsafe extern "C" fn(*mut ArrowArrayStream)>,
-    private_data: *mut c_void,
+pub struct ArrowArrayStream {
+    pub get_schema: Option<unsafe extern "C" fn(*mut ArrowArrayStream, *mut ArrowSchema) -> c_int>,
+    pub get_next: Option<unsafe extern "C" fn(*mut ArrowArrayStream, *mut ArrowArray) -> c_int>,
+    pub get_last_error: Option<unsafe extern "C" fn(*mut ArrowArrayStream) -> *const c_char>,
+    pub release: Option<unsafe extern "C" fn(*mut ArrowArrayStream)>,
+    pub private_data: *mut c_void,
 }
 
 /// What the three structs share. A struct whose `release` is NULL is released:
 /// it owns nothing, and its other fields must not be read.
-trait CStruct: Sized {
+pub trait CStruct: Sized {
     /// The name of a PyCapsule that holds this struct.
     const CAPSULE: &'static CStr;
     fn released() -> Self;
@@ -98,14 +99,15 @@ macro_rules! c_struct {
 
 c_struct!(ArrowSchema: c"arrow_schema", ArrowArray: c"arrow_array", ArrowArrayStream: c"arrow_array_stream");
 
-/// Moves the struct out of `capsule`, which keeps a released one, or `None` if
-/// it is not a capsule of this struct or was consumed before.
-fn take<T: CStruct>(capsule: &Bound<'_, PyAny>) -> Option<T> {
-    let capsule = capsule.cast::<PyCapsule>().ok()?;
-    let ptr = capsule.pointer_checked(Some(T::CAPSULE)).ok()?;
-    // SAFETY: the PyCapsule interface reserves this name for a pointer to an
-    // initialised `T`, and allows the consumer to move the struct out.
-    let value = unsafe { ptr::replace(ptr.cast::<T>().as_ptr(), T::released()) };
+/// Moves the struct out of `ptr`, which keeps a released one, or `None` if it
+/// was moved out before.
+///
+/// # Safety
+///
+/// `ptr` points to an initialised `T` that nothing else uses during the call.
+pub unsafe fn take<T: CStruct>(ptr: *mut T) -> Option<T> {
+    // SAFETY: the caller's promise.
+    let value = unsafe { ptr::replace(ptr, T::released()) };
     (!value.is_released()).then_some(value)
 }
 
@@ -223,7 +225,8 @@ struct Batch {
     columns: Vec<Column>,
 }
 
-fn invalid(message: String, hint: &str) -> String {
+/// The errors JSON for an unsuitable `dates`.
+pub fn invalid(message: String, hint: &str) -> String {
     json::errors_json(&[Error {
         code: ErrorCode::InvalidArgument,
         path: "dates".into(),
@@ -240,40 +243,23 @@ fn malformed(what: &str) -> String {
     )
 }
 
-const ONE_COLUMN: &str =
+pub const ONE_COLUMN: &str =
     "pass one Arrow column of type date32, such as a Polars Series or a pyarrow Array";
 
-/// An exported column, moved out of its capsules.
-enum Input {
+/// An exported column. `locate` trusts what the interface requires of a
+/// producer: pointers that are valid, and buffers as long as they are said to be.
+pub enum Input {
     Array(ArrowSchema, ArrowArray),
     Stream(ArrowArrayStream),
 }
 
 impl Input {
-    /// `Ok(None)` if `dates` exports no Arrow data. An exception that `dates`
-    /// itself raises is passed on.
-    fn export(dates: &Bound<'_, PyAny>) -> PyResult<Option<Input>> {
-        if dates.hasattr("__arrow_c_stream__")? {
-            let capsule = dates.call_method0("__arrow_c_stream__")?;
-            return Ok(take(&capsule).map(Input::Stream));
-        }
-        if dates.hasattr("__arrow_c_array__")? {
-            let pair = dates.call_method0("__arrow_c_array__")?;
-            if let Ok((schema, array)) = pair.extract::<(Bound<'_, PyAny>, Bound<'_, PyAny>)>() {
-                return Ok(take(&schema)
-                    .zip(take(&array))
-                    .map(|(s, a)| Input::Array(s, a)));
-            }
-        }
-        Ok(None)
-    }
-
     /// Locates every date, one batch per chunk. The errors are the core's JSON.
-    fn locate(self, cal: &FiscalCalendar) -> Result<Vec<Batch>, String> {
+    pub fn locate(self, cal: &FiscalCalendar) -> Result<Table, String> {
         let mut stream = match self {
             Input::Array(schema, array) => {
                 check_type(&schema)?;
-                return Ok(vec![locate_chunk(cal, &array, 0)?]);
+                return Ok(Table(Arc::new(vec![locate_chunk(cal, &array, 0)?])));
             }
             Input::Stream(stream) => stream,
         };
@@ -296,7 +282,7 @@ impl Input {
                 return Err(stream_error(&mut stream, code));
             }
             if array.is_released() {
-                return Ok(batches);
+                return Ok(Table(Arc::new(batches)));
             }
             let batch = locate_chunk(cal, &array, first_row)?;
             first_row += batch.rows;
@@ -428,51 +414,23 @@ fn locate_day(cal: &FiscalCalendar, days: i32, row: usize) -> Result<Location, S
     Err(json::errors_json(&[error]))
 }
 
-/// The result of `locate_arrow`: a table that exports itself as an Arrow
-/// stream of record batches, any number of times.
-#[pyclass(frozen, module = "fiscalclock")]
-pub struct LocateColumns(Arc<Vec<Batch>>);
+/// The located dates, one batch per chunk of the input.
+pub struct Table(Arc<Vec<Batch>>);
 
-impl LocateColumns {
-    /// `Err` holds the errors JSON.
-    pub fn new(cal: &FiscalCalendar, dates: &Bound<'_, PyAny>) -> PyResult<Result<Self, String>> {
-        let Some(input) = Input::export(dates)? else {
-            return Ok(Err(invalid(
-                "dates does not export an Arrow column".into(),
-                ONE_COLUMN,
-            )));
-        };
-        // Reading the stream may run code that needs the GIL on another thread.
-        let batches = dates.py().detach(|| input.locate(cal));
-        Ok(batches.map(|b| LocateColumns(Arc::new(b))))
-    }
-}
-
-#[pymethods]
-impl LocateColumns {
-    /// Exports the table as a PyCapsule named "arrow_array_stream".
-    ///
-    /// `requested_schema` is ignored: a producer that cannot convert returns
-    /// its own schema.
-    #[pyo3(signature = (requested_schema=None))]
-    fn __arrow_c_stream__<'py>(
-        &self,
-        py: Python<'py>,
-        requested_schema: Option<&Bound<'py, PyAny>>,
-    ) -> PyResult<Bound<'py, PyCapsule>> {
-        let _ = requested_schema;
+impl Table {
+    /// Exports the table; the stream shares the buffers and may outlive it.
+    pub fn stream(&self) -> ArrowArrayStream {
         let cursor = Box::new(Cursor {
             batches: Arc::clone(&self.0),
             next: 0,
         });
-        let stream = ArrowArrayStream {
+        ArrowArrayStream {
             get_schema: Some(get_schema),
             get_next: Some(get_next),
             get_last_error: Some(get_last_error),
             release: Some(release_stream),
             private_data: Box::into_raw(cursor).cast(),
-        };
-        PyCapsule::new_with_value(py, stream, ArrowArrayStream::CAPSULE)
+        }
     }
 }
 

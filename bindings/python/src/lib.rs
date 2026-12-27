@@ -5,15 +5,20 @@
 //! It passes JSON text between Python and the Rust core;
 //! `python/fiscalclock/__init__.py` converts Python values to and from that
 //! JSON. Keeping all logic in the core is what makes every language return
-//! byte-identical results. `arrow` passes whole columns of dates instead, as
-//! Arrow data, and is the only module with `unsafe` code.
+//! byte-identical results. `arrow` and `capsule` pass whole columns of dates
+//! instead, as Arrow data, and are the only modules with `unsafe` code.
 
 #![deny(unsafe_code)]
 
 #[allow(unsafe_code)]
 mod arrow;
+#[cfg(test)]
+#[allow(unsafe_code)]
+mod arrow_producer;
+#[allow(unsafe_code)]
+mod capsule;
 
-use arrow::LocateColumns;
+use capsule::LocateColumns;
 use fiscalclock::{FiscalCalendar, json};
 use pyo3::prelude::*;
 
