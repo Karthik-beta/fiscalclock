@@ -800,7 +800,7 @@ jobs:
 
   # The Go package: go.yml builds, tests and replays it.
   go:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'go')
     uses: $/.github/workflows/go.yml
 

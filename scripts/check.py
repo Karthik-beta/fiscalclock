@@ -448,7 +448,7 @@ FIXES = {
                 "crates/ffi/src/lib.rs.",
 }
 # In these groups a step uses what the steps before it built or installed.
-IN_ORDER = {"python", "js", "c", "dotnet", "website"}
+IN_ORDER = {"python", "js", "c", "dotnet", "go", "website"}
 DOCS = {"FUZZ": "fuzz/README.md", "LEAN": "formal/README.md", "EVID": "AGENTS.md#evidence-rules",
         "FLOW": "AGENTS.md#security-scores"}
 
