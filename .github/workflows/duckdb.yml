@@ -8,7 +8,7 @@ name: duckdb
 
 on:
   pull_request:
-    paths: ["integrations/duckdb/**", "crates/core/src/**", "crates/core/Cargo.toml", ".github/workflows/duckdb.yml"]
+    paths: ["integrations/duckdb/**", "crates/core/src/**", "crates/core/Cargo.toml", "conformance/**", ".github/workflows/duckdb.yml"]
   workflow_dispatch:
 
 permissions: {}
@@ -43,11 +43,12 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --no-self-update --component rustfmt,clippy
           rustup default stable
-      - name: Formatting and Clippy
+      - name: Formatting, Clippy and unit tests
         working-directory: integrations/duckdb
         run: |
           cargo fmt --check
-          cargo clippy --locked -- -D warnings
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked --lib
       - name: Build the fiscalclock command
         run: cargo build --release --locked -p fiscalclock-cli
       # The release target DuckDB's extension CI calls. Its configure target

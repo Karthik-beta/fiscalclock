@@ -153,6 +153,10 @@ def main():
             r"<Version>([^<]+)</Version>", (ROOT / "bindings/dotnet/src/Fiscalclock.csproj").read_text(encoding="utf-8"))[1],
         "CITATION.cff": re.search(r'^version: "([^"]+)"', (ROOT / "CITATION.cff").read_text(encoding="utf-8"), re.M)[1],
     }
+    # Its own workspace, so no other check sees this lock file.
+    lock = toml("integrations/duckdb/Cargo.lock")["package"]
+    found["integrations/duckdb/Cargo.lock (fiscalclock)"] = next(
+        p["version"] for p in lock if p["name"] == "fiscalclock")
     init = (ROOT / "bindings/python/python/fiscalclock/__init__.py").read_text(encoding="utf-8")
     declared = re.search(r'^__version__ = "([^"]+)"', init, re.M)
     if not declared:

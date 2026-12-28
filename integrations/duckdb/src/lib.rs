@@ -6,6 +6,9 @@
 //! - `fiscal_period_json(definition, date)`: the period of the core's `locate`, as its JSON.
 //! - `fiscal_describe(definition)`: the text of the core's `describe`.
 //!
+//! A date argument is a `DATE`, or text, which the core reads unchanged: DuckDB's
+//! own cast to `DATE` would drop a time of day.
+//!
 //! All calendar logic is the core's. This crate converts between DuckDB's types
 //! and the core's JSON API.
 
@@ -13,7 +16,7 @@ use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use fiscalclock_core::{FIXED_COLUMNS, FiscalCalendar, json};
+use fiscalclock_core::{Error, ErrorCode, FIXED_COLUMNS, FiscalCalendar, json};
 use libduckdb_sys as ffi;
 use serde_json::{Map, Value, value::RawValue};
 
@@ -31,6 +34,53 @@ fn call(cal: &FiscalCalendar, op: &str, args: Value) -> Result<String, String> {
         return Err(out);
     }
     Ok(out)
+}
+
+/// An error that this crate raises itself, in the core's JSON.
+fn error(code: ErrorCode, path: &str, message: &str) -> String {
+    json::errors_json(&[Error {
+        code,
+        path: path.into(),
+        message: message.into(),
+        hint: None,
+        details: None,
+    }])
+}
+
+/// Whether the date argument `path`, of DuckDB type `kind`, is a `DATE` (`true`)
+/// or text for the core to read (`false`). Any other type is refused.
+fn is_date_type(kind: ffi::duckdb_type, path: &str) -> Result<bool, String> {
+    match kind {
+        ffi::DUCKDB_TYPE_DUCKDB_TYPE_DATE => Ok(true),
+        ffi::DUCKDB_TYPE_DUCKDB_TYPE_VARCHAR | ffi::DUCKDB_TYPE_DUCKDB_TYPE_STRING_LITERAL => {
+            Ok(false)
+        }
+        ffi::DUCKDB_TYPE_DUCKDB_TYPE_TIMESTAMP
+        | ffi::DUCKDB_TYPE_DUCKDB_TYPE_TIMESTAMP_S
+        | ffi::DUCKDB_TYPE_DUCKDB_TYPE_TIMESTAMP_MS
+        | ffi::DUCKDB_TYPE_DUCKDB_TYPE_TIMESTAMP_NS
+        | ffi::DUCKDB_TYPE_DUCKDB_TYPE_TIMESTAMP_TZ
+        | ffi::DUCKDB_TYPE_DUCKDB_TYPE_TIMESTAMP_TZ_NS => Err(json::timestamp_rejected(path)),
+        _ => Err(error(
+            ErrorCode::InvalidArgument,
+            path,
+            "expected a DATE or a YYYY-MM-DD string",
+        )),
+    }
+}
+
+/// Whether `value` is written with the width of a column of type `kind`.
+fn fits(value: &Value, kind: ffi::duckdb_type) -> bool {
+    match value {
+        Value::Null => true,
+        Value::Bool(_) => kind == ffi::DUCKDB_TYPE_DUCKDB_TYPE_BOOLEAN,
+        Value::Number(n) => kind == ffi::DUCKDB_TYPE_DUCKDB_TYPE_BIGINT && n.is_i64(),
+        Value::String(_) => {
+            kind == ffi::DUCKDB_TYPE_DUCKDB_TYPE_DATE
+                || kind == ffi::DUCKDB_TYPE_DUCKDB_TYPE_VARCHAR
+        }
+        _ => false,
+    }
 }
 
 fn c_string(text: &str) -> CString {
@@ -115,54 +165,107 @@ unsafe fn set_null(vector: ffi::duckdb_vector, row: usize) {
     }
 }
 
-struct Rows {
-    columns: Vec<(String, ffi::duckdb_type)>,
-    rows: Vec<Map<String, Value>>,
-}
-
-/// The argument at `index` as text; DuckDB has already cast it to its type.
-unsafe fn parameter(info: ffi::duckdb_bind_info, index: u64) -> Result<String, String> {
+/// The text of row `row` of a VARCHAR vector, read by its length, so that a NUL
+/// does not cut it short.
+unsafe fn vector_text(vector: ffi::duckdb_vector, row: usize) -> String {
+    // SAFETY: the caller gives a VARCHAR vector that holds a value at `row`, and
+    // the bytes are copied before the vector goes away.
     unsafe {
-        let mut value = ffi::duckdb_bind_get_parameter(info, index);
-        let mut text = None;
-        if !ffi::duckdb_is_null_value(value) {
-            let chars = ffi::duckdb_get_varchar(value);
-            if !chars.is_null() {
-                text = Some(CStr::from_ptr(chars).to_string_lossy().into_owned());
-                ffi::duckdb_free(chars.cast());
-            }
-        }
-        ffi::duckdb_destroy_value(&mut value);
-        text.ok_or_else(|| "fiscal_dimension arguments must not be NULL".into())
+        let mut text = *ffi::duckdb_vector_get_data(vector)
+            .cast::<ffi::duckdb_string_t>()
+            .add(row);
+        let bytes = std::slice::from_raw_parts(
+            ffi::duckdb_string_t_data(&mut text).cast::<u8>(),
+            ffi::duckdb_string_t_length(text) as usize,
+        );
+        String::from_utf8_lossy(bytes).into_owned()
     }
 }
 
-unsafe fn dimension_rows(info: ffi::duckdb_bind_info) -> Result<Rows, String> {
+/// What `bind` keeps: the calendar, the arguments of `dimension` and the columns.
+struct Bound {
+    calendar: FiscalCalendar,
+    args: Value,
+    columns: Vec<(String, ffi::duckdb_type)>,
+}
+
+/// What `init` keeps: the rows, and how many of them are already handed out.
+struct Scan {
+    rows: Vec<Map<String, Value>>,
+    next: AtomicUsize,
+}
+
+/// A VARCHAR value as text. `duckdb_get_varchar` would stop at a NUL, so the
+/// value goes through a vector, which has its length.
+unsafe fn value_text(value: ffi::duckdb_value) -> String {
+    let mut text = String::new();
+    // SAFETY: a vector of one VARCHAR row that refers to a VARCHAR value, read
+    // and destroyed here.
+    unsafe {
+        with_type(ffi::DUCKDB_TYPE_DUCKDB_TYPE_VARCHAR, |t| {
+            let mut vector = ffi::duckdb_create_vector(t, 1);
+            ffi::duckdb_vector_reference_value(vector, value);
+            text = vector_text(vector, 0);
+            ffi::duckdb_destroy_vector(&mut vector);
+        });
+    }
+    text
+}
+
+/// The argument at `index` as the text the core reads.
+unsafe fn parameter(info: ffi::duckdb_bind_info, index: u64, name: &str) -> Result<String, String> {
+    // SAFETY: `index` is below the number of declared parameters. The value is
+    // ours to destroy; its type is borrowed from it and is not.
+    unsafe {
+        let mut value = ffi::duckdb_bind_get_parameter(info, index);
+        let text = if ffi::duckdb_is_null_value(value) {
+            Err(error(ErrorCode::InvalidArgument, name, "must not be NULL"))
+        } else if index == 0 {
+            // Declared as VARCHAR.
+            Ok(value_text(value))
+        } else {
+            let kind = ffi::duckdb_get_type_id(ffi::duckdb_get_value_type(value));
+            is_date_type(kind, name).map(|is_date| {
+                if is_date {
+                    iso_date(ffi::duckdb_get_date(value))
+                } else {
+                    value_text(value)
+                }
+            })
+        };
+        ffi::duckdb_destroy_value(&mut value);
+        text
+    }
+}
+
+unsafe fn bound(info: ffi::duckdb_bind_info) -> Result<Bound, String> {
     let (definition, start, end) = unsafe {
         (
-            parameter(info, 0)?,
-            parameter(info, 1)?,
-            parameter(info, 2)?,
+            parameter(info, 0, "definition")?,
+            parameter(info, 1, "start")?,
+            parameter(info, 2, "end_exclusive")?,
         )
     };
-    let cal = calendar(&definition)?;
-    let args = serde_json::json!({"start": start, "end_exclusive": end});
-    let rows = serde_json::from_str(&call(&cal, "dimension", args)?).map_err(|e| e.to_string())?;
+    let calendar = calendar(&definition)?;
     let columns = FIXED_COLUMNS
         .iter()
         .map(|name| (*name).to_string())
-        .chain(cal.label_columns())
+        .chain(calendar.label_columns())
         .map(|name| {
             let kind = column_type(&name);
             (name, kind)
         })
         .collect();
-    Ok(Rows { columns, rows })
+    Ok(Bound {
+        calendar,
+        args: serde_json::json!({"start": start, "end_exclusive": end}),
+        columns,
+    })
 }
 
 unsafe extern "C" fn dimension_bind(info: ffi::duckdb_bind_info) {
     unsafe {
-        match dimension_rows(info) {
+        match bound(info) {
             Ok(data) => {
                 for (name, kind) in &data.columns {
                     let name = c_string(name);
@@ -171,42 +274,64 @@ unsafe extern "C" fn dimension_bind(info: ffi::duckdb_bind_info) {
                     });
                 }
                 let data = Box::into_raw(Box::new(data));
-                ffi::duckdb_bind_set_bind_data(info, data.cast(), Some(drop_box::<Rows>));
+                ffi::duckdb_bind_set_bind_data(info, data.cast(), Some(drop_box::<Bound>));
             }
             Err(e) => ffi::duckdb_bind_set_error(info, c_string(&e).as_ptr()),
         }
     }
 }
 
-/// The state is the number of rows already handed out.
+/// Computes the rows when the query runs, not when it is planned.
+// shortcut: one `dimension` call builds every row, even for `LIMIT 1`; split the
+// range if that costs too much, keeping the core's limits on the whole range.
 unsafe extern "C" fn dimension_init(info: ffi::duckdb_init_info) {
-    let next = Box::into_raw(Box::new(AtomicUsize::new(0)));
+    // SAFETY: the bind data is the `Bound` that `dimension_bind` set.
     unsafe {
-        ffi::duckdb_init_set_init_data(info, next.cast(), Some(drop_box::<AtomicUsize>));
+        let bound = &*ffi::duckdb_init_get_bind_data(info).cast::<Bound>();
+        let rows = call(&bound.calendar, "dimension", bound.args.clone())
+            .and_then(|out| serde_json::from_str(&out).map_err(|e| e.to_string()));
+        match rows {
+            Ok(rows) => {
+                let scan = Box::into_raw(Box::new(Scan {
+                    rows,
+                    next: AtomicUsize::new(0),
+                }));
+                ffi::duckdb_init_set_init_data(info, scan.cast(), Some(drop_box::<Scan>));
+            }
+            Err(e) => ffi::duckdb_init_set_error(info, c_string(&e).as_ptr()),
+        }
     }
 }
 
 unsafe fn write_rows(
-    data: &Rows,
+    columns: &[(String, ffi::duckdb_type)],
+    rows: &[Map<String, Value>],
     start: usize,
     output: ffi::duckdb_data_chunk,
 ) -> Result<(), String> {
     unsafe {
         let size = ffi::duckdb_vector_size() as usize;
-        let rows = &data.rows[start.min(data.rows.len())..];
+        let rows = &rows[start.min(rows.len())..];
         let rows = &rows[..rows.len().min(size)];
-        for (c, (name, kind)) in data.columns.iter().enumerate() {
+        for (c, (name, kind)) in columns.iter().enumerate() {
             let vector = ffi::duckdb_data_chunk_get_vector(output, c as u64);
-            // Each value goes into a vector of the type that column_type
-            // declared, at a row below the chunk's size.
+            // SAFETY: `fits` allows only a value of the declared type's width,
+            // at a row below the chunk's size.
             let values = ffi::duckdb_vector_get_data(vector);
             for (i, row) in rows.iter().enumerate() {
-                match row.get(name).unwrap_or(&Value::Null) {
+                let value = row.get(name).unwrap_or(&Value::Null);
+                if !fits(value, *kind) {
+                    let message = format!("the core's {name} does not fit the column's type");
+                    return Err(error(ErrorCode::Internal, "", &message));
+                }
+                match value {
                     Value::Null => set_null(vector, i),
                     Value::Bool(b) => values.cast::<bool>().add(i).write(*b),
                     Value::Number(n) => {
-                        let n = n.as_i64().ok_or("the core returned a non-integer")?;
-                        values.cast::<i64>().add(i).write(n);
+                        values
+                            .cast::<i64>()
+                            .add(i)
+                            .write(n.as_i64().unwrap_or_default());
                     }
                     Value::String(s) if *kind == ffi::DUCKDB_TYPE_DUCKDB_TYPE_DATE => {
                         values.cast::<ffi::duckdb_date>().add(i).write(to_date(s)?);
@@ -226,10 +351,12 @@ unsafe extern "C" fn dimension_scan(
     output: ffi::duckdb_data_chunk,
 ) {
     unsafe {
-        let data = &*ffi::duckdb_function_get_bind_data(info).cast::<Rows>();
-        let next = &*ffi::duckdb_function_get_init_data(info).cast::<AtomicUsize>();
-        let start = next.fetch_add(ffi::duckdb_vector_size() as usize, Ordering::Relaxed);
-        if let Err(e) = write_rows(data, start, output) {
+        let data = &*ffi::duckdb_function_get_bind_data(info).cast::<Bound>();
+        let scan = &*ffi::duckdb_function_get_init_data(info).cast::<Scan>();
+        let start = scan
+            .next
+            .fetch_add(ffi::duckdb_vector_size() as usize, Ordering::Relaxed);
+        if let Err(e) = write_rows(&data.columns, &scan.rows, start, output) {
             ffi::duckdb_function_set_error(info, c_string(&e).as_ptr());
         }
     }
@@ -269,14 +396,7 @@ unsafe fn write_scalar(
                 continue;
             }
             // The signature gives a VARCHAR vector of `len` rows.
-            let mut text = *ffi::duckdb_vector_get_data(definitions)
-                .cast::<ffi::duckdb_string_t>()
-                .add(i);
-            let bytes = std::slice::from_raw_parts(
-                ffi::duckdb_string_t_data(&mut text).cast::<u8>(),
-                ffi::duckdb_string_t_length(text) as usize,
-            );
-            let definition = String::from_utf8_lossy(bytes).into_owned();
+            let definition = vector_text(definitions, i);
             let cal = match &mut last {
                 Some((previous, cal)) if *previous == definition => cal,
                 _ => {
@@ -297,12 +417,22 @@ unsafe extern "C" fn period_json(
 ) {
     unsafe {
         let dates = ffi::duckdb_data_chunk_get_vector(input, 1);
+        // SAFETY: the vector is in the chunk; the new logical type is destroyed.
+        let mut logical = ffi::duckdb_vector_get_column_type(dates);
+        let kind = ffi::duckdb_get_type_id(logical);
+        ffi::duckdb_destroy_logical_type(&mut logical);
         let answer = |cal: &FiscalCalendar, row: usize| -> Result<String, String> {
-            // The signature gives a DATE vector, and the row is in the chunk.
-            let date = *ffi::duckdb_vector_get_data(dates)
-                .cast::<ffi::duckdb_date>()
-                .add(row);
-            let location = call(cal, "locate", serde_json::json!({"date": iso_date(date)}))?;
+            let date = if is_date_type(kind, "date")? {
+                // SAFETY: a DATE vector, and the row is in the chunk.
+                iso_date(
+                    *ffi::duckdb_vector_get_data(dates)
+                        .cast::<ffi::duckdb_date>()
+                        .add(row),
+                )
+            } else {
+                vector_text(dates, row)
+            };
+            let location = call(cal, "locate", serde_json::json!({"date": date}))?;
             member(&location, "period")
         };
         if let Err(e) = write_scalar(input, output, answer) {
@@ -353,11 +483,13 @@ unsafe fn register_scalar(
 }
 
 unsafe fn register(connection: ffi::duckdb_connection) -> Result<(), &'static str> {
-    use ffi::{DUCKDB_TYPE_DUCKDB_TYPE_DATE as DATE, DUCKDB_TYPE_DUCKDB_TYPE_VARCHAR as VARCHAR};
+    // A date parameter is ANY, and `is_date_type` checks what was passed: a
+    // VARCHAR, DATE or TIMESTAMP one would let DuckDB cast or refuse by itself.
+    use ffi::{DUCKDB_TYPE_DUCKDB_TYPE_ANY as ANY, DUCKDB_TYPE_DUCKDB_TYPE_VARCHAR as VARCHAR};
     unsafe {
         let mut table = ffi::duckdb_create_table_function();
         ffi::duckdb_table_function_set_name(table, c"fiscal_dimension".as_ptr());
-        for kind in [VARCHAR, DATE, DATE] {
+        for kind in [VARCHAR, ANY, ANY] {
             with_type(kind, |t| ffi::duckdb_table_function_add_parameter(table, t));
         }
         ffi::duckdb_table_function_set_bind(table, Some(dimension_bind));
@@ -369,7 +501,7 @@ unsafe fn register(connection: ffi::duckdb_connection) -> Result<(), &'static st
             return Err("could not register fiscal_dimension");
         }
 
-        let parameters = [VARCHAR, DATE];
+        let parameters = [VARCHAR, ANY];
         if !register_scalar(
             connection,
             c"fiscal_period_json",
@@ -426,5 +558,36 @@ pub unsafe extern "C" fn fiscalclock_init_c_api(
             }
             false
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_value_fits_only_a_column_of_its_width() {
+        let boolean = ffi::DUCKDB_TYPE_DUCKDB_TYPE_BOOLEAN;
+        let bigint = ffi::DUCKDB_TYPE_DUCKDB_TYPE_BIGINT;
+        let date = ffi::DUCKDB_TYPE_DUCKDB_TYPE_DATE;
+        let number = serde_json::json!(1);
+        assert!(fits(&number, bigint));
+        assert!(!fits(&number, boolean) && !fits(&number, date));
+        assert!(!fits(&serde_json::json!(1.5), bigint));
+        assert!(fits(&Value::Bool(true), boolean) && !fits(&Value::Bool(true), bigint));
+        assert!(fits(&serde_json::json!("x"), date) && !fits(&serde_json::json!("x"), bigint));
+        assert!(!fits(&serde_json::json!([]), bigint));
+        assert!(fits(&Value::Null, bigint));
+    }
+
+    #[test]
+    fn a_timestamp_type_is_rejected() {
+        for kind in [
+            ffi::DUCKDB_TYPE_DUCKDB_TYPE_TIMESTAMP,
+            ffi::DUCKDB_TYPE_DUCKDB_TYPE_TIMESTAMP_TZ,
+        ] {
+            let e = is_date_type(kind, "date").unwrap_err();
+            assert!(e.contains("TIMESTAMP_REJECTED"), "{e}");
+        }
     }
 }

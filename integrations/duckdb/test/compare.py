@@ -31,11 +31,7 @@ def quote(text):
 # What the replay must find in the stream. When the cases change, update these.
 # "some fields": the case also expects a field that no function returns; each is
 # listed below with its number of cases.
-SKIPPED = "skipped: an argument is not a YYYY-MM-DD date that a DATE parameter holds"
-EXPECTED_CASES = {
-    "dimension, every field": 50, f"dimension, {SKIPPED}": 1,
-    "locate, every field": 1829, "locate, some fields": 1782, f"locate, {SKIPPED}": 8,
-}
+EXPECTED_CASES = {"dimension, every field": 51, "locate, every field": 1837, "locate, some fields": 1782}
 EXPECTED_LEFT_OUT = {
     "quarter.has_extra_week": 774, "quarter.level": 774, "quarter.weeks": 774,
     "week.days": 774, "week.level": 774, "week.weeks": 774,
@@ -61,12 +57,14 @@ COLUMNS = {
 ARGUMENTS = {"dimension": ("start", "end_exclusive"), "locate": ("date",)}
 
 
-def is_date(text):
-    """Whether a DATE holds exactly this argument; DuckDB would read other text itself."""
+def literal(text):
+    """A DATE if it holds exactly this text, else the text, which the core reads."""
     try:
-        return date.fromisoformat(text).isoformat() == text
-    except (TypeError, ValueError):
-        return False
+        if date.fromisoformat(text).isoformat() == text:
+            return f"DATE '{text}'"
+    except ValueError:
+        pass
+    return quote(text)
 
 
 def fields(value, path=""):
@@ -83,8 +81,8 @@ def plan(case):
     args = json.loads(case["args"])
     if set(args) != set(ARGUMENTS[case["op"]]):
         return "an argument the function does not have", [], []
-    if not all(is_date(value) for value in args.values()):
-        return "an argument is not a YYYY-MM-DD date that a DATE parameter holds", [], []
+    if not all(isinstance(value, str) for value in args.values()):
+        return "an argument is not a string", [], []
     compared, left_out = [], []
     if case["op"] == "locate" and "expect_error" not in case:
         want = dict(case.get("expect", case.get("expect_subset")))
@@ -129,7 +127,7 @@ def subset(want, got):
 
 def rows(db, definition, start, end):
     """fiscal_dimension's rows as the objects of `dimension`."""
-    result = db.execute(f"SELECT * FROM fiscal_dimension({quote(definition)}, DATE '{start}', DATE '{end}')")
+    result = db.execute(f"SELECT * FROM fiscal_dimension({quote(definition)}, {literal(start)}, {literal(end)})")
     names = [column[0] for column in result.description]
     return [{n: v.isoformat() if isinstance(v, date) else v for n, v in zip(names, row)} for row in result.fetchall()]
 
@@ -142,7 +140,7 @@ def difference(db, case):
     definition, args = case["definition"], json.loads(case["args"])
 
     def period():
-        sql = f"SELECT fiscal_period_json({quote(definition)}, DATE '{args['date']}')"
+        sql = f"SELECT fiscal_period_json({quote(definition)}, {literal(args['date'])})"
         return json.loads(db.execute(sql).fetchone()[0])
 
     if "expect_error" in case:
@@ -180,7 +178,7 @@ def difference(db, case):
             return f"period: {got}"
     if compared:
         day = args["date"]
-        row = rows(db, definition, day, date.fromisoformat(day) + timedelta(days=1))[0]
+        row = rows(db, definition, day, str(date.fromisoformat(day) + timedelta(days=1)))[0]
         for name, value in compared:
             got = row[COLUMNS[name]]
             if name.endswith(".end_exclusive"):
@@ -289,7 +287,34 @@ def main(command, extension):
                               f" (VALUES ({quote(definition)}), (NULL), ({quote(definition)})) t(d)").fetchall()
             assert rows == [(False,), (True,), (False,)], (name, rows)
 
+    # DuckDB's own cast drops a time of day, so the functions must see the text.
+    assert one("SELECT CAST('2024-02-03 23:59' AS DATE)") == date(2024, 2, 3)
+
+    d, day, next_day = quote(definition), "DATE '2024-02-29'", "DATE '2024-03-01'"
+    timed, stamp = "'2024-02-29 23:59'", "TIMESTAMP '2024-02-29 23:59:00'"
+    want = one(f"SELECT fiscal_period_json({d}, {day})")
+    assert one(f"SELECT fiscal_period_json({d}, '2024-02-29')") == want
+    assert one(f"SELECT fiscal_period_json({d}, t) FROM (VALUES ('2024-02-29')) v(t)") == want
+    assert len(db.execute(f"SELECT * FROM fiscal_dimension({d}, '2024-02-29', '2024-03-01')").fetchall()) == 1
+    # Planning a query computes no rows, so only running it reports a bad range.
+    backwards = f"SELECT * FROM fiscal_dimension({d}, {next_day}, {day})"
+    db.execute(f"EXPLAIN {backwards}").fetchall()
+
     for sql, code in [
+        (backwards, "INVALID_ARGUMENT"),
+        (f"SELECT fiscal_period_json({d}, {timed})", "INVALID_DATE"),
+        (f"SELECT fiscal_period_json({d}, t) FROM (VALUES ({timed})) v(t)", "INVALID_DATE"),
+        (f"SELECT fiscal_period_json({d}, {stamp})", "TIMESTAMP_REJECTED"),
+        (f"SELECT fiscal_period_json({d}, t) FROM (VALUES ({stamp})) v(t)", "TIMESTAMP_REJECTED"),
+        (f"SELECT fiscal_period_json({d}, CAST({stamp} AS TIMESTAMP_NS))", "TIMESTAMP_REJECTED"),
+        (f"SELECT fiscal_period_json({d}, 20240229)", "INVALID_ARGUMENT"),
+        (f"SELECT * FROM fiscal_dimension({d}, {timed}, {next_day})", "INVALID_DATE"),
+        (f"SELECT * FROM fiscal_dimension({d}, {day}, {stamp})", "TIMESTAMP_REJECTED"),
+        (f"SELECT * FROM fiscal_dimension(NULL, {day}, {next_day})", "INVALID_ARGUMENT"),
+        (f"SELECT * FROM fiscal_dimension({d}, NULL, {next_day})", "INVALID_ARGUMENT"),
+        (f"SELECT * FROM fiscal_dimension({d}, {day}, NULL)", "INVALID_ARGUMENT"),
+        (f"SELECT * FROM fiscal_dimension({d} || chr(0) || 'x', {day}, {next_day})", "INVALID_JSON"),
+        (f"SELECT * FROM fiscal_dimension({d}, '2024-02-29' || chr(0), {next_day})", "INVALID_DATE"),
         ("SELECT fiscal_period_json('{}', DATE '2024-01-01')", "MISSING_FIELD"),
         ("SELECT fiscal_describe('{}')", "MISSING_FIELD"),
         ("SELECT * FROM fiscal_dimension('{}', DATE '2024-01-01', DATE '2024-02-01')", "MISSING_FIELD"),
