@@ -68,7 +68,7 @@ These apply to code comments, documentation, tests, commit messages and issue te
 2. Never change an expected result in an existing vector without a linked issue that explains why.
 3. Property tests cover tiling, nesting, round trips and, for rule-only week-based definitions, the 364/371-day and 71-in-400 properties. Do not apply the 364/371 or 400-year properties to definitions with exceptions or table years. Each property test takes its configuration from `common::proptest_config(<pull-request case count>)` in `crates/core/tests/common/mod.rs`, so that the weekly `deep-properties.yml` runs it at 100 times that count.
 4. The reference implementation in `crates/core/tests/` stays slow and obvious (day-by-day iteration). Do not optimise it or share code with the core's boundary arithmetic.
-5. Run the full check list below (`python -I scripts/check.py`) before declaring work done, and report the commands and their results.
+5. Before declaring work done, run `python -I scripts/check.py --changed` (see [below](#build-test-and-lint)), and report the commands, their results and what was left to CI.
 
 ## Security scores
 
@@ -96,32 +96,13 @@ Write an ADR before changing the definition format, the result of any operation 
 
 These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run the ones that cover your change, from the repository root, and report them with their results.
 
-`python -I scripts/check.py` runs all of them and ends with one PASS or FAIL line per command. Name groups to run only those (`python -I scripts/check.py rust python`). `--list` prints each group's commands without running them. The script lints only files that git tracks, so untracked copies such as `.claude/worktrees/` or a `.venv` are skipped. It writes each command's output to `target/check/logs/`, and builds the Python wheel in its own virtual environment, `target/check/venv`.
+**Before every push, run `python -I scripts/check.py --changed`** and fix what fails. It takes the files changed since `origin/main` (`--base` names another commit) and runs the light checks that they need, in about a minute. It lists the heavy ones (builds, tests, proofs) as `LEFT TO CI`, which is not a pass. Run those too with `--heavy`, or name a group (`--changed rust`), unless the owner of the machine keeps heavy checks in CI. `--json` prints the results as a report: each failure has a stable code, its place, the relevant log lines and the command that reproduces it.
 
-| You changed | Groups to run |
-| --- | --- |
-| `crates/core/`, `Cargo.lock` | `rust cli mcp python js c dotnet transcripts fuzz` |
-| `crates/ffi/` | `rust mcp python js c dotnet transcripts` |
-| `crates/schema/` | `rust python js evidence` |
-| `crates/mcp/` | `rust mcp python js transcripts fuzz` |
-| `cli/` | `rust cli fuzz` |
-| `fuzz/` | `fuzz` |
-| `formal/` | `docs`; the proofs run only in CI (`lean.yml`) |
-| `bench/`, `deny.toml` | `rust` |
-| `conformance/` | `rust cli mcp python js c dotnet transcripts evidence website` |
-| `bindings/python/` | `rust mcp python transcripts` |
-| `bindings/js/` | `rust mcp js transcripts` |
-| `bindings/dotnet/` | `rust dotnet transcripts docs evidence` |
-| `research/`, `scripts/` | `evidence docs workflows` |
-| `spec/`, `CHANGELOG.md`, `changelog.d/` | `docs website evidence` |
-| `website/`, `docs/examples/`, `design/tokens/generated/`, `assets/brand/` | `website` |
-| `integrations/dbt/` | `docs`, and the dbt commands below |
-| Any other Markdown, MDX, YAML or TOML | `docs` |
-| `.github/` | `workflows docs` |
+`python -I scripts/check.py` runs every check and ends with one PASS or FAIL line per command. Name groups to run only those (`python -I scripts/check.py rust python`). `--list` prints the commands without running them. The script lints only files that git tracks, so untracked copies such as `.claude/worktrees/` or a `.venv` are skipped. It writes each command's output to `target/check/logs/`, and builds the Python wheel in its own virtual environment, `target/check/venv`.
 
-Heavy checks run in CI, and only when a changed file can affect their result. `scripts/changed_jobs.py` decides this from file paths, never from the size, title or author of a change, and a file that no rule names runs everything. When you add a job, or a file that a job reads, add its rule there.
+`scripts/changed_jobs.py` decides what a change needs, here and in CI, from file paths, never from the size, title or author of a change, and a file that no rule names runs everything. When you add a job, or a file that a job reads, add its rule there. Give a new command in `check.py` a code in its `CODES`.
 
-The `docs` group checks links between files in the repository offline, as every CI run does. The `links` group checks every external link online, as the weekly CI run does; run it when you add or change external links. A third-party site that is down fails it without any fault in the change.
+The `docs` group checks links between files in the repository offline, as every CI run does. The `links` group checks every external link online, as the weekly CI run does. `--changed` checks the external links in the Markdown files that you changed. A third-party site that is down fails it without any fault in the change.
 
 Tools, from a fresh clone:
 
@@ -132,6 +113,7 @@ Tools, from a fresh clone:
 - `wasm-bindgen-cli` at the version in `Cargo.lock`. The `js` group prints the `cargo install` command if yours differs.
 - For the `c` group, a C compiler (`cc`, or `clang` on Windows) and cbindgen (`cargo install cbindgen --version 0.29.4 --locked`).
 - For the `dotnet` group, the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
+- For the `lean` group, [elan](https://github.com/leanprover/elan), which fetches the Lean version in `formal/lean-toolchain`.
 - For the `docs` and `links` groups, [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2), [cspell](https://cspell.org/) and [lychee](https://lychee.cli.rs/) on your `PATH`. yamllint runs through `uvx`.
 
 Rust core:

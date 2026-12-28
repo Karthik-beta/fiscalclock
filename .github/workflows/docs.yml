@@ -79,6 +79,9 @@ jobs:
       - name: Files that OpenSSF Scorecard reads keep their scores
         if: ${{ !cancelled() }}
         run: python3 -I scripts/check_scores.py
+      - name: check.py chooses the right commands for a change
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/check.py --self-test
       # Settings and activity can lower a score with no change to the files.
       # .github/scores.json holds the highest results so far.
       - name: The published Scorecard and Best Practices results are not lower than the baseline

@@ -12,7 +12,7 @@ Thank you for helping. fiscalclock computes dates that people use in financial r
 
 - Pick an issue labelled [`good first issue`](https://github.com/Karthik-beta/fiscalclock/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22): each one can be done from the issue and its links alone. Issues labelled [`help wanted`](https://github.com/Karthik-beta/fiscalclock/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) are larger.
 - Comment on the issue to say you are taking it, so two people do not do the same work. Ask questions in the issue; there are no wrong ones.
-- You do not need every tool installed. Run only the check groups that cover the files you changed (`python -I scripts/check.py docs`, for example); the table in [AGENTS.md](AGENTS.md#build-test-and-lint) says which. CI runs the rest.
+- You do not need every tool installed. Before each push, run `python -I scripts/check.py --changed`: it runs the light checks that your change needs, in about a minute, and says what it leaves to CI ([AGENTS.md](AGENTS.md#build-test-and-lint)).
 - A cited real-world calendar needs no Rust at all: see [Contributing a real-world calendar](#contributing-a-real-world-calendar-as-a-conformance-vector) below.
 
 ## How to propose a change
@@ -48,7 +48,7 @@ Add the vector as a function in `conformance/generators/spec_cited_vectors.py` (
 
 ## Run the checks
 
-[AGENTS.md](AGENTS.md#build-test-and-lint) lists the tools to install and the checks CI runs. `python -I scripts/check.py` runs every check and prints one PASS or FAIL line per command; `python -I scripts/check.py rust python` runs only the named groups, and AGENTS.md has a table of which groups cover which paths. The pull request template asks which ones you ran.
+[AGENTS.md](AGENTS.md#build-test-and-lint) lists the tools to install and the checks CI runs. `python -I scripts/check.py` runs every check and prints one PASS or FAIL line per command; `python -I scripts/check.py rust python` runs only the named groups, and `--changed` only what your change needs. The pull request template asks which ones you ran.
 
 ## Automated review
 
