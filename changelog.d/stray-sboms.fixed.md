@@ -1,1 +1,0 @@
-- Python: the source distribution no longer contains `bindings/python/sbom1.json` and `sbom2.json`, two files committed by accident that described version 0.3.0. The package check now rejects such files.
