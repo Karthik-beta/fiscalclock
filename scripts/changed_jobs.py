@@ -157,6 +157,11 @@ def self_test():
         (["crates/core/src/date.rs"], {"kani", "lean", "mutants"}),
         (["crates/core/src/timeline/proofs.rs"], {"kani"}),  # mutants.yml leaves proofs out with "!"
         (["bindings/js/scripts/a/b.mjs"], {"release"}),
+        # A file in the Go package starts the release dry run; its tests are not in the package.
+        (["bindings/go/types.go"], {"release"}),
+        (["bindings/go/package.sh"], {"release"}),
+        (["bindings/go/internal/core/doc.go"], {"release"}),
+        (["bindings/go/calendar_test.go", "bindings/go/typecheck/wrong.go"], set()),
     ]:
         assert workflows_for(files) & known == want, (files, workflows_for(files))
     # A job added to ci.yml with a condition needs a place in ALL, and every job a place in ci-passed.

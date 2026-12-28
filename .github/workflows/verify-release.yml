@@ -83,7 +83,7 @@ jobs:
           version="${VERSION/-rc./rc}"
           curl --fail --silent --show-error "https://pypi.org/pypi/fiscalclock/$version/json" > pypi.json
           jq -er '.urls[] | [.filename, .digests.sha256] | @tsv' pypi.json > pypi-files.tsv
-          printf '%s\n' release-assets/*.whl release-assets/*.tar.gz |
+          printf '%s\n' release-assets/*.whl release-assets/fiscalclock-[0-9]*.tar.gz |
             sed 's|^release-assets/||' | sort > release-python.txt
           cut -f1 pypi-files.tsv | sort > pypi-files.txt
           cmp release-python.txt pypi-files.txt

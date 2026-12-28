@@ -62,6 +62,10 @@ STEPS = {
                "Tests, and the conformance cases replay": "dotnet_tests",
                "The same tests on the packed NuGet package": "dotnet_package_tests"},
     "fuzz": {"Formatting and Clippy": "fuzz_clippy"},
+    # The jobs of go.yml, which ci.yml calls as "go / core" and "go / test (...)".
+    "core": {"The package's levels, error codes and columns equal the core's": "py_binding_types",
+             "Build the module": "go_module", "Translate it to Go": "go_core"},
+    "test": {"Vet": "go_vet", "Tests, and the conformance cases replay": "go_test"},
     "consistency": {"Every package has the same version": "versions", "Every package README is present": "package_readmes",
                     "Every changelog fragment is well formed": "changelog",
                     "Every source file has a copyright line and an SPDX licence identifier": "headers",
@@ -524,6 +528,11 @@ def self_test():
     rebuild, = failures_of(job("build / wheels (linux, x)", step("The rebuilt wheels are identical, byte for byte", 5, 6)), log, repository)
     assert (rebuild["code"], rebuild["differs"]) == ("CI-004", "fiscalclock/_core.pyd"), rebuild
     assert rebuild["reproduce"] == 'python -I scripts/same_files.py "a.whl" $TWO $HOME', rebuild
+    # build.yml's go job has no step in check.py; go.yml's jobs do.
+    packaged, = failures_of(job("build / go", step("A rebuild from an empty target folder gives an identical package", 5, 6)), log, repository)
+    assert (packaged["code"], packaged["differs"]) == ("CI-004", "fiscalclock/_core.pyd"), packaged
+    replay, = failures_of(job("go / test (ubuntu-24.04, 1.27)", step("Tests, and the conformance cases replay", 5, 6)), log, repository)
+    assert (replay["code"], replay["reproduce"]) == ("GO-004", "python -I scripts/check.py go"), replay
     setup, = failures_of(job("rust", step("Install Rust", 8, 9)), log, repository)
     assert (setup["code"], setup["kind"]) == ("CI-002", "infrastructure"), setup
     cut, = failures_of(job("fuzz", conclusion="cancelled"), log, repository)

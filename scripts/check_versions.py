@@ -5,7 +5,7 @@ each pinned tool version agrees everywhere it is written.
 
 With a tag argument (for example ``v0.1.0``), also checks that the tag names
 that version. The pinned tools are the minimum supported Rust version, maturin,
-wasm-bindgen, wasm2go, cbindgen, pandas, duckdb, pyarrow, the CI lint tools and the release the website runs;
+wasm-bindgen, wasm2go, Go, cbindgen, pandas, duckdb, pyarrow, the CI lint tools and the release the website runs;
 PINS lists every file that states one.
 
 Standard library only, and needs Python 3.11 or later (``tomllib``). Run with
@@ -15,6 +15,7 @@ Standard library only, and needs Python 3.11 or later (``tomllib``). Run with
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 try:
@@ -64,6 +65,12 @@ PINS = {
         (".github/workflows/go.yml", r'WASM2GO_VERSION: "([^"]+)"'),
         ("AGENTS.md", r"wasm2go@v(\d+\.\d+\.\d+)"),
         ("bindings/go/README.md", r"wasm2go@v(\d+\.\d+\.\d+)"),
+        ("bindings/go/package.sh", r'^WASM2GO_VERSION="([^"]+)"'),
+    ],
+    # The release packages the Go package with the Go that go.yml tests it with.
+    "Go": [
+        (".github/workflows/go.yml", r'go-version: "([^"]+)"'),
+        (".github/workflows/build.yml", r'go-version: "([^"]+)"'),
     ],
     "cbindgen": [
         (".github/workflows/ci.yml", r'CBINDGEN_VERSION: "([^"]+)"'),
@@ -122,10 +129,10 @@ def toml(path):
     return tomllib.loads((ROOT / path).read_text(encoding="utf-8"))
 
 
-def pin_versions(pin, places):
+def pin_versions(pin, places, root=ROOT):
     found = {}
     for path, pattern in places:
-        text = (ROOT / path).read_text(encoding="utf-8")
+        text = (root / path).read_text(encoding="utf-8")
         versions = re.findall(pattern, text, re.M)
         if not versions:
             sys.exit(f"{pin}: {path} no longer matches {pattern!r}; update PINS in scripts/check_versions.py")
@@ -143,7 +150,23 @@ def from_pep440(version):
     return re.sub(r"rc(\d+)$", r"-rc.\1", version)
 
 
+def self_test():
+    """A release that packages with another wasm2go or Go than the tests use is reported."""
+    for pin, path in (("wasm2go", "bindings/go/package.sh"), ("Go", ".github/workflows/build.yml")):
+        with tempfile.TemporaryDirectory() as folder:
+            for name, pattern in PINS[pin]:
+                text = (ROOT / name).read_text(encoding="utf-8")
+                if name == path:
+                    text = re.sub(pattern, lambda m: m[0].replace(m[1], "0.0.0"), text, flags=re.M)
+                copy = Path(folder, name)
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                copy.write_text(text, encoding="utf-8")
+            found = pin_versions(pin, PINS[pin], Path(folder))
+            assert found[path] == "0.0.0" and len(set(found.values())) == 2, found
+
+
 def main():
+    self_test()
     found = {
         "crates/core/Cargo.toml": toml("crates/core/Cargo.toml")["package"]["version"],
         "bindings/python/Cargo.toml": toml("bindings/python/Cargo.toml")["package"]["version"],

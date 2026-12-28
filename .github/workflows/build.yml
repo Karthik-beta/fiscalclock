@@ -306,6 +306,49 @@ jobs:
           path: nuget-dist/*.nupkg
           if-no-files-found: error
 
+  # The Go package (ADR-0059, proposed): the files that fiscalclock-go would
+  # publish. go.yml tests the package on every platform, in ci.
+  go:
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --target wasm32-unknown-unknown
+          rustup default stable
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+      - name: Build and package
+        run: bash bindings/go/package.sh dist
+      - name: The package works on its own, without cgo
+        run: |
+          mkdir unpacked
+          tar -xzf dist/*.tar.gz -C unpacked
+          cd unpacked
+          go vet .
+          go test -v .
+        env:
+          CGO_ENABLED: "0"
+          GOFLAGS: -mod=readonly
+          GOTOOLCHAIN: local
+      - name: A rebuild from an empty target folder gives an identical package
+        run: |
+          rm -rf target
+          bash bindings/go/package.sh rebuild
+          python3 -I scripts/same_files.py dist/*.tar.gz rebuild/*.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
   # One CycloneDX SBOM per CLI binary and C package: the crates compiled into
   # it on its platform.
   sbom:
@@ -536,7 +579,7 @@ jobs:
           if-no-files-found: error
 
   smoke:
-    needs: [crate, wheels, sdist, npm, cli, c, nuget, sbom]
+    needs: [crate, wheels, sdist, npm, cli, c, go, nuget, sbom]
     strategy:
       fail-fast: false
       matrix:
@@ -579,7 +622,7 @@ jobs:
         if: matrix.os == 'ubuntu-24.04'
         run: |
           python -m pip install --require-hashes -r .github/requirements/maturin.txt
-          python -m pip wheel --no-build-isolation --no-deps -w from-sdist artefacts/fiscalclock-*.tar.gz
+          python -m pip wheel --no-build-isolation --no-deps -w from-sdist artefacts/fiscalclock-[0-9]*.tar.gz
           python -m pip install --force-reinstall from-sdist/*.whl
           python -I scripts/smoke.py
       - name: The musllinux wheel installs and works on Alpine Linux
