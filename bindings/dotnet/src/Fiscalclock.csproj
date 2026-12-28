@@ -7,8 +7,6 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <!-- LibraryImport generates unsafe marshalling code. -->
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- CS1591: enum members and dimension columns are documented in spec/api-v1.md, not one by one. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>

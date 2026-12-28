@@ -56,7 +56,7 @@ RULES = [
     (r"\.gitignore", "rust"),  # cargo package reads it
     (r"deny\.toml", "deny"),
     # Scripts of other workflows, and those the consistency job always runs.
-    (r"scripts/(changelog|check|check_binding_types|check_headers|check_packages|check_scores|check_versions|flaky|pr|release_notes|same_files|smoke)\.(py|mjs)", ""),
+    (r"scripts/(changelog|check|check_binding_types|check_headers|check_packages|check_scores|check_unsafe|check_versions|flaky|pr|release_notes|same_files|smoke)\.(py|mjs)", ""),
     (r"scripts/(kani|lean)_controls\.py|bindings/python/tests/soak\.py|bindings/js/scripts/soak\.mjs", ""),
     (r"scripts/check_bench\.py", "bench"),
     (r"scripts/behaviour\.py", "behaviour"),

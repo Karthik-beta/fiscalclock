@@ -13,6 +13,7 @@
 //! Field attributes follow the core's parser: `Option<T>` is a field that may
 //! be absent or `null`; `#[schemars(with = "T")]` on an `Option<T>` is a field
 //! that may be absent but not `null`.
+#![forbid(unsafe_code)]
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
