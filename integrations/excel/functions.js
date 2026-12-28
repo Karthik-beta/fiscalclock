@@ -53,6 +53,21 @@ function uses1904() {
 }
 
 let library;
+let failures = 0;
+/**
+ * fiscalclock, loaded on first use, so that the function is registered before the
+ * WebAssembly module arrives. A module that failed to load keeps its error for as
+ * long as the page lives, so the next try asks for it under a new URL.
+ */
+function load() {
+  library ??= import(failures ? `${import.meta.resolve("fiscalclock")}?retry=${failures}` : "fiscalclock").catch((error) => {
+    library = undefined;
+    failures += 1;
+    throw error;
+  });
+  return library;
+}
+
 let last = {};
 
 /** The label of the period at `level` that contains `date`, under the definition's default scheme. */
@@ -60,8 +75,7 @@ export async function label(date, level, definition) {
   const name = String(level).toLowerCase();
   if (!LEVELS.includes(name)) throw cellError(`INVALID_ARGUMENT: level is ${LEVELS.join(", ")}`);
   const iso = toIsoDate(date, typeof date === "number" && (await uses1904()));
-  // Loaded on first use, so that the function is registered before the WebAssembly module arrives.
-  const { FiscalCalendar, FiscalclockError } = await (library ??= import("fiscalclock"));
+  const { FiscalCalendar, FiscalclockError } = await load();
   try {
     if (last.definition !== definition) last = { definition, calendar: new FiscalCalendar(String(definition)) };
     return last.calendar.format(last.calendar.locate(iso)[name]);

@@ -53,6 +53,10 @@ def tmdl(columns, csv_path):
             lines.append(f"\t\t\tsortByColumn: {name.rsplit('_', 1)[1]}_seq")
         lines.append(f"\t\t\tsourceColumn: {name}")
     schemes = sorted({name[len("label_"):].rsplit("_", 1)[0] for name in labels})
+    # A table cannot have a hierarchy and a column of one name, and Power BI ignores case.
+    for scheme in schemes:
+        if scheme.lower() in (c.lower() for c in columns):
+            raise ValueError(f"naming scheme `{scheme}` has the name of a column, and its hierarchy cannot: rename the scheme")
     for scheme in schemes or [None]:
         lines += ["", f"\t\thierarchy {scheme or 'fiscal'}"]
         for level in LEVELS:
@@ -81,7 +85,11 @@ def main():
     source = Path(sys.argv[1]).resolve()
     with source.open(encoding="utf-8", newline="") as file:
         columns = next(csv.reader(file))
-    Path(sys.argv[2]).write_text(tmdl(columns, str(source)), encoding="utf-8", newline="\n")
+    try:
+        script = tmdl(columns, str(source))
+    except ValueError as error:
+        sys.exit(str(error))
+    Path(sys.argv[2]).write_text(script, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

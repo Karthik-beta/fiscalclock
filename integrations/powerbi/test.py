@@ -42,6 +42,15 @@ def main():
     assert any("several values" in p for p in problems(wrong_sort, header, rows))
     wrong_name = script.replace("column: quarter\n", "column: quartr\n")
     assert any(p.startswith("quartr:") for p in problems(wrong_name, header, rows))
+    clash = script.replace("hierarchy ", "hierarchy Week\n\t\thierarchy ", 1)
+    assert any(p.startswith("Week:") for p in problems(clash, header, rows))
+    for scheme in ("date", "week"):
+        try:
+            tmdl([*header, f"label_{scheme}_year"], "x.csv")
+        except ValueError as error:
+            assert f"`{scheme}`" in str(error)
+        else:
+            raise AssertionError(f"a naming scheme called {scheme} must be refused")
     print(f"files in {out}")
 
 

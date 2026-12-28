@@ -16,7 +16,7 @@ A trial of 0.7: does an exported date table, with its sort order and hierarchy, 
 3. `python -I integrations/powerbi/check.py fiscal_date.tmdl fiscal_date.csv`
 4. In Power BI Desktop, open TMDL view, paste the script, select **Apply**, then **Refresh**.
 
-The script holds the full path of the CSV. Make it again after moving the file, or when a new export has different columns. A label template that does not name one period, such as `Q{q}` without a year, cannot be sorted, and `check.py` reports it.
+The script holds the full path of the CSV. Make it again after moving the file, or when a new export has different columns. A label template that does not name one period, such as `Q{q}` without a year, cannot be sorted, and `check.py` reports it. A naming scheme with the name of a column, such as `date` or `week`, is refused, because its hierarchy would share the name.
 
 ## Manual test
 

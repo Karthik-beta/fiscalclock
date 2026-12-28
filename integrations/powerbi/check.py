@@ -4,7 +4,8 @@
 
 Every column the script names must be in the export, and every label column
 must have a sort-by column that orders it: one sort value for each label and one
-label for each sort value. Power BI refuses a sort-by column otherwise.
+label for each sort value. Power BI refuses a sort-by column otherwise. No
+hierarchy may have the name of a column.
 Standard library only.
 
     python -I integrations/powerbi/check.py fiscal_date.tmdl fiscal_date.csv
@@ -26,6 +27,10 @@ def problems(script, header, rows):
         named |= set(re.findall(r'"(\w+)"', names))
     found = [f"{name}: not a column of the export" for name in sorted(named - set(header))]
     found += [f"{name}: in the export, but not in the table" for name in header if name not in declared]
+    taken = {name.lower() for name in header}
+    for name in re.findall(r"^\t\thierarchy (\w+)$", script, re.M):
+        if name.lower() in taken:
+            found.append(f"{name}: a hierarchy with the name of a column")
     sort_by = dict(re.findall(r"^\t\tcolumn (\w+)$(?:\n\t\t\t.*)*?\n\t\t\tsortByColumn: (\w+)$", script, re.M))
     for label in (name for name in header if name.startswith("label_")):
         order = sort_by.get(label)
