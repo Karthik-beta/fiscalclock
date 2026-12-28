@@ -211,6 +211,8 @@ GROUPS = {
         Step("deny", ["cargo", "deny", "--locked", "check"]),
         Step("bench", ["cargo", "run", "--release", "--locked", "-p", "fiscalclock-bench"]),
         Step("bench_compare", [sys.executable, "-I", "scripts/check_bench.py", "--self-test"]),
+        Step("behaviour", [sys.executable, "-I", "scripts/behaviour.py", "compare", "origin/main"]),
+        Step("behaviour_self_test", [sys.executable, "-I", "scripts/behaviour.py", "--self-test"]),
     ],
     "cli": [
         Step("cli_test", ["cargo", "test", "--release", "-p", "fiscalclock-cli", "--locked"]),
@@ -385,12 +387,13 @@ ALWAYS = {"docs", "consistency"}
 GROUP_JOBS = {"evidence": "verification", "workflows": "docs", "links": "weekly"}
 STEP_JOBS = {
     "msrv": "msrv", "msrv_conformance": "msrv", "deny": "deny", "bench": "bench", "bench_compare": "bench",
+    "behaviour": "behaviour", "behaviour_self_test": "behaviour",
     "py_binding_types": "consistency", "versions": "consistency", "package_readmes": "consistency",
     "changelog": "consistency", "headers": "consistency",
 }
 # Steps that build nothing and take seconds. --changed runs only these.
 LIGHT_GROUPS = {"evidence", "docs", "links", "workflows"}
-LIGHT = {"fmt", "bench_compare", "py_binding_types", "lean_controls_fit"}
+LIGHT = {"fmt", "bench_compare", "behaviour_self_test", "py_binding_types", "lean_controls_fit"}
 HEAVY = {"generators"}  # minutes of Python
 # These check the whole Lean model, so --changed always leaves them to CI.
 WHOLE_MODEL = {"lean_axioms", "lean_replay", "lean_compare_build", "lean_compare"}
@@ -399,7 +402,7 @@ WHOLE_MODEL = {"lean_axioms", "lean_replay", "lean_compare_build", "lean_compare
 # example RUST-002 for clippy. Codes are stable: add at the end, and never reorder.
 CODES = {
     "RUST": "fmt clippy test previous_vectors json_api definition_schema doc wasm_build package msrv msrv_conformance "
-            "deny bench bench_compare",
+            "deny bench bench_compare behaviour behaviour_self_test",
     "CLI": "cli_test cli_package cli_load",
     "MCP": "mcp_test mcp_schemas",
     "PY": "py_venv py_maturin py_wheel py_install py_hypothesis py_tests py_binding_types py_mypy py_typecheck "
@@ -422,11 +425,13 @@ CODES = {
 }
 CODE_OF = {name: f"{prefix}-{number:03}" for prefix, names in CODES.items() for number, name in enumerate(names.split(), 1)}
 RULE_PREFIXES = {"EVID", "DOCS", "LINK", "FLOW"}
-RULES = {"fmt", "clippy", "doc", "package", "deny", "cli_package", "py_binding_types", "py_typecheck", "py_typecheck_310",
+RULES = {"fmt", "clippy", "doc", "package", "deny", "behaviour", "cli_package", "py_binding_types", "py_typecheck", "py_typecheck_310",
          "py_typecheck_pandas", "js_typecheck", "c_header", "site_check", "site_links", "fuzz_fmt", "fuzz_clippy"}
 FIXES = {
     "fmt": "Run cargo fmt --all.",
     "fuzz_fmt": f"Run cargo {FUZZ_NIGHTLY} fmt in fuzz/.",
+    "behaviour": "Restore the old answers, or, if the change is right by a published source, link the issue that explains it and add "
+                 "a changelog fragment.",
     "cspell": "Correct the word, or add it to the file for its area in words/, in alphabetical order.",
     "changed_links": "Correct the link, or try again if the site is down.",
     "generators": "Run python -I conformance/generators/generate.py. Never edit a vector by hand.",
