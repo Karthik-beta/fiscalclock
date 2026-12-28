@@ -295,6 +295,81 @@ fn period_of_is_the_only_stub_year_period_that_contains_the_date() {
     check_stub(check_period_of);
 }
 
+// `year_in` builds a stub year from its bounds and from its anchor, the ones that
+// `stub_errors` checks. One proof of both did not finish in 160 minutes, so there
+// is one for each.
+
+// Stand-ins for the code of other rules. They panic, so a proof fails if its
+// input can reach them.
+
+pub(super) fn no_week_bounds(_: (Edge, u32, AnchorDay, Rule), _: Weekday, _: i32) -> (Date, Date) {
+    unreachable!()
+}
+
+pub(super) fn no_anchored_starts(
+    _: &AnchoredYear,
+    _: Weekday,
+    _: Date,
+) -> [Date; MAX_ANCHORED + 1] {
+    unreachable!()
+}
+
+/// Any date that `stub_anchor` could give, from 20 days before `start` to more
+/// than a year after it. `special_periods` picks it, as nothing here depends on it.
+fn any_anchor(s: &StubYear, week_start: Weekday, start: Date) -> Date {
+    start.add(s.special_periods as i32 - 20 + week_start.index() as i32)
+}
+
+fn check_stub_year(check: impl Fn(&FiscalYear<'_>, i32, &StubYear, Weekday)) {
+    let (month, day, short_month) = any_fixed_start();
+    let (y, week_start) = (any_year(), any_weekday());
+    let weeks: u32 = kani::any_where(|n| (1..=52).contains(n));
+    let (anchor_month, anchor_day, anchor_rule) = (any_month(), any_anchor_day(), any_rule());
+    let special_periods = kani::any_where(|n| *n <= 420);
+    let stub = || StubYear {
+        month,
+        day,
+        short_month,
+        anchor_month,
+        anchor_day,
+        anchor_rule,
+        periods: vec![weeks],
+        quarters: Vec::new(),
+        special_periods,
+    };
+    let timeline = one_year_of_rule(Structure::Stub(stub()), y, week_start);
+    let rule = stub();
+    check(&timeline.year_in(0, Key(0)), y, &rule, week_start);
+    core::mem::forget((timeline, rule));
+}
+
+#[kani::proof]
+#[kani::unwind(6)]
+#[kani::solver(kissat)]
+#[kani::stub(week_bounds, no_week_bounds)]
+#[kani::stub(anchored_starts, no_anchored_starts)]
+fn year_in_gives_a_stub_year_its_first_and_last_day() {
+    check_stub_year(|fy, y, s, _| {
+        assert!((fy.start, fy.end) == fixed_bounds(s.month, s.day, s.short_month, y));
+    });
+}
+
+// `stub_anchor` is `any_anchor` here, both in `year_in` and in the assertion.
+#[kani::proof]
+#[kani::unwind(6)]
+#[kani::stub(stub_anchor, any_anchor)]
+#[kani::stub(week_bounds, no_week_bounds)]
+#[kani::stub(anchored_starts, no_anchored_starts)]
+fn year_in_ends_the_first_stub_period_at_the_anchor() {
+    check_stub_year(|fy, _, s, week_start| {
+        let Division::Stub { grid, .. } = fy.division else {
+            panic!("not a stub year");
+        };
+        let anchor = stub_anchor(s, week_start, fy.start);
+        assert!(grid.add(7 * s.periods[0] as i32) == anchor.add(1));
+    });
+}
+
 // Anchored periods. Validation (`RULE_CONFLICT`) checks in every supported year
 // that the period starts increase and that the last period ends with the year.
 

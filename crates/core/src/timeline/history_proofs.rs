@@ -95,13 +95,10 @@ fn definition(structure: Structure, history: Vec<Change>, week_start: Weekday) -
     }
 }
 
-// Stand-ins for code that these proofs leave out of the model, to fit in memory. Those named `no_…` panic, so a proof fails if its input can reach them.
+// Stand-ins for code that these proofs leave out of the model, to fit in memory,
+// with two more in `period_proofs.rs`. Those named `no_…` panic, so a proof fails if its input can reach them.
 
 fn no_fixed_bounds(_: u32, _: u32, _: Option<ShortMonth>, _: i32) -> (Date, Date) {
-    unreachable!()
-}
-
-fn no_week_bounds(_: (Edge, u32, AnchorDay, Rule), _: Weekday, _: i32) -> (Date, Date) {
     unreachable!()
 }
 
@@ -110,10 +107,6 @@ fn no_key_of(_: &Structure, _: Weekday, _: Date) -> i32 {
 }
 
 fn no_stub_anchor(_: &StubYear, _: Weekday, _: Date) -> Date {
-    unreachable!()
-}
-
-fn no_anchored_starts(_: &AnchoredYear, _: Weekday, _: Date) -> [Date; MAX_ANCHORED + 1] {
     unreachable!()
 }
 

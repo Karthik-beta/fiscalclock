@@ -120,6 +120,12 @@ CONTROLS = [
      "if k == n { self.end }", "if k > n { self.end }"),
     ("timeline::period_proofs::period_of_is_the_only_stub_year_period_that_contains_the_date", "timeline.rs",
      "grid.add(7 * w as i32) <= date", "grid.add(7 * w as i32) < date"),
+    # The year is the one after.
+    ("timeline::period_proofs::year_in_gives_a_stub_year_its_first_and_last_day", "timeline.rs",
+     "Structure::Stub(s) => fixed_bounds(s.month, s.day, s.short_month, y)", "Structure::Stub(s) => fixed_bounds(s.month, s.day, s.short_month, y + 1)"),
+    # Period 1 ends a day before the anchor.
+    ("timeline::period_proofs::year_in_ends_the_first_stub_period_at_the_anchor", "timeline.rs",
+     "start).add(1 - weeks)", "start).add(-weeks)"),
     # Each period ends a day early.
     ("timeline::period_proofs::anchored_periods_tile_the_year", "timeline.rs",
      "Division::Anchored { starts } => (starts[k as usize - 1], starts[k as usize])",
