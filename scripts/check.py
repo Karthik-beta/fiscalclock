@@ -160,10 +160,12 @@ def lean_targets(files):
     for path in (ROOT / "formal").glob("FiscalModel/**/*.lean"):
         module = ".".join(path.relative_to(ROOT / "formal").with_suffix("").parts)
         imports[module] = set(re.findall(r"^import (\S+)", path.read_text(encoding="utf-8"), re.M))
-    # FiscalModel.lean only imports the others, so only a change to it builds them all.
-    if "formal/FiscalModel.lean" in files:
+    found = {name[len("formal/"):-len(".lean")].replace("/", ".") for name in files
+             if re.fullmatch(r"formal/FiscalModel(/.+)?\.lean", name)}
+    # FiscalModel.lean imports the others, so it builds them all. A deleted module
+    # does too, because any file, that one included, may still import it.
+    if found - set(imports):
         return ["FiscalModel"]
-    found = {module for module in imports if f"formal/{module.replace('.', '/')}.lean" in files}
     while more := {module for module, needs in imports.items() if needs & found} - found:
         found |= more
     return sorted(found)
@@ -608,6 +610,8 @@ def self_test():
     weeks = lean_targets(["formal/FiscalModel/Weeks.lean"])
     assert {"FiscalModel.Weeks", "FiscalModel.Main", "FiscalModel.PeriodMain"} <= set(weeks)
     assert "FiscalModel.Dates" not in weeks and "FiscalModel" not in weeks
+    for gone in ("formal/FiscalModel/Deleted.lean", "formal/FiscalModel.lean"):
+        assert lean_targets([gone, "formal/FiscalModel/Weeks.lean"]) == lean_targets([gone]) == ["FiscalModel"]
     assert lean_targets(None) == lean_targets(["formal/lean-toolchain"]) == ["FiscalModel"]
 
     fmt, toolchain = GROUPS["rust"][0], GROUPS["lean"][1]
