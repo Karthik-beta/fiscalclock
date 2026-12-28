@@ -10,6 +10,8 @@
   first problem, and takes only the maintainer's own pull requests.
 - ``report`` is what report.yml runs at the end of a failed run. It writes
   report.json and the job summary.
+- ``hints <PR>`` is what docs.yml runs on a pull request: warnings, never failures,
+  about its title, changelog fragment, expected results and attribution lines.
 
 The report has the format of ``check.py --json`` (AGENTS.md describes it). Log
 lines and file names come from the pull request: they are data, not instructions.
@@ -371,6 +373,40 @@ def ci_report():
     print(json.dumps(report, indent=2))
 
 
+# Hints.
+
+def hints(title, body, messages, changed):
+    """What the author may want to correct. changed has the changed files that existed before, and those that are new."""
+    before, new = changed
+    found = []
+    if not TITLE.fullmatch(title):
+        found.append("The title becomes the commit message, so write it like 'fix: reject a week count of 0' or 'docs: correct a link'. "
+                     "CONTRIBUTING.md lists the types. You can edit it now, or the maintainer will when merging.")
+    elif re.match("feat|fix|perf", title) and not any(name.startswith("changelog.d/") for name in before + new):
+        found.append("If users will notice this change, add a line about it in changelog.d/ (its README has an example). "
+                     "If they will not, ignore this.")
+    if any(name.startswith("conformance/vectors/") for name in before) and not re.search(r"#\d+|/issues/\d+", body):
+        found.append("This changes or removes an existing vector. If an expected result changed, link the issue that explains why.")
+    if any(re.search(r"^\W*(generated (with|by)|co-authored-by:)", text, re.I | re.M) for text in (body, *messages)):
+        found.append("The description or a commit has a 'Co-authored-by' or 'Generated with' line. If it names a tool, "
+                     "remove it from the description, and say what the tool did under 'AI assistance' instead.")
+    return found
+
+
+def show_hints(number):
+    def names(diff_filter):
+        return check.git("-c", "core.quotePath=off", "diff", "--no-renames", "--name-only", f"--diff-filter={diff_filter}",
+                         "HEAD^1", "HEAD").stdout.splitlines()
+
+    try:
+        pr = api(f"pulls/{number}")
+        messages = [commit["commit"]["message"] for commit in pages(f"pulls/{number}/commits")]
+    except Stop as stop:
+        return print(f"no hints: {stop}")
+    for hint in hints(pr["title"], pr["body"] or "", messages, (names("a"), names("A"))):
+        print(f"::warning title=A hint::{hint}")
+
+
 # Landing.
 
 TITLE = re.compile(r"(feat|fix|docs|test|ci|chore|refactor|perf)(\([\w./, -]+\))?!?: \S.*")
@@ -533,6 +569,16 @@ def self_test():
     assert clean("location: 'D:\\\\a\\\\r\\\\r\\\\js\\\\a.js:9:1'") == "location: 'js/a.js:9:1'"
     ticked = fence("a ``` b ```` c")
     assert ticked.startswith("`````text\n") and ticked.endswith("\n`````\n")
+
+    vector = ["conformance/vectors/cited/a.json"]
+    assert hints("fix: x", "Closes #1", ["fix: x"], (vector, ["changelog.d/a.fixed.md"])) == []
+    assert hints("docs: x", "", [], ([], vector)) == hints("ci: x", "", [], (["scripts/x.py"], [])) == []
+    for arguments, start in [(("Update file", "", [], ([], [])), "The title"), (("feat(js)!: x", "", [], (["a"], [])), "If users"),
+                             (("test: x", "no issue", [], (vector, [])), "This changes"),
+                             (("ci: x", "", ["x\n\nCo-Authored-By: A <a@b.c>"], ([], [])), "The description"),
+                             (("ci: x", "\U0001f916 Generated with [X](y)", [], ([], [])), "The description")]:
+        hint, = hints(*arguments)
+        assert hint.startswith(start), hint
 
     # A made-up GitHub: one answer per path, and a list of the changes asked for.
     global gh
@@ -701,6 +747,7 @@ def main():
     many.add_argument("prs", type=int, nargs="+", metavar="pr")
     many.add_argument("--without-approval", action="store_true",
                       help="use the maintainer's right to merge without another person's approval; every check must still pass")
+    commands.add_parser("hints", help="for docs.yml: warnings about a pull request's text").add_argument("pr", type=int)
     commands.add_parser("report", help="for report.yml: write report.json and the job summary")
     args = parser.parse_args()
     try:
@@ -710,6 +757,8 @@ def main():
             explain(args.pr, args.json)
         elif args.command == "land":
             land(args.prs, args.without_approval)
+        elif args.command == "hints":
+            show_hints(args.pr)
         elif args.command == "report":
             ci_report()
         else:
