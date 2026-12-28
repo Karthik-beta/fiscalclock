@@ -258,7 +258,7 @@ def job_log(number, sleep=time.sleep):
 def run_failures(run, repository):
     """Why one run failed."""
     jobs = pages(f"actions/runs/{run['id']}/jobs?filter=all", "jobs")
-    latest = max(job["run_attempt"] for job in jobs)
+    latest = max((job["run_attempt"] for job in jobs), default=0)  # a run that has not started has none
     passed = {job["name"] for job in jobs if job["conclusion"] == "success"}
     # A job that ran out of time ends as cancelled, and so does one that a newer push stopped.
     bad = [job for job in jobs if job["run_attempt"] == latest and
@@ -291,12 +291,25 @@ def overlaps(number):
     return [{"pr": other, "files": sorted(mine & theirs)} for other, theirs in sorted(files.items()) if mine & theirs]
 
 
-def build_report(runs, head, number):
-    """The report for a commit's failed runs. number is its pull request, or None."""
+def fetch(number):
+    """Fetches main, and the pull request if there is one, from this repository, and returns main's commit.
+
+    A contributor's origin is often their fork, so this names no remote and changes no branch."""
+    main = None
+    for ref in ["main", *([f"pull/{number}/head"] if number else [])]:
+        got = check.git("fetch", "--quiet", "--no-tags", f"https://github.com/{REPO}.git", ref)
+        if got.returncode:
+            raise Stop(f"git fetch of {ref} failed: {got.stderr.strip()[:500]}")
+        main = main or check.git("rev-parse", "FETCH_HEAD").stdout.strip()
+    return main
+
+
+def build_report(runs, base, head, number):
+    """The report for a commit's failed runs. base is main's commit; number is the pull request, or None."""
     names = subprocess.run(["git", "ls-tree", "-rz", "--name-only", head], cwd=ROOT, capture_output=True).stdout.decode().split("\0")
     repository = {"exists": set(names).__contains__, "read": lambda name: check.git("show", f"{head}:{name}").stdout}
     failures = [one for run in runs for one in run_failures(run, repository)]
-    return {**check.report("origin/main", failures, head), "overlaps": overlaps(number) if number else []}
+    return {**check.report(base, failures, head), "overlaps": overlaps(number) if number else []}
 
 
 def text(report):
@@ -304,7 +317,8 @@ def text(report):
     lines = [f"head: `{report['head']}`", f"behind main: {report['behind_main']}",
              f"conflicts with main: {', '.join(report['conflicts'] or []) or 'none'}",
              "overlaps: " + ("; ".join(f"#{one['pr']} ({', '.join(one['files'])})" for one in report["overlaps"]) or "none"),
-             f"failures: {len(report['failures'])}"]
+             f"failures: {len(report['failures'])}",
+             *(f"{one['workflow']}: {one['state']}" for one in report.get("waiting", ()))]
     out = "\n".join(f"- {line}" for line in lines) + "\n"
     for one in report["failures"]:
         out += f"\n### {one['code']} {one['job']}: {one['step'] or 'the whole job'}\n\n"
@@ -329,26 +343,30 @@ def latest_runs(head):
     return list(latest.values())
 
 
+def unfinished(run):
+    """What a run waits for, or None when it has finished."""
+    if "action_required" in (run["status"], run["conclusion"]):
+        return "waiting for the maintainer to approve the run; nothing is wrong with the change"
+    if run["status"] == "completed":
+        return None
+    return "still running" if run["status"] == "in_progress" else "waiting to start"
+
+
 def explain(number, as_json):
-    pr = api(f"pulls/{number}")
-    head = pr["head"]["sha"]
-    fetched = check.git("fetch", "--quiet", "origin", "main", f"pull/{number}/head")
-    if fetched.returncode:
-        raise Stop(f"git fetch failed: {fetched.stderr.strip()[:500]}")
+    head = api(f"pulls/{number}")["head"]["sha"]
+    base = fetch(number)
     runs = latest_runs(head)
-    report = build_report([run for run in runs if run["conclusion"] not in ("success", "skipped", "cancelled", None)
-                           or run["status"] != "completed"], head, number)
+    report = build_report([run for run in runs if run["conclusion"] not in ("success", "skipped", "cancelled")], base, head, number)
+    report["waiting"] = [{"workflow": run["name"], "state": state} for run in runs if (state := unfinished(run))]
     print(json.dumps(report, indent=2) if as_json else text(report))
-    if running := [run["name"] for run in runs if run["status"] != "completed"]:
-        print(f"still running: {', '.join(running)}", file=sys.stderr)
 
 
 def ci_report():
     """Writes report.json and the job summary for the run that this job is part of."""
     run = api(f"actions/runs/{os.environ['GITHUB_RUN_ID']}")
-    number = re.fullmatch(r"refs/pull/(\d+)/merge", os.environ["GITHUB_REF"])
-    check.git("fetch", "--quiet", "origin", "main", *([f"pull/{number[1]}/head"] if number else []))
-    report = build_report([run], run["head_sha"], int(number[1]) if number else None)
+    match = re.fullmatch(r"refs/pull/(\d+)/merge", os.environ["GITHUB_REF"])
+    number = int(match[1]) if match else None
+    report = build_report([run], fetch(number), run["head_sha"], number)
     Path("report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
         summary.write(text(report))
@@ -441,9 +459,13 @@ def wait_for_green(number, sha, sleep):
         red = [run["name"] for run in bad if run["conclusion"] != "cancelled" or runs[run["app"]["slug"], run["name"]] == "cancelled"]
         states = {status["context"]: status["state"] for status in api(f"commits/{sha}/status?per_page=100")["statuses"]}
         red += [name for name, state in states.items() if state in ("failure", "error")]
+        # A workflow that has not started, or could not start, has no check runs.
+        workflows = latest_runs(sha)
+        red += [f"workflow {run['name']}" for run in workflows if run["status"] == "completed" and run["conclusion"] not in GOOD]
         if red:
             raise Stop(f"#{number} failed {', '.join(sorted(red))}. To see why: python -I scripts/pr.py explain {number}")
         waiting = [name for (_, name), result in runs.items() if not result] + [n for n, state in states.items() if state == "pending"]
+        waiting += [f"workflow {run['name']}" for run in workflows if run["status"] != "completed"]
         needed = [("github-actions", "ci-passed"), ("github-advanced-security", "CodeQL")]
         if not waiting and all(runs.get(name) == "success" for name in needed):
             return
@@ -592,6 +614,15 @@ def self_test():
         assert [one["job"] for one in run_failures(run, repository)] == ["lean, lean"]
         state["actions/runs/5/jobs"] = [{"jobs": jobs[3:]}]
         assert [one["job"] for one in run_failures(run, repository)] == ["ci-passed"]
+        # A run that waits for a slot or an approval has no jobs, and explain says what it waits for.
+        state["actions/runs/5/jobs"] = [{"jobs": []}]
+        assert run_failures({"id": 5, "conclusion": None}, repository) == []
+        assert "approve" in unfinished({"status": "completed", "conclusion": "action_required"})
+        assert unfinished({"status": "pending", "conclusion": None}) == "waiting to start"
+        assert unfinished({"status": "in_progress", "conclusion": None}) == "still running"
+        assert unfinished({"status": "completed", "conclusion": "failure"}) is None
+        empty = {"head": "x", "behind_main": 0, "conflicts": [], "overlaps": [], "failures": []}
+        assert "- ci: waiting to start" in text({**empty, "waiting": [{"workflow": "ci", "state": "waiting to start"}]})
         files = {1: ["a", "b"], 2: ["b", "c"], 3: ["d"]}
         state["graphql"] = {"data": {"repository": {"pullRequests": {"nodes": [
             {"number": n, "files": {"nodes": [{"path": p} for p in paths]}} for n, paths in files.items()]}}}}
@@ -619,6 +650,7 @@ def land_test(state, asked):
             "me": owner, "pulls/7": pr, "compare/main...old": {"behind_by": 1}, "compare/main...new": {"behind_by": 0},
             "compare/main...main1": {"ahead_by": 0}, "commits/new": {"parents": [{"sha": "old"}, {"sha": "main1"}]},
             "commits/new/check-runs": [{"check_runs": [check_run, codeql]}], "commits/new/status": {"statuses": []},
+            "actions/runs": [{"workflow_runs": [{"id": 1, "workflow_id": 1, "name": "ci", "status": "completed", "conclusion": "success"}]}],
             "graphql": {"data": {"repository": {"pullRequest": {"reviewDecision": None, "reviewThreads": {"nodes": []}}}}},
             "on_update": lambda: pr["head"].update(sha="new") or "{}", "on_merge": lambda: pr.update(merged=True) or "",
         })
@@ -667,6 +699,13 @@ def land_test(state, asked):
         assert want in outcome(), first
     github(**{"commits/new/status": {"statuses": [{"context": "review", "state": "failure"}]}})
     assert "failed review" in outcome()
+    # Everything on the commit is green, but kani waits for a slot, or never started.
+    kani = {"id": 2, "workflow_id": 2, "name": "kani", "status": "pending", "conclusion": None}
+    for result, want in ((None, "unfinished checks: workflow kani"), ("startup_failure", "failed workflow kani"),
+                         ("action_required", "failed workflow kani"), ("success", "merged")):
+        github()
+        state["actions/runs"][0]["workflow_runs"].append({**kani, "status": "completed" if result else "pending", "conclusion": result})
+        assert want in outcome(), result
     github(**{"commits/new/check-runs": [{"check_runs": []}]})
     assert "did not report" in outcome()
     _, ci = github()
