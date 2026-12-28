@@ -1,81 +1,55 @@
 # SPDX-FileCopyrightText: The fiscalclock contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Mutation testing of the core with cargo-mutants (https://mutants.rs/): it
-# changes the code (for example a + to a -) and checks that a test fails.
-# A mutant that no test catches marks code whose behaviour the tests do not
-# pin down. A pull request that changes crates/core/src mutates only the
-# changed lines; a manual run mutates the whole core in 16 shards, or only the
-# mutants whose names match the `re` input. This check
-# is not required for merging: a missed mutant needs a person to judge it.
+# Trial only, never merge: how often two Windows wheel builds differ. It uses
+# this file's name because only workflows on main can be started by hand.
 name: mutants
-
 on:
-  pull_request:
-    # .cargo/mutants.toml leaves the Kani proofs out.
-    paths: ["crates/core/src/**", "!crates/core/src/**/proofs.rs", ".github/workflows/mutants.yml"]
   workflow_dispatch:
     inputs:
       re:
-        description: "Only the mutants whose names match this regular expression (cargo mutants --re). Empty: the whole core."
+        description: unused
         type: string
         default: ""
-
 permissions: {}
-
-concurrency:
-  group: mutants-${{ github.ref }}
-  cancel-in-progress: true
-
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C link-arg=/Brepro -C link-arg=/DEBUG:NONE"
 jobs:
-  mutants:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 300
-    permissions:
-      contents: read
+  repro:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[0]' || '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]') }}
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          tool: cargo-mutants@27.1.0
-      - name: Mutants in crates/core
+          python-version: "3.13"
+      - name: Install Rust and maturin
         run: |
-          args=(-p fiscalclock --cargo-arg=--locked --profile release)
-          if [ "$EVENT" = pull_request ]; then
-            git diff "origin/$BASE_REF...HEAD" -- crates/core/src > pr.diff
-            args+=(--in-diff pr.diff)
-          else
-            # round-robin deals mutant i to shard i % 16, so the slow mutants
-            # of one file spread over every shard; the default, slice, gives
-            # each shard one consecutive block, and one shard all of them.
-            args+=(--shard "$SHARD/16" --sharding round-robin)
-            if [ -n "$RE" ]; then
-              args+=(--re "$RE")
-            fi
-          fi
-          status=0
-          cargo mutants "${args[@]}" || status=$?
-          # Exit 3 means some mutants timed out. The tests did not pass on
-          # them, so they count as detected, unless one was also missed.
-          if [ "$status" -eq 3 ] && [ -f mutants.out/missed.txt ] && [ ! -s mutants.out/missed.txt ]; then
-            echo "::notice::No mutant was missed; $(wc -l < mutants.out/timeout.txt) timed out (mutants.out/timeout.txt)."
-            status=0
-          fi
-          exit "$status"
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
-          SHARD: ${{ matrix.shard }}
-          RE: ${{ inputs.re }}
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          python -m pip install --require-hashes -r .github/requirements/maturin.txt
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: Build the wheel ten times from an empty target folder
+        run: |
+          for i in 0 1 2 3 4 5 6 7 8 9; do
+            rm -rf target
+            maturin build --release --locked --out "out/$i" --manifest-path bindings/python/Cargo.toml > build.log 2>&1 || { cat build.log; exit 1; }
+          done
+          sha256sum out/*/*.whl
+          test "$(sha256sum out/*/*.whl | cut -c1-65 | sort -u | wc -l)" -eq 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: failure()
         with:
-          name: mutants-${{ matrix.shard }}
-          path: mutants.out/
-          if-no-files-found: ignore
+          name: differ-${{ matrix.n }}
+          path: out/
