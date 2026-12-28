@@ -1,1 +1,0 @@
-- The comparison page covers retail-calendar and ThreeTen-Extra too, and its statements about other tools are quoted in the evidence register and rechecked weekly.

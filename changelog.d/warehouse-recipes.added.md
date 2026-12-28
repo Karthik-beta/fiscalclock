@@ -1,1 +1,0 @@
-- A website guide to fiscal columns in Snowflake, Databricks, Microsoft Fabric and Power BI: load an exported date table, or call the library where the tool can install the wheel. The recipes have not been run in those products.
