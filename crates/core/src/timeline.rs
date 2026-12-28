@@ -959,7 +959,13 @@ impl FiscalYear<'_> {
 }
 
 #[cfg(kani)]
+mod period_proofs;
+#[cfg(kani)]
 mod proofs;
+#[cfg(kani)]
+mod slow_proofs;
+#[cfg(kani)]
+mod table_proofs;
 
 #[cfg(test)]
 mod tests {
