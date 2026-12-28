@@ -84,17 +84,24 @@ def answers(root, wanted):
     if root != ROOT:
         (root / DRIVER).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / DRIVER, root / DRIVER)
-    # One target folder for both, so the core's dependencies compile once.
+    # Cargo names a workspace's build files by their path inside it, so in one
+    # folder it takes the build of one version for the other's.
+    target = ROOT / "target" if root == ROOT else OUT / "base-target"
+    if root != ROOT:
+        shutil.rmtree(target, ignore_errors=True)
     build = ["cargo", "build", "--release", "--locked", "-p", "fiscalclock-bench", "--example", "behaviour",
-             "--manifest-path", str(root / "Cargo.toml"), "--target-dir", str(ROOT / "target")]
-    ran = subprocess.run(build, cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
+             "--manifest-path", str(root / "Cargo.toml"), "--target-dir", str(target)]
+    ran = subprocess.run(build, cwd=root, env={**os.environ, "CARGO_BUILD_BUILD_DIR": str(target)}, capture_output=True,
+                         text=True, encoding="utf-8", errors="replace")
     if ran.returncode:
         raise Failed("did not build", ran.stderr[-3000:])
-    exe = ROOT / "target/release/examples" / ("behaviour.exe" if os.name == "nt" else "behaviour")
+    exe = target / "release/examples" / ("behaviour.exe" if os.name == "nt" else "behaviour")
     ran = subprocess.run([exe], input="\n".join([*wanted, ""]).encode(), capture_output=True)
-    blocks = re.split(r"^#\n", ran.stdout.decode("utf-8", "replace"), flags=re.M)[1:]
+    built_in, *blocks = re.split(r"^#\n", ran.stdout.decode("utf-8", "replace"), flags=re.M)
     if ran.returncode or len(blocks) != len(wanted):
         raise Failed("did not run to the end", ran.stderr.decode("utf-8", "replace")[-3000:])
+    if Path(built_in.strip()) != root / "bench":
+        raise Failed("is a build of another version", f"built in {built_in.strip()}, not in {root / 'bench'}")
     return dict(zip(wanted, blocks))
 
 

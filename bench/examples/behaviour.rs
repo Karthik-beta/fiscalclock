@@ -4,8 +4,9 @@
 //! scripts/behaviour.py, which builds this file against two versions of the
 //! core and compares what they write.
 //!
-//! It reads one definition per line and writes one block per definition: a line
-//! `#`, then `call <operation> <arguments> <answer>`, `days <first> <last> <answer>`
+//! It writes the folder it was built in, so that a reused build of the other
+//! version cannot pass for this one. Then it reads one definition per line and
+//! writes one block per definition: a line `#`, then `call <operation> <arguments> <answer>`, `days <first> <last> <answer>`
 //! for each run of days with one answer, and `period <level> <year> <index> <answer>`.
 //! It uses only the JSON API, so changes inside the core do not break it. An
 //! answer that it cannot read stops it, so a new format never looks like no change.
@@ -30,6 +31,7 @@ const LEVELS: [&str; 4] = ["year", "quarter", "period", "week"];
 
 fn main() -> io::Result<()> {
     let mut out = io::BufWriter::new(io::stdout().lock());
+    writeln!(out, "{}", env!("CARGO_MANIFEST_DIR"))?;
     for definition in io::stdin().lock().lines() {
         writeln!(out, "#")?;
         answers(&definition?, &mut out)?;
