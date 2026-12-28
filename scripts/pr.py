@@ -240,9 +240,12 @@ def ci_failure(name, kind, reproduce, fix, lines, where, repository):
 
 def job_log(number, sleep=time.sleep):
     """A job's log, which GitHub can take a while to serve after the job ends."""
+    # Logs have colour codes, which newer versions of gh print only when asked. clean() removes them.
+    flag = "--allow-escape-sequences"
+    flags = [flag] if flag in gh("api", "--help") else []
     for left in range(5, -1, -1):
         try:
-            return gh("api", f"repos/{REPO}/actions/jobs/{number}/logs")
+            return gh("api", f"repos/{REPO}/actions/jobs/{number}/logs", *flags)
         except Stop as stop:
             print(stop, file=sys.stderr, flush=True)
             if left:
@@ -515,6 +518,8 @@ def self_test():
 
     def fake(*args, ok=True):
         path = next((a for a in args if a.startswith(f"repos/{REPO}/")), "").removeprefix(f"repos/{REPO}/")
+        if args == ("api", "--help"):
+            return ""
         if args[:2] == ("api", "user"):
             return json.dumps({"login": state["me"]})
         if args[:2] == ("api", "graphql"):
