@@ -517,7 +517,8 @@ def command_text(step):
 
 
 def relevant(lines, limit=30):
-    """The lines from just before the first error, or else the last ones."""
+    """The lines from just before the first error, or else the last ones, without the commands."""
+    lines = [line[:300] for line in lines if not line.startswith("$ ")]
     first = next((n for n, line in enumerate(lines) if re.search(r"\b(error|ERROR|FAIL|FAILED|panicked)\b", line)), None)
     start = len(lines) - limit if first is None else first - 2
     return lines[max(0, start):][:limit]
@@ -612,7 +613,7 @@ def self_test():
     fmt, proofs = GROUPS["rust"][0], next(step for step in GROUPS["lean"] if step.name == "lean_toolchain")
     bad = failure("rust", fmt, ["$ cargo", "Diff in scripts/check.py:12:", "error: x", *["y"] * 50])
     assert (bad["code"], bad["kind"], bad["where"]) == ("RUST-001", "rule", "scripts/check.py:12"), bad
-    assert len(bad["log"]) == 30 and bad["reproduce"] == "cargo fmt --all --check"
+    assert len(bad["log"]) == 30 and "$ cargo" not in bad["log"] and bad["reproduce"] == "cargo fmt --all --check"
     missing = failure("lean", proofs, [f"lake not found: {HINTS['lake']}"])
     assert missing["kind"] == "infrastructure" and "no proof was checked" in missing["fix"], missing
     print("self-test passed")
@@ -700,7 +701,7 @@ def main():
     print("\n".join(results + left_lines))
     if left:
         how = " ".join(left) if args.heavy or args.groups else "--changed --heavy"
-        print(f"Nothing left to CI was checked here. To run it: python -I scripts/check.py {how}")
+        print(f"What is left to CI was not checked here. To run it: python -I scripts/check.py {how}")
     return int(bool(failures))
 
 
