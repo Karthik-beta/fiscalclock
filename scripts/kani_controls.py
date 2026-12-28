@@ -174,7 +174,15 @@ CONTROLS = [
     ("timeline::history_proofs::push_appends_the_segment_and_returns_the_key_after_it", "timeline.rs",
      "let last = Key(first.0 + years - 1);", "let last = Key(first.0 + years);"),
     # The first day of each segment is in the one before it.
-    ("timeline::history_proofs::year_at_picks_the_only_segment_that_contains_the_date", "timeline.rs",
+    ("timeline::history_proofs::year_at_picks_a_single_segment_exactly_when_it_contains_the_date", "timeline.rs",
+     "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
+    ("timeline::history_proofs::year_at_picks_the_only_one_of_two_segments_that_contains_the_date", "timeline.rs",
+     "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
+    ("timeline::history_proofs::year_at_picks_the_only_one_of_three_segments_that_contains_the_date", "timeline.rs",
+     "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
+    ("timeline::history_proofs::year_at_picks_the_only_one_of_four_segments_that_contains_the_date", "timeline.rs",
+     "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
+    ("timeline::history_proofs::year_at_picks_the_only_one_of_five_segments_that_contains_the_date", "timeline.rs",
      "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
     # Every second year repeats the one before it.
     ("timeline::history_proofs::year_in_gives_every_year_of_a_segment_the_bounds_of_its_rule_key", "timeline.rs",

@@ -104,6 +104,10 @@ fn no_week_bounds(_: (Edge, u32, AnchorDay, Rule), _: Weekday, _: i32) -> (Date,
     unreachable!()
 }
 
+fn no_key_of(_: &Structure, _: Weekday, _: Date) -> i32 {
+    unreachable!()
+}
+
 fn no_stub_anchor(_: &StubYear, _: Weekday, _: Date) -> Date {
     unreachable!()
 }
@@ -117,7 +121,14 @@ fn only_segment_and_key(timeline: &Timeline, i: usize, key: Key) -> FiscalYear<'
     FiscalYear {
         key,
         segment: i,
-        ..year_with_weeks((Date::MIN, Date::MAX), timeline.week_start)
+        position: 0,
+        source: timeline.segments[0].source,
+        start: Date::MIN,
+        end: Date::MIN,
+        origin: Date::MIN,
+        quarter_totals: &[0],
+        division: Division::Table { starts: &[] },
+        special: 0,
     }
 }
 
@@ -386,18 +397,46 @@ fn any_key() -> i32 {
     kani::any_where(|k| (-3..=20_000).contains(k))
 }
 
+// Two entries, each with a transition, make at most five segments.
+
+#[kani::proof]
+#[kani::unwind(4)]
+#[kani::stub(Structure::key_of, no_key_of)]
+#[kani::stub(Timeline::year_in, only_segment_and_key)]
+fn year_at_picks_a_single_segment_exactly_when_it_contains_the_date() {
+    check_year_at_finds_the_segment::<1>();
+}
+
+#[kani::proof]
+#[kani::unwind(5)]
+#[kani::stub(Structure::key_of, no_key_of)]
+#[kani::stub(Timeline::year_in, only_segment_and_key)]
+fn year_at_picks_the_only_one_of_two_segments_that_contains_the_date() {
+    check_year_at_finds_the_segment::<2>();
+}
+
+#[kani::proof]
+#[kani::unwind(6)]
+#[kani::stub(Structure::key_of, no_key_of)]
+#[kani::stub(Timeline::year_in, only_segment_and_key)]
+fn year_at_picks_the_only_one_of_three_segments_that_contains_the_date() {
+    check_year_at_finds_the_segment::<3>();
+}
+
+#[kani::proof]
+#[kani::unwind(7)]
+#[kani::stub(Structure::key_of, no_key_of)]
+#[kani::stub(Timeline::year_in, only_segment_and_key)]
+fn year_at_picks_the_only_one_of_four_segments_that_contains_the_date() {
+    check_year_at_finds_the_segment::<4>();
+}
+
 #[kani::proof]
 #[kani::unwind(8)]
+#[kani::stub(Structure::key_of, no_key_of)]
 #[kani::stub(Timeline::year_in, only_segment_and_key)]
-fn year_at_picks_the_only_segment_that_contains_the_date() {
-    // Two entries, each with a transition, make five segments.
-    match kani::any::<u8>() {
-        0 => check_year_at_finds_the_segment::<1>(),
-        1 => check_year_at_finds_the_segment::<2>(),
-        2 => check_year_at_finds_the_segment::<3>(),
-        3 => check_year_at_finds_the_segment::<4>(),
-        _ => check_year_at_finds_the_segment::<5>(),
-    }
+fn year_at_picks_the_only_one_of_five_segments_that_contains_the_date() {
+    check_year_at_finds_the_segment::<5>();
 }
 
 /// Part 3: a segment of any consecutive years of a table of up to `N - 1` years.
@@ -464,6 +503,8 @@ fn year_in_gives_every_year_of_a_segment_the_bounds_of_its_rule_key() {
 
 #[kani::proof]
 #[kani::unwind(28)]
+#[kani::stub(fixed_bounds, no_fixed_bounds)]
+#[kani::stub(week_bounds, no_week_bounds)]
 #[kani::stub(Timeline::year_in, only_segment_and_key)]
 fn year_at_returns_the_year_of_the_segment_that_contains_the_date() {
     with_segment_of_a_table::<27>(check_year_at_segment);

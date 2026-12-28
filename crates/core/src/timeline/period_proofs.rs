@@ -635,8 +635,10 @@ fn any_anchor(s: &StubYear, week_start: Weekday, start: Date) -> Date {
 }
 
 #[kani::proof]
-#[kani::unwind(14)]
+#[kani::unwind(6)]
 #[kani::stub(stub_anchor, any_anchor)]
+#[kani::stub(week_bounds, no_week_bounds)]
+#[kani::stub(anchored_starts, no_anchored_starts)]
 fn trial_year_in_stub_grid_of_any_anchor() {
     let (month, day, short_month) = any_fixed_start();
     let week_start = any_weekday();
@@ -661,4 +663,37 @@ fn trial_year_in_stub_grid_of_any_anchor() {
     let anchor = fy.start.add(special as i32 + week_start.index() as i32);
     assert!(grid.add(7 * weeks as i32) == anchor.add(1));
     core::mem::forget(timeline);
+}
+
+fn no_week_bounds(_: (Edge, u32, AnchorDay, Rule), _: Weekday, _: i32) -> (Date, Date) {
+    unreachable!()
+}
+
+fn no_anchored_starts(_: &AnchoredYear, _: Weekday, _: Date) -> [Date; MAX_ANCHORED + 1] {
+    unreachable!()
+}
+
+#[kani::proof]
+#[kani::unwind(6)]
+#[kani::stub(week_bounds, no_week_bounds)]
+#[kani::stub(anchored_starts, no_anchored_starts)]
+fn trial_small_stub_bounds() {
+    with_stub_year(check_stub_bounds);
+}
+
+#[kani::proof]
+#[kani::unwind(6)]
+#[kani::stub(week_bounds, no_week_bounds)]
+#[kani::stub(anchored_starts, no_anchored_starts)]
+fn trial_small_stub_grid() {
+    with_stub_year(check_stub_grid);
+}
+
+#[kani::proof]
+#[kani::unwind(6)]
+#[kani::solver(kissat)]
+#[kani::stub(week_bounds, no_week_bounds)]
+#[kani::stub(anchored_starts, no_anchored_starts)]
+fn trial_small_stub_bounds_kissat() {
+    with_stub_year(check_stub_bounds);
 }
