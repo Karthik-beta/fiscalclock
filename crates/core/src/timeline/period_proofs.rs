@@ -5,14 +5,15 @@
 //!
 //! A period proof takes any year whose `Division` meets the conditions that
 //! validation and the year's own arithmetic guarantee, which each one states.
-//! The `year_in_…` proofs show that `Timeline::year_in` builds the division
-//! from the definition in the way those conditions say.
+//! The `year_in_…` proofs, here and in `slow_proofs.rs`, show that
+//! `Timeline::year_in` builds the division from the definition in the way those
+//! conditions say.
 
 use alloc::vec;
 
 use super::proofs::*;
 use super::*;
-use crate::definition::{FixedDate, WeekBased};
+use crate::definition::WeekBased;
 
 /// More weeks than there are between the first and the last supported date.
 const MAX_WEEKS: u32 = 521_723;
@@ -35,7 +36,7 @@ fn any_running_totals(max: u32) -> ([u32; 14], usize) {
 }
 
 /// A year of the periods that `quarter_totals` and `division` give.
-fn year_of_periods<'a>(
+pub(super) fn year_of_periods<'a>(
     dates: (Date, Date),
     quarter_totals: &'a [u32],
     division: Division<'a>,
@@ -87,7 +88,8 @@ pub(super) fn check_period_of(fy: &FiscalYear<'_>) {
 // 3. a fiscal month starts within its calendar month, or on the first day of
 //    the next one;
 // 4. a date is within its calendar month;
-// 5. from 3 and 4, `period_of` returns the fiscal month that contains the date.
+// 5. from 3 and 4, `period_of` returns the fiscal month that contains the date. This one
+//    is in `slow_proofs.rs`.
 //
 // 1 and 2 make the periods tile the year, so the one in 5 is the only one.
 
@@ -107,7 +109,7 @@ fn fiscal_months_start_in_order() {
 }
 
 /// Any year of `n` fiscal months from month `first` on.
-fn any_year_of_months(dates: (Date, Date), check: impl Fn(&FiscalYear<'_>, i32, i32)) {
+pub(super) fn any_year_of_months(dates: (Date, Date), check: impl Fn(&FiscalYear<'_>, i32, i32)) {
     let (_, day, short_month) = any_fixed_start();
     let first = any_month_index();
     let n: i32 = kani::any_where(|n| (1..=120_120).contains(n));
@@ -140,7 +142,11 @@ fn periods_of_months_run_from_one_month_start_to_the_next() {
     });
 }
 
-fn starts_within_its_month(day: u32, short_month: Option<ShortMonth>, index: i32) -> bool {
+pub(super) fn starts_within_its_month(
+    day: u32,
+    short_month: Option<ShortMonth>,
+    index: i32,
+) -> bool {
     let start = month_start(day, short_month, index);
     first_of_month(index) <= start && start <= first_of_month(index + 1)
 }
@@ -151,7 +157,7 @@ fn fiscal_months_start_within_their_calendar_month_or_right_after_it() {
     assert!(starts_within_its_month(day, short_month, any_month_index()));
 }
 
-fn is_within_its_month(date: Date) -> bool {
+pub(super) fn is_within_its_month(date: Date) -> bool {
     let index = month_index(date.year(), date.month());
     first_of_month(index) <= date && date < first_of_month(index + 1)
 }
@@ -159,35 +165,6 @@ fn is_within_its_month(date: Date) -> bool {
 #[kani::proof]
 fn every_date_is_within_its_calendar_month() {
     assert!(is_within_its_month(any_day()));
-}
-
-// What is assumed about the date and the months around it is what the two
-// proofs above show for every date and month, not a condition on the input.
-#[kani::proof]
-fn period_of_is_the_fiscal_month_that_contains_the_date() {
-    let date = any_day();
-    any_year_of_months((any_day(), any_day()), |fy, first, n| {
-        let Division::Months {
-            day, short_month, ..
-        } = fy.division
-        else {
-            return;
-        };
-        let index = month_index(date.year(), date.month());
-        kani::assume(is_within_its_month(date));
-        kani::assume(starts_within_its_month(day, short_month, index - 1));
-        kani::assume(starts_within_its_month(day, short_month, index + 1));
-        // The date is in the year: from the first month's start to the end of
-        // the last one. Months start in order, so this puts its own month there.
-        let in_month = |i: i32| {
-            month_start(day, short_month, i) <= date && date < month_start(day, short_month, i + 1)
-        };
-        let own = if in_month(index) { index } else { index - 1 };
-        kani::assume(first <= own && own < first + n);
-        let found = fy.period_of(date) as i32;
-        assert!(1 <= found && found <= n);
-        assert!(in_month(first + found - 1));
-    });
 }
 
 /// A timeline of one year with `shape`, to look at what `year_in` makes of it.
@@ -215,40 +192,16 @@ pub(super) fn one_year(
     }
 }
 
-fn one_year_of_rule(rule: Structure, first_rule_key: i32, week_start: Weekday) -> Timeline {
+pub(super) fn one_year_of_rule(
+    rule: Structure,
+    first_rule_key: i32,
+    week_start: Weekday,
+) -> Timeline {
     let shape = Shape::Rule {
         rule,
         first_rule_key,
     };
     one_year(shape, (Date::MIN, Date::MIN), 12, week_start)
-}
-
-#[kani::proof]
-#[kani::unwind(14)]
-fn year_in_gives_a_fixed_date_year_its_fiscal_months() {
-    let (month, day, short_month) = any_fixed_start();
-    let y = any_year();
-    let rule = Structure::FixedDate(FixedDate {
-        month,
-        day,
-        short_month,
-        quarters: Vec::new(),
-        special_periods: 0,
-    });
-    let timeline = one_year_of_rule(rule, y, Weekday::Monday);
-    let fy = timeline.year_in(0, Key(0));
-    let Division::Months {
-        first,
-        day: d,
-        short_month: s,
-    } = fy.division
-    else {
-        panic!("not fiscal months");
-    };
-    assert!(d == day && s == short_month);
-    assert!(fy.start == month_start(d, s, first));
-    assert!(fy.end == month_start(d, s, first + 12));
-    core::mem::forget(timeline);
 }
 
 // Runs of weeks. The year is `7 * total` days, or 7 more with an extra week,
@@ -337,37 +290,9 @@ fn stub_year_periods_tile_the_year() {
 
 #[kani::proof]
 #[kani::unwind(15)]
+#[kani::solver(kissat)]
 fn period_of_is_the_only_stub_year_period_that_contains_the_date() {
     check_stub(check_period_of);
-}
-
-// `stub_errors` checks this year and this anchor.
-#[kani::proof]
-#[kani::unwind(14)]
-fn year_in_ends_the_first_stub_period_at_the_anchor() {
-    let (month, day, short_month) = any_fixed_start();
-    let (y, week_start) = (any_year(), any_weekday());
-    let weeks: u32 = kani::any_where(|n| (1..=52).contains(n));
-    let (anchor_month, anchor_day, anchor_rule) = (any_month(), any_anchor_day(), any_rule());
-    let stub = || StubYear {
-        month,
-        day,
-        short_month,
-        anchor_month,
-        anchor_day,
-        anchor_rule,
-        periods: vec![weeks],
-        quarters: Vec::new(),
-        special_periods: 0,
-    };
-    let timeline = one_year_of_rule(Structure::Stub(stub()), y, week_start);
-    let fy = timeline.year_in(0, Key(0));
-    let Division::Stub { grid, .. } = fy.division else {
-        panic!("not a stub year");
-    };
-    assert!((fy.start, fy.end) == fixed_bounds(month, day, short_month, y));
-    assert!(grid.add(7 * weeks as i32) == stub_anchor(&stub(), week_start, fy.start).add(1));
-    core::mem::forget(timeline);
 }
 
 // Anchored periods. Validation (`RULE_CONFLICT`) checks in every supported year
@@ -397,33 +322,6 @@ fn anchored_periods_tile_the_year() {
 #[kani::unwind(15)]
 fn period_of_is_the_only_anchored_period_that_contains_the_date() {
     check_anchored(check_period_of);
-}
-
-// The other starts are those that `conflict_errors` checks: both call
-// `anchored_starts` with the year's first day.
-#[kani::proof]
-#[kani::unwind(14)]
-fn year_in_starts_the_first_anchored_period_with_the_year() {
-    let rule = Structure::Anchored(AnchoredYear {
-        edge: any_edge(),
-        month: any_month(),
-        day: any_anchor_day(),
-        rule: any_rule(),
-        months: Vec::from(core::array::from_fn::<u32, MAX_ANCHORED, _>(|_| {
-            any_month()
-        })),
-        anchor_day: any_anchor_day(),
-        anchor_rule: any_rule(),
-        quarters: Vec::new(),
-        special_periods: 0,
-    });
-    let timeline = one_year_of_rule(rule, any_year(), any_weekday());
-    let fy = timeline.year_in(0, Key(0));
-    let Division::Anchored { starts } = fy.division else {
-        panic!("not anchored periods");
-    };
-    assert!(starts[0] == fy.start);
-    core::mem::forget(timeline);
 }
 
 // Quarters are runs of periods, so they need no dates. `running_totals` gives
