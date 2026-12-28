@@ -28,8 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # The packages' jobs. identical-output compares the transcript of each binding
 # that ran with the ones from rust and mcp, so it never runs without those two.
 COMPARE = "rust mcp identical-output"
-CORE = f"{COMPARE} cli msrv semver bench python js c dotnet go fuzz coverage"
-VECTORS = f"{COMPARE} cli msrv python js c dotnet go fuzz coverage verification"
+CORE = f"{COMPARE} cli msrv semver bench behaviour python js c dotnet go fuzz coverage"
+VECTORS = f"{COMPARE} cli msrv behaviour python js c dotnet go fuzz coverage verification"
 # Every job with a condition. `verification` is docs.yml's evidence and vector
 # checks; the others are jobs of ci.yml.
 ALL = f"{CORE} deny dbt verification"
@@ -60,13 +60,14 @@ RULES = [
     (r"scripts/(changelog|check|check_binding_types|check_headers|check_packages|check_scores|check_versions|flaky|pr|release_notes|same_files|smoke)\.(py|mjs)", ""),
     (r"scripts/(kani|lean)_controls\.py|bindings/python/tests/soak\.py|bindings/js/scripts/soak\.mjs", ""),
     (r"scripts/check_bench\.py", "bench"),
+    (r"scripts/behaviour\.py", "behaviour"),
     (r"scripts/check_definition_schema\.py", "verification"),
     (r"scripts/previous_vectors\.py", "rust"),
     # Vectors and examples.
     (r"conformance/(generators|schema)/.*", "verification"),
     (r"conformance/vectors/cited/(nrf-53-week-years|apple-10q-2023-12-30|vishay-10q-quarter-ends)\.json", f"{VECTORS} dbt"),
     (r"conformance/(vectors/.*|cases\.jsonl)", VECTORS),
-    (r"docs/examples/.*", "cli bench python js dbt verification"),
+    (r"docs/examples/.*", "cli bench behaviour python js dbt verification"),
     (r"(.*/)?definition-v1\.schema\.json", "rust python js verification"),
     # Rust. The proofs compile only under Kani, but rustfmt reads them.
     (r"fuzz/.*", "fuzz"),
@@ -80,6 +81,7 @@ RULES = [
     (r"crates/schema/.*", "rust"),
     (r"cli/tests/.*", "rust cli"),
     (r"cli/.*", "rust cli msrv fuzz"),
+    (r"bench/examples/.*", "rust behaviour"),
     (r"bench/.*", "rust bench"),
     (r"bindings/python/.*", f"{COMPARE} python"),
     (r"bindings/js/.*", f"{COMPARE} js"),
@@ -136,6 +138,7 @@ def self_test():
         (["crates/core/tests/conformance.rs"], CORE),
         (["bindings/python/tests/test_api.py"], f"{COMPARE} python"),
         (["bindings/dotnet/src/Native.cs"], f"{COMPARE} dotnet"),
+        (["bench/examples/behaviour.rs", "scripts/behaviour.py"], "rust behaviour"),
         (["crates/ffi/src/lib.rs"], f"{COMPARE} msrv c dotnet go"),
         (["bindings/go/types.go"], "go"),
         (["integrations/dbt/macros/dimension.sql"], "dbt"),

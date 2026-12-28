@@ -339,6 +339,67 @@ jobs:
             python3 -I scripts/check_bench.py "$RUNNER_TEMP/base.txt" "$RUNNER_TEMP/head.txt"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # The answers for every day from 1990 to 2060 of every definition in
+  # conformance/ and docs/examples/, compared with the base's
+  # (scripts/behaviour.py has the rules). On main it only stores the answers,
+  # for the pull requests whose base is that commit.
+  behaviour:
+    needs: [changes, consistency]
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'behaviour')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read # tells an issue from a pull request
+      pull-requests: read # reads the current description, which a re-run does not refresh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # HEAD is the pull request merged into its base, HEAD^1 the base.
+          fetch-depth: 2
+      - name: The comparison works on made-up answers
+        run: python3 -I scripts/behaviour.py --self-test
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - name: Name the base commit
+        id: base
+        run: echo "sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+      # Main's answers, only for this exact commit. Without them the job builds the base.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          path: target/behaviour/stored.json
+          key: behaviour-${{ steps.base.outputs.sha }}
+      - name: Answers, compared with the base, in the job summary
+        if: github.event_name == 'pull_request'
+        run: python3 -I scripts/behaviour.py compare HEAD^1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+      - name: Show the comparison
+        if: always() && github.event_name == 'pull_request'
+        run: if [ -f target/behaviour/summary.md ]; then cat target/behaviour/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: behaviour
+          path: |
+            target/behaviour/behaviour.json
+            target/behaviour/summary.md
+            target/behaviour/changes.txt
+          overwrite: true
+      - name: Store this commit's answers
+        if: github.event_name != 'pull_request'
+        run: python3 -I scripts/behaviour.py store
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push'
+        with:
+          path: target/behaviour/stored.json
+          key: behaviour-${{ github.sha }}
+
   python:
     needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'python')
@@ -811,7 +872,7 @@ jobs:
   # before it failed does not.
   ci-passed:
     if: always()
-    needs: [changes, rust, cli, mcp, msrv, semver, deny, bench, python, js, c, dotnet, identical-output, fuzz, coverage, consistency, dbt, go]
+    needs: [changes, rust, cli, mcp, msrv, semver, deny, bench, behaviour, python, js, c, dotnet, identical-output, fuzz, coverage, consistency, dbt, go]
     runs-on: ubuntu-24.04
     outputs:
       bad: ${{ steps.verdict.outputs.bad }}

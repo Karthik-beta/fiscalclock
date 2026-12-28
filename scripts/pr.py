@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -52,6 +53,8 @@ STEPS = {
     "deny": {"Dependencies meet deny.toml": "deny"},
     "bench": {"The comparison passes and fails on recorded timings": "bench_compare",
               "Benchmarks, compared with the base, in the job summary": "bench"},
+    "behaviour": {"The comparison works on made-up answers": "behaviour_self_test",
+                  "Answers, compared with the base, in the job summary": "behaviour"},
     "python": {"Build and install the wheel": "py_wheel", "Tests": "py_tests",
                "Consumer-side type check of the installed package": "py_typecheck",
                "pandas accessor tests and type check": "py_pandas_tests",
@@ -323,6 +326,16 @@ def build_report(runs, base, head, number):
     return {**check.report(base, failures, head), "overlaps": overlaps(number) if number else []}
 
 
+def behaviour(runs):
+    """What the behaviour job of these runs found (scripts/behaviour.py), or None if it did not run."""
+    for run in runs:
+        with tempfile.TemporaryDirectory() as folder:
+            got = gh("run", "download", str(run["id"]), "--repo", REPO, "--name", "behaviour", "--dir", folder, ok=False)
+            if got is not None:
+                return json.loads((Path(folder) / "behaviour.json").read_text(encoding="utf-8"))
+    return None
+
+
 def text(report):
     """The report as Markdown, for the job summary and the terminal."""
     lines = [f"head: `{report['head']}`", f"behind main: {report['behind_main']}",
@@ -330,7 +343,10 @@ def text(report):
              "overlaps: " + ("; ".join(f"#{one['pr']} ({', '.join(one['files'])})" for one in report["overlaps"]) or "none"),
              f"failures: {len(report['failures'])}",
              *(f"{one['workflow']}: {one['state']}" for one in report.get("waiting", ()))]
-    out = "\n".join(f"- {line}" for line in lines) + "\n"
+    found = report.get("behaviour")
+    if found:
+        lines += [f"behaviour: {found['headline']}", *(f"  - {one['calendar']}, {one['when']}: {one['change']}" for one in found.get("examples", ()))]
+    out = "\n".join(line if line.startswith("  - ") else f"- {line}" for line in lines) + "\n"
     for one in report["failures"]:
         out += f"\n### {one['code']} {one['job']}: {one['step'] or 'the whole job'}\n\n"
         for key in ("kind", "where", "theorem", "goal", "differs", "reproduce", "fix", "docs"):
@@ -372,6 +388,7 @@ def explain(number, as_json):
     runs = latest_runs(head)
     report = build_report([run for run in runs if run["conclusion"] not in ("success", "skipped", "cancelled")], base, head, number)
     report["waiting"] = [{"workflow": run["name"], "state": state} for run in runs if (state := unfinished(run))]
+    report["behaviour"] = behaviour([run for run in runs if run["name"] == "ci"])
     print(json.dumps(report, indent=2) if as_json else text(report))
 
 
@@ -381,6 +398,7 @@ def ci_report():
     match = re.fullmatch(r"refs/pull/(\d+)/merge", os.environ["GITHUB_REF"])
     number = int(match[1]) if match else None
     report = build_report([run], fetch(number), run["head_sha"], number)
+    report["behaviour"] = behaviour([run])
     Path("report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
         summary.write(text(report))
@@ -651,6 +669,9 @@ def self_test():
         assert unfinished({"status": "completed", "conclusion": "failure"}) is None
         empty = {"head": "x", "behind_main": 0, "conflicts": [], "overlaps": [], "failures": []}
         assert "- ci: waiting to start" in text({**empty, "waiting": [{"workflow": "ci", "state": "waiting to start"}]})
+        shown = text({**empty, "behaviour": {"headline": "7 of 9 answers changed", "examples": [
+            {"calendar": "x.json", "when": "2028-01-30", "change": "week 52 became week 53"}]}})
+        assert "- behaviour: 7 of 9 answers changed\n  - x.json, 2028-01-30: week 52 became week 53\n" in shown, shown
         files = {1: ["a", "b"], 2: ["b", "c"], 3: ["d"]}
         state["graphql"] = {"data": {"repository": {"pullRequests": {"nodes": [
             {"number": n, "files": {"nodes": [{"path": p} for p in paths]}} for n, paths in files.items()]}}}}
