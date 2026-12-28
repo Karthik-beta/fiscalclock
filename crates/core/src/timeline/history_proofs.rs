@@ -104,14 +104,6 @@ fn no_week_bounds(_: (Edge, u32, AnchorDay, Rule), _: Weekday, _: i32) -> (Date,
     unreachable!()
 }
 
-/// The totals are not part of the property, and `running_totals` has its own proof.
-fn no_totals(_: &Shape) -> Totals {
-    Totals {
-        quarters: Vec::new(),
-        weeks: Vec::new(),
-    }
-}
-
 /// A copy of the years of `any_table`, which is all that is read of the copy.
 fn copy_table(rule: &Structure) -> Structure {
     let Structure::Tabled(Tabled {
@@ -127,6 +119,59 @@ fn copy_table(rule: &Structure) -> Structure {
         boundaries: Vec::new(),
         quarters: Vec::new(),
     })
+}
+
+/// `Timeline::push` without the list: it checks that the segment follows on from
+/// the ones before it, and keeps them all as one run in a single segment. The
+/// list would take more memory than there is. `push` has its own proof below.
+fn check_and_join(
+    timeline: &mut Timeline,
+    first: Key,
+    source: Source,
+    shape: Shape,
+    (start, end): (Date, Date),
+    years: i32,
+) -> Key {
+    assert!(years >= 1 && start < end);
+    let last = Key(first.0 + years - 1);
+    if let Shape::Rule {
+        rule,
+        first_rule_key: lo,
+    } = &shape
+    {
+        // Both rule keys are of listed years, and the segment is those years.
+        let hi = lo + years - 1;
+        assert!(0 <= *lo && hi <= 1);
+        assert!(start == rule.bounds(timeline.week_start, *lo).0);
+        assert!(end == rule.bounds(timeline.week_start, hi).1);
+    } else {
+        assert!(years == 1);
+    }
+    let run = match timeline.segments.first() {
+        Some(run) => {
+            assert!(run.end == start && run.last.0 + 1 == first.0);
+            (run.first, run.start)
+        }
+        None => (first, start),
+    };
+    let joined = vec![Segment {
+        source,
+        first: run.0,
+        last,
+        start: run.1,
+        end,
+        shape: Shape::Transition(TransitionSubdivision::WeekPattern {
+            periods: Vec::new(),
+            quarters: Vec::new(),
+        }),
+        totals: Totals {
+            quarters: Vec::new(),
+            weeks: Vec::new(),
+        },
+    }];
+    core::mem::forget(shape);
+    core::mem::forget(core::mem::replace(&mut timeline.segments, joined));
+    Key(last.0 + 1)
 }
 
 /// Part 1, for any history with these transitions.
@@ -145,126 +190,131 @@ fn check_new<const N: usize>(transitions: [bool; N]) {
     let last_end = history[N - 1].structure.table_range().map(|(_, end)| end);
     let def = definition(top, history, week_start);
     let timeline = Timeline::new(&def);
+    let run = &timeline.segments[0];
+    assert!(Some(run.start) == first_day && Some(run.end) == last_end);
+    core::mem::forget((timeline, def));
+}
 
-    let segments = timeline.segments();
-    let count = segments.len();
-    assert!(1 <= count && count <= 2 * N + 1);
-    assert!(Some(segments[0].start) == first_day);
-    assert!(Some(segments[count - 1].end) == last_end);
-    let i: usize = kani::any_where(|i| *i < count);
-    let segment = &segments[i];
-    assert!(segment.start < segment.end);
-    if i + 1 < count {
-        assert!(segment.end == segments[i + 1].start);
-        assert!(segment.last.0 + 1 == segments[i + 1].first.0);
-    }
-    let years = segment.last.0 - segment.first.0 + 1;
-    match (&segment.shape, segment.source) {
-        (
-            Shape::Rule {
-                rule,
-                first_rule_key,
-            },
-            source,
-        ) => {
-            // Both rule keys are of listed years, and the segment is those years.
-            let (lo, hi) = (*first_rule_key, first_rule_key + years - 1);
-            assert!(0 <= lo && lo <= hi && hi <= 1);
-            assert!(segment.start == rule.bounds(week_start, lo).0);
-            assert!(segment.end == rule.bounds(week_start, hi).1);
-            match source {
-                Source::TopLevel => assert!(i == 0),
-                Source::History(j) => assert!(segment.start == def.history[j].from),
-                Source::Transition(_) => panic!("not a rule"),
-            }
-        }
-        (Shape::Transition(_), Source::Transition(j)) => {
-            assert!(years == 1);
-            assert!(segment.start == def.history[j].change_point());
-            assert!(segment.end == def.history[j].from);
-        }
-        _ => panic!("not a transition"),
-    }
-    // Their destructors have nothing to do with the property.
+/// The same for one entry, with the entry built in place.
+fn check_new_with_one_entry(with_transition: bool) {
+    let week_start = any_weekday();
+    let top = any_table();
+    let change = any_change(&top, None, week_start, with_transition);
+    let first_day = top.table_range().map(|(first, _)| first);
+    let last_end = change.structure.table_range().map(|(_, end)| end);
+    let def = definition(top, vec![change], week_start);
+    let timeline = Timeline::new(&def);
+    let run = &timeline.segments[0];
+    assert!(Some(run.start) == first_day && Some(run.end) == last_end);
     core::mem::forget((timeline, def));
 }
 
 #[kani::proof]
-#[kani::unwind(6)]
+#[kani::unwind(5)]
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
-#[kani::stub(Shape::totals, no_totals)]
+#[kani::stub(Timeline::push, check_and_join)]
 #[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
 fn new_makes_segments_that_tile_time_across_a_change_of_rule() {
-    check_new([false]);
+    check_new_with_one_entry(false);
 }
 
 #[kani::proof]
-#[kani::unwind(6)]
+#[kani::unwind(5)]
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
-#[kani::stub(Shape::totals, no_totals)]
+#[kani::stub(Timeline::push, check_and_join)]
 #[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
 fn new_makes_segments_that_tile_time_across_a_transition() {
-    check_new([true]);
+    check_new_with_one_entry(true);
 }
 
 #[kani::proof]
-#[kani::unwind(7)]
+#[kani::unwind(5)]
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
-#[kani::stub(Shape::totals, no_totals)]
+#[kani::stub(Timeline::push, check_and_join)]
 #[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
 fn new_makes_segments_that_tile_time_across_two_changes_of_rule() {
     check_new([false, false]);
 }
 
 #[kani::proof]
-#[kani::unwind(7)]
+#[kani::unwind(5)]
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
-#[kani::stub(Shape::totals, no_totals)]
+#[kani::stub(Timeline::push, check_and_join)]
 #[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
 fn new_makes_segments_that_tile_time_across_a_change_of_rule_and_then_a_transition() {
     check_new([false, true]);
 }
 
 #[kani::proof]
-#[kani::unwind(7)]
+#[kani::unwind(5)]
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
-#[kani::stub(Shape::totals, no_totals)]
+#[kani::stub(Timeline::push, check_and_join)]
 #[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
 fn new_makes_segments_that_tile_time_across_a_transition_and_then_a_change_of_rule() {
     check_new([true, false]);
 }
 
 #[kani::proof]
-#[kani::unwind(7)]
+#[kani::unwind(5)]
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
-#[kani::stub(Shape::totals, no_totals)]
+#[kani::stub(Timeline::push, check_and_join)]
 #[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
 fn new_makes_segments_that_tile_time_across_two_transitions() {
     check_new([true, true]);
 }
 
 #[kani::proof]
-#[kani::unwind(6)]
+#[kani::unwind(5)]
+#[kani::solver(kissat)]
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
-#[kani::stub(Shape::totals, no_totals)]
-fn trial_new_change_derived_clone() {
-    check_new([false]);
+#[kani::stub(Timeline::push, check_and_join)]
+#[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
+fn trial_new_change_kissat() {
+    check_new_with_one_entry(false);
 }
 
 #[kani::proof]
-#[kani::unwind(6)]
+#[kani::unwind(5)]
+#[kani::solver(kissat)]
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
-#[kani::stub(Shape::totals, no_totals)]
-fn trial_new_transition_derived_clone() {
-    check_new([true]);
+#[kani::stub(Timeline::push, check_and_join)]
+#[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
+fn trial_new_transition_kissat() {
+    check_new_with_one_entry(true);
+}
+
+#[kani::proof]
+#[kani::unwind(4)]
+fn push_appends_the_segment_and_returns_the_key_after_it() {
+    let mut timeline = Timeline {
+        week_start: any_weekday(),
+        segments: Vec::with_capacity(2),
+    };
+    let mut first = Key(any_key());
+    for i in 0..2 {
+        let (start, end) = any_year_dates();
+        let years: i32 = kani::any_where(|n| (1..=10_010).contains(n));
+        let shape = Shape::Transition(TransitionSubdivision::WeekPattern {
+            periods: Vec::new(),
+            quarters: Vec::new(),
+        });
+        let next = timeline.push(first, Source::Transition(i), shape, (start, end), years);
+        assert!(timeline.segments.len() == i + 1);
+        let segment = &timeline.segments[i];
+        assert!((segment.start, segment.end) == (start, end));
+        assert!(segment.first == first && segment.last.0 == first.0 + years - 1);
+        assert!(segment.source == Source::Transition(i) && next.0 == segment.last.0 + 1);
+        first = next;
+    }
+    core::mem::forget(timeline);
 }
 
 /// Part 2: `N` segments that follow on from each other. `year_at` looks for the

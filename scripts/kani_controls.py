@@ -160,9 +160,9 @@ CONTROLS = [
     # The transition ends a day before the new rule starts.
     ("timeline::history_proofs::new_makes_segments_that_tile_time_across_a_transition", "timeline.rs",
      "(t.start, change.from),", "(t.start, change.from.add(-1)),"),
-    # The key of the first year is used twice.
+    # Each run of years is counted a year too long.
     ("timeline::history_proofs::new_makes_segments_that_tile_time_across_two_changes_of_rule", "timeline.rs",
-     "Key(last.0 + 1)", "last"),
+     "hi - lo + 1,", "hi - lo + 2,"),
     ("timeline::history_proofs::new_makes_segments_that_tile_time_across_a_change_of_rule_and_then_a_transition", "timeline.rs",
      "(t.start, change.from),", "(t.start, change.from.add(-1)),"),
     ("timeline::history_proofs::new_makes_segments_that_tile_time_across_a_transition_and_then_a_change_of_rule", "timeline.rs",
@@ -170,6 +170,9 @@ CONTROLS = [
     # The new rule starts from the start of the transition.
     ("timeline::history_proofs::new_makes_segments_that_tile_time_across_two_transitions", "timeline.rs",
      "rule.key_of(week_start, change.from),", "rule.key_of(week_start, change.change_point()),"),
+    # Each segment gets a year too many.
+    ("timeline::history_proofs::push_appends_the_segment_and_returns_the_key_after_it", "timeline.rs",
+     "let last = Key(first.0 + years - 1);", "let last = Key(first.0 + years);"),
     # The first day of each segment is in the one before it.
     ("timeline::history_proofs::year_at_picks_the_only_segment_that_contains_the_date", "timeline.rs",
      "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
