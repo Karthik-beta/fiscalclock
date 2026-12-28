@@ -96,3 +96,19 @@ fn year_in_starts_the_first_anchored_period_with_the_year() {
     assert!(starts[0] == fy.start);
     core::mem::forget(timeline);
 }
+
+// `stub_errors` checks this year and this anchor.
+#[kani::proof]
+#[kani::unwind(6)]
+#[kani::solver(kissat)]
+#[kani::stub(week_bounds, no_week_bounds)]
+#[kani::stub(anchored_starts, no_anchored_starts)]
+fn year_in_ends_the_first_stub_period_at_the_anchor() {
+    check_stub_year(|fy, _, s, week_start| {
+        let Division::Stub { grid, .. } = fy.division else {
+            panic!("not a stub year");
+        };
+        let anchor = stub_anchor(s, week_start, fy.start);
+        assert!(grid.add(7 * s.periods[0] as i32) == anchor.add(1));
+    });
+}

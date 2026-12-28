@@ -61,7 +61,7 @@ jobs:
           cargo install kani-verifier --version "$KANI_VERSION" --locked
           cargo kani setup
       # The slowest of these took 13 minutes. Two solvers at a time fit in memory.
-      # history_proofs.rs replaces some functions with stand-ins (stubbing).
+      # -Z stubbing lets some proofs replace functions with stand-ins.
       - name: Prove every harness
         run: |
           cargo kani -p fiscalclock --harness ${{ matrix.proofs }}:: -j 2 --output-format=terse -Z unstable-options -Z stubbing --harness-timeout 25m
@@ -77,6 +77,7 @@ jobs:
           - timeline::slow_proofs::period_of_is_the_fiscal_month_that_contains_the_date
           - timeline::slow_proofs::year_in_gives_a_fixed_date_year_its_fiscal_months
           - timeline::slow_proofs::year_in_starts_the_first_anchored_period_with_the_year
+          - timeline::slow_proofs::year_in_ends_the_first_stub_period_at_the_anchor
     timeout-minutes: 240
     permissions:
       contents: read
