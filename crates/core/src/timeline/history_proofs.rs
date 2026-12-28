@@ -194,7 +194,7 @@ fn check_new<const N: usize>(transitions: [bool; N]) {
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
 #[kani::stub(Shape::totals, no_totals)]
-#[kani::stub(<Structure as Clone>::clone, copy_table)]
+#[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
 fn new_makes_segments_that_tile_time_across_a_change_of_rule() {
     check_new([false]);
 }
@@ -204,7 +204,7 @@ fn new_makes_segments_that_tile_time_across_a_change_of_rule() {
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
 #[kani::stub(Shape::totals, no_totals)]
-#[kani::stub(<Structure as Clone>::clone, copy_table)]
+#[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
 fn new_makes_segments_that_tile_time_across_a_transition() {
     check_new([true]);
 }
@@ -214,7 +214,7 @@ fn new_makes_segments_that_tile_time_across_a_transition() {
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
 #[kani::stub(Shape::totals, no_totals)]
-#[kani::stub(<Structure as Clone>::clone, copy_table)]
+#[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
 fn new_makes_segments_that_tile_time_across_two_changes_of_rule() {
     check_new([false, false]);
 }
@@ -224,7 +224,7 @@ fn new_makes_segments_that_tile_time_across_two_changes_of_rule() {
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
 #[kani::stub(Shape::totals, no_totals)]
-#[kani::stub(<Structure as Clone>::clone, copy_table)]
+#[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
 fn new_makes_segments_that_tile_time_across_a_change_of_rule_and_then_a_transition() {
     check_new([false, true]);
 }
@@ -234,7 +234,7 @@ fn new_makes_segments_that_tile_time_across_a_change_of_rule_and_then_a_transiti
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
 #[kani::stub(Shape::totals, no_totals)]
-#[kani::stub(<Structure as Clone>::clone, copy_table)]
+#[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
 fn new_makes_segments_that_tile_time_across_a_transition_and_then_a_change_of_rule() {
     check_new([true, false]);
 }
@@ -244,7 +244,7 @@ fn new_makes_segments_that_tile_time_across_a_transition_and_then_a_change_of_ru
 #[kani::stub(fixed_bounds, no_fixed_bounds)]
 #[kani::stub(week_bounds, no_week_bounds)]
 #[kani::stub(Shape::totals, no_totals)]
-#[kani::stub(<Structure as Clone>::clone, copy_table)]
+#[kani::stub(<Structure as core::clone::Clone>::clone, copy_table)]
 fn new_makes_segments_that_tile_time_across_two_transitions() {
     check_new([true, true]);
 }
