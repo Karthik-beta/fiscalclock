@@ -100,7 +100,7 @@ These are the commands CI runs (`.github/workflows/ci.yml` and `docs.yml`). Run 
 
 `python -I scripts/check.py` runs every check and ends with one PASS or FAIL line per command. Name groups to run only those (`python -I scripts/check.py rust python`). `--list` prints the commands without running them. The script lints only files that git tracks, so untracked copies such as `.claude/worktrees/` or a `.venv` are skipped. It writes each command's output to `target/check/logs/`, and builds the Python wheel in its own virtual environment, `target/check/venv`.
 
-`scripts/changed_jobs.py` decides what a change needs, here and in CI, from file paths, never from the size, title or author of a change, and a file that no rule names runs everything. When you add a job, or a file that a job reads, add its rule there. Give a new command in `check.py` a code in its `CODES`.
+`scripts/changed_jobs.py` decides what a change needs, here and in CI, from file paths, never from the size, title or author of a change, and a file that no rule names runs everything. When you add a job, or a file that a job reads, add its rule there. A pull request also runs fewer platforms and versions than the nightly full run, and reuses the results of jobs whose inputs have not changed (`scripts/ci_results.py`). Give a new command in `check.py` a code in its `CODES`.
 
 The `docs` group checks links between files in the repository offline, as every CI run does. The `links` group checks every external link online, as the weekly CI run does. `--changed` checks the external links in the Markdown files that you changed. A third-party site that is down fails it without any fault in the change.
 

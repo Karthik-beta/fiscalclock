@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Names the CI jobs that a change can affect, as a JSON list.
 
-ci.yml's ``changes`` job and docs.yml call it with the event and the commit to
+ci.yml's ``changes`` job (through ci_results.py) and docs.yml call it with the event and the commit to
 compare HEAD with. A heavy job runs only when a changed file can alter its
 result. The decision reads file paths, never the size of the change: one
 character in ``crates/core/src`` can change a date.
@@ -145,6 +145,8 @@ def self_test():
         (["crates-core.rs", "xREADME"], ALL),
     ]:
         assert jobs_for(files) == set(want.split()), (files, sorted(jobs_for(files)))
+    # A new workflow may match these files too, so only these names are compared.
+    known = {"kani", "lean", "mutants", "release", "website"}
     for files, want in [
         (["README.md", "scripts/check.py"], set()),
         (["formal/FiscalModel/Dates.lean"], {"lean"}),
@@ -153,7 +155,7 @@ def self_test():
         (["crates/core/src/timeline/proofs.rs"], {"kani"}),  # mutants.yml leaves proofs out with "!"
         (["bindings/js/scripts/a/b.mjs"], {"release"}),
     ]:
-        assert workflows_for(files) == want, (files, workflows_for(files))
+        assert workflows_for(files) & known == want, (files, workflows_for(files))
     # A job added to ci.yml with a condition needs a place in ALL, and every job a place in ci-passed.
     text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8").split("\njobs:\n", 1)[1]
     parts = re.split(r"^  ([\w-]+):\n", text, flags=re.M)[1:]
@@ -161,7 +163,7 @@ def self_test():
     conditional = {name for name, body in bodies.items() if f"needs.changes.outputs.jobs), '{name}')" in body}
     assert conditional | {"verification"} == set(ALL.split()), conditional ^ set(ALL.split())
     needs = re.search(r"needs: \[(.*)\]", bodies["ci-passed"])[1].split(", ")
-    assert set(needs) == set(bodies) - {"ci-passed"}, set(needs) ^ set(bodies)
+    assert set(needs) == set(bodies) - {"ci-passed", "full-run-issue"}, set(needs) ^ set(bodies)
 
 
 if __name__ == "__main__":
