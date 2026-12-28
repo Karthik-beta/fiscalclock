@@ -10,6 +10,8 @@ character in ``crates/core/src`` can change a date.
 The first rule in RULES that matches a file decides. A file that no rule names,
 a missing base commit and a failed ``git diff`` all run everything. To see what
 some files would run: ``python -I scripts/changed_jobs.py --files README.md``.
+check.py --changed uses these rules too, and workflows_for for the workflows
+whose own ``paths`` filter decides.
 
 Every run first checks the sample changes below, and that ci.yml's jobs are the
 ones named here. Standard library only.
@@ -69,7 +71,7 @@ RULES = [
     # Rust. The proofs compile only under Kani, but rustfmt reads them.
     (r"fuzz/.*", "fuzz"),
     (r"(.*/)?Cargo\.(toml|lock)", f"{CORE} deny"),
-    (r"crates/core/src/(date|timeline)/proofs\.rs", "rust"),
+    (r"crates/core/src/(date|timeline)/(\w+_)?proofs\.rs", "rust"),
     (r"crates/core/tests/(?!conformance\.rs).*", "rust coverage"),
     (r"crates/core/.*", CORE),
     (r"crates/mcp/tests/conformance/.*", "python"),
@@ -94,12 +96,30 @@ def jobs_for(files):
     return jobs
 
 
-def changed(base):
-    """The files that differ from base, or None when git cannot tell."""
+def workflows_for(files):
+    """The workflows whose pull_request ``paths`` filter these changed files match."""
+    names = set()
+    for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        block = re.search(r"^  pull_request:\n((?:    .*\n|\n)*)", path.read_text(encoding="utf-8"), re.M)
+        _, paths, filters = block[1].partition("    paths:") if block else ("", "", "")
+        for name in files if paths else ():
+            matched = False
+            for negated, glob in re.findall(r'"(!?)([^"]+)"', filters):  # the last match decides
+                pattern = re.escape(glob).replace(r"\*\*/", "(.*/)?").replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
+                if re.fullmatch(pattern, name):
+                    matched = not negated
+            if matched:
+                names.add(path.stem)
+    return names
+
+
+def changed(base, *head):
+    """The files that differ between base and head, or the working tree without a
+    head. None when git cannot tell."""
     if not base:
         return None
     # --no-renames lists a moved file under its old path too.
-    diff = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", base, "HEAD"], cwd=ROOT, capture_output=True)
+    diff = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", base, *head], cwd=ROOT, capture_output=True)
     return [n for n in diff.stdout.decode().split("\0") if n] if diff.returncode == 0 else None
 
 
@@ -111,7 +131,7 @@ def self_test():
         ([".github/ISSUE_TEMPLATE/bug_report.yml", ".github/workflows/kani.yml"], ""),
         (["crates/core/src/date.rs"], CORE),
         (["README.md", "crates/core/src/date.rs"], CORE),
-        (["crates/core/src/timeline/proofs.rs"], "rust"),
+        (["crates/core/src/timeline/proofs.rs", "crates/core/src/timeline/slow_proofs.rs"], "rust"),
         (["crates/core/tests/properties.rs"], "rust coverage"),
         (["crates/core/tests/conformance.rs"], CORE),
         (["bindings/python/tests/test_api.py"], f"{COMPARE} python"),
@@ -128,6 +148,15 @@ def self_test():
         (["crates-core.rs", "xREADME"], ALL),
     ]:
         assert jobs_for(files) == set(want.split()), (files, sorted(jobs_for(files)))
+    for files, want in [
+        (["README.md", "scripts/check.py"], set()),
+        (["formal/FiscalModel/Dates.lean"], {"lean"}),
+        (["docs/examples/a.json"], {"website"}),
+        (["crates/core/src/date.rs"], {"kani", "lean", "mutants"}),
+        (["crates/core/src/timeline/proofs.rs"], {"kani"}),  # mutants.yml leaves proofs out with "!"
+        (["bindings/js/scripts/a/b.mjs"], {"release"}),
+    ]:
+        assert workflows_for(files) == want, (files, workflows_for(files))
     # A job added to ci.yml with a condition needs a place in ALL, and every job a place in ci-passed.
     text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8").split("\njobs:\n", 1)[1]
     parts = re.split(r"^  ([\w-]+):\n", text, flags=re.M)[1:]
@@ -144,7 +173,7 @@ if __name__ == "__main__":
     if event == "--files":
         jobs = jobs_for(rest)
     else:
-        files = changed(rest[0] if rest else "")
+        files = changed(rest[0] if rest else "", "HEAD")
         jobs = set(ALL.split()) if files is None else jobs_for(files)
         if event != "pull_request":
             jobs.discard("semver")  # compares with a pull request's base and title
