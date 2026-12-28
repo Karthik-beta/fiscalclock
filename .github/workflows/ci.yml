@@ -855,3 +855,12 @@ jobs:
         env:
           BAD: ${{ needs.ci-passed.outputs.bad }}
           GH_TOKEN: ${{ github.token }}
+
+  report:
+    if: failure()
+    needs: ci-passed
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    uses: $/.github/workflows/report.yml
