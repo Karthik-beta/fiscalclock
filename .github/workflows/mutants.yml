@@ -18,8 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        linker: [default, rust-lld]
-        n: [1, 2, 3]
+        include: [{mode: record, n: 1}, {mode: one-unit, n: 1}, {mode: one-unit, n: 2}]
     runs-on: windows-2025
     timeout-minutes: 30
     permissions:
@@ -28,7 +27,8 @@ jobs:
       run:
         shell: bash
     env:
-      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C link-arg=/Brepro -C link-arg=/DEBUG:NONE${{ matrix.linker == 'rust-lld' && ' -C linker=rust-lld.exe' || '' }}"
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C link-arg=/Brepro -C link-arg=/DEBUG:NONE"
+      EXTRA: ${{ matrix.mode == 'one-unit' && '-C codegen-units=1' || '-C save-temps --print link-args' }}
       CARGO_INCREMENTAL: 0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,20 +42,41 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
           rustc -vV
-      - name: Compile and link the module again and again for 15 minutes
+      - name: Compile and link the module again and again for 18 minutes
         run: |
-          build() { cargo build --release --locked -p fiscalclock-python --features pyo3/extension-module > build.log 2>&1 || { cat build.log; exit 1; }; }
+          build() { rm -f target/release/deps/*fiscalclock*.o; cargo rustc --release --locked -p fiscalclock-python --features pyo3/extension-module -- $EXTRA > build.log 2> err.log || { cat err.log; exit 1; }; }
           build
           dll=$(ls target/release/*fiscalclock.dll)
           mkdir kept
-          end=$((SECONDS + 900)); n=0
+          end=$((SECONDS + 1080)); n=0
           while [ $SECONDS -lt $end ]; do
             touch bindings/python/src/lib.rs
             build
             h=$(sha256sum "$dll" | cut -c1-16)
             echo "$h" >> hashes.txt
-            [ -f "kept/$h.dll" ] || cp "$dll" "kept/$h.dll"
+            if [ ! -d "kept/$h" ]; then
+              mkdir "kept/$h"; cp "$dll" build.log "kept/$h/"
+              cp target/release/deps/*fiscalclock*.o "kept/$h/" 2>/dev/null || true
+            fi
             n=$((n + 1))
           done
           echo "RESULT $n links:"; sort hashes.txt | uniq -c | sort -rn | sed 's/^/RESULT /'
-          python -c "import glob; [print('RESULT', f, 'rust_panic at', open(f,'rb').read().find(b'rust_panic')) for f in glob.glob('kept/*')]"
+          cat > cmp.py <<'EOF'
+          import pathlib, re
+          a = sorted(pathlib.Path("kept").iterdir())
+          print("RESULT kept", [(d.name, len(list(d.glob("*.o")))) for d in a])
+          if len(a) > 1:
+              x, y = a[:2]
+              for n in sorted({f.name for d in (x, y) for f in d.glob("*.o")}):
+                  p, q = x / n, y / n
+                  if not (p.exists() and q.exists()): print("RESULT only in one:", n)
+                  elif p.read_bytes() != q.read_bytes(): print("RESULT object differs:", n, p.stat().st_size, q.stat().st_size)
+              def args(d):
+                  t = re.sub(r"rustc[A-Za-z0-9]{6}", "rustcTMP", (d / "build.log").read_text(errors="replace"))
+                  return re.findall(r'"[^"]*"|\S+', t)
+              u, v = args(x), args(y)
+              print("RESULT args", len(u), len(v), "same" if u == v else "differ")
+              for i, (m, n) in enumerate(zip(u, v)):
+                  if m != n: print("RESULT arg", i, m[-110:], "|", n[-110:])
+          EOF
+          python cmp.py
