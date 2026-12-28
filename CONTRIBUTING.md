@@ -50,14 +50,6 @@ Add the vector as a function in `conformance/generators/spec_cited_vectors.py` (
 
 [AGENTS.md](AGENTS.md#build-test-and-lint) lists the tools to install and the checks CI runs. `python -I scripts/check.py` runs every check and prints one PASS or FAIL line per command; `python -I scripts/check.py rust python` runs only the named groups, and `--changed` only what your change needs. CI runs those your change needs on your pull request, so running them first is optional.
 
-## Automated review
-
-[CodeRabbit](https://www.coderabbit.ai/) also reviews pull requests, on its free plan for open-source projects. Its settings are in [`.coderabbit.yaml`](.coderabbit.yaml). Its comments are suggestions: the maintainer's review and CI decide whether a pull request merges.
-
-- As of 4 Nov 2026, CodeRabbit's [plans page](https://docs.coderabbit.ai/management/plans) says it reviews public repositories with fewer than 10 stars only when asked. If no review appears, comment `@coderabbitai review` on the pull request when it is ready.
-- `.coderabbit.yaml` turns off incremental reviews, so automatic reviews cover only the first push to a pull request, not later pushes. Comment `@coderabbitai review` again when you want a fresh review.
-- As of 4 Nov 2026, the same plans page lists the open-source plan at 1 to 10 pull request reviews per hour, depending on the repository's stars, and the [rate limits page](https://docs.coderabbit.ai/management/rate-limits) says each push counts as one review. Push finished work in one go, and comment `@coderabbitai rate limit` to see when the next review is available.
-
 ## Code review
 
 Every change reaches `main` through a pull request. The `main` ruleset requires the `ci-passed` check, an up-to-date branch, resolved review threads and one approving review, given after the last push by somebody other than the person who pushed. Until the project has a second maintainer, the maintainer merges with the administrator bypass ([GOVERNANCE.md](GOVERNANCE.md#maintainers)).
