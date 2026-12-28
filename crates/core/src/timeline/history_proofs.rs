@@ -94,7 +94,7 @@ fn definition(structure: Structure, history: Vec<Change>, week_start: Weekday) -
 }
 
 // What `Timeline::new` calls and these proofs leave out of the model, to fit in
-// memory. The first two panic, so a proof fails if a table can reach them.
+// memory. Those named `no_…` panic, so a proof fails if its input can reach them.
 
 fn no_fixed_bounds(_: u32, _: u32, _: Option<ShortMonth>, _: i32) -> (Date, Date) {
     unreachable!()
@@ -102,6 +102,23 @@ fn no_fixed_bounds(_: u32, _: u32, _: Option<ShortMonth>, _: i32) -> (Date, Date
 
 fn no_week_bounds(_: (Edge, u32, AnchorDay, Rule), _: Weekday, _: i32) -> (Date, Date) {
     unreachable!()
+}
+
+fn no_stub_anchor(_: &StubYear, _: Weekday, _: Date) -> Date {
+    unreachable!()
+}
+
+fn no_anchored_starts(_: &AnchoredYear, _: Weekday, _: Date) -> [Date; MAX_ANCHORED + 1] {
+    unreachable!()
+}
+
+/// `year_in` without its dates and periods, to see which year `year_at` asks for.
+fn only_segment_and_key(timeline: &Timeline, i: usize, key: Key) -> FiscalYear<'_> {
+    FiscalYear {
+        key,
+        segment: i,
+        ..year_with_weeks((Date::MIN, Date::MAX), timeline.week_start)
+    }
 }
 
 /// A copy of the years of `any_table`, which is all that is read of the copy.
@@ -357,7 +374,6 @@ fn check_year_at_finds_the_segment<const N: usize>() {
         Some(fy) => {
             assert!((fy.segment == i) == contains);
             assert!(fy.segment < N && fy.key == Key(first + fy.segment as i32));
-            assert!((fy.start, fy.end) == (dates[fy.segment], dates[fy.segment + 1]));
         }
         None => assert!(date < dates[0] || dates[N] <= date),
     }
@@ -372,6 +388,7 @@ fn any_key() -> i32 {
 
 #[kani::proof]
 #[kani::unwind(8)]
+#[kani::stub(Timeline::year_in, only_segment_and_key)]
 fn year_at_picks_the_only_segment_that_contains_the_date() {
     // Two entries, each with a transition, make five segments.
     match kani::any::<u8>() {
@@ -420,15 +437,16 @@ fn check_year_in_segment(timeline: &Timeline, dates: &[Date], lo: i32) {
     assert!(fy.key == Key(key) && fy.position == key - first);
 }
 
-/// `year_at` returns the year of the segment that contains the date, or `None`
-/// for a date outside the segment.
-fn check_year_at_segment(timeline: &Timeline, _: &[Date], _: i32) {
+/// `year_at` asks `year_in` for the key whose rule key `lo + n` is the listed year
+/// that contains the date, or returns `None` for a date outside the segment.
+fn check_year_at_segment(timeline: &Timeline, dates: &[Date], lo: i32) {
     let segment = &timeline.segments[0];
     let date = any_day();
     match timeline.year_at(date) {
         Some(fy) => {
             assert!(segment.first <= fy.key && fy.key <= segment.last);
-            assert!(fy.start <= date && date < fy.end);
+            let y = (lo + fy.key.0 - segment.first.0) as usize;
+            assert!(dates[y] <= date && date < dates[y + 1]);
         }
         None => assert!(date < segment.start || segment.end <= date),
     }
@@ -436,12 +454,17 @@ fn check_year_at_segment(timeline: &Timeline, _: &[Date], _: i32) {
 
 #[kani::proof]
 #[kani::unwind(28)]
+#[kani::stub(fixed_bounds, no_fixed_bounds)]
+#[kani::stub(week_bounds, no_week_bounds)]
+#[kani::stub(stub_anchor, no_stub_anchor)]
+#[kani::stub(anchored_starts, no_anchored_starts)]
 fn year_in_gives_every_year_of_a_segment_the_bounds_of_its_rule_key() {
     with_segment_of_a_table::<27>(check_year_in_segment);
 }
 
 #[kani::proof]
 #[kani::unwind(28)]
+#[kani::stub(Timeline::year_in, only_segment_and_key)]
 fn year_at_returns_the_year_of_the_segment_that_contains_the_date() {
     with_segment_of_a_table::<27>(check_year_at_segment);
 }
@@ -454,6 +477,7 @@ fn trial_year_in_segment_of_8_years() {
 
 #[kani::proof]
 #[kani::unwind(10)]
+#[kani::stub(Timeline::year_in, only_segment_and_key)]
 fn trial_year_at_segment_of_8_years() {
     with_segment_of_a_table::<9>(check_year_at_segment);
 }
@@ -531,6 +555,10 @@ fn with_transition_of_months(check: impl Fn(&FiscalYear<'_>, (Date, Date), i32))
 
 #[kani::proof]
 #[kani::unwind(14)]
+#[kani::stub(fixed_bounds, no_fixed_bounds)]
+#[kani::stub(week_bounds, no_week_bounds)]
+#[kani::stub(stub_anchor, no_stub_anchor)]
+#[kani::stub(anchored_starts, no_anchored_starts)]
 fn year_in_counts_the_months_of_a_transition_from_the_month_of_its_start() {
     with_transition_of_months(|fy, (start, from), _| {
         let Division::Months {

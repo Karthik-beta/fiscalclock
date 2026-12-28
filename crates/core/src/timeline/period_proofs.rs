@@ -627,3 +627,38 @@ fn trial_year_in_stub_kissat() {
         check_stub_grid(fy, bounds, stub, week_start);
     });
 }
+
+/// Any date at all: `special_periods`, which `year_in` does not use for the grid,
+/// says how far it is from `start`.
+fn any_anchor(s: &StubYear, week_start: Weekday, start: Date) -> Date {
+    start.add(s.special_periods as i32 + week_start.index() as i32)
+}
+
+#[kani::proof]
+#[kani::unwind(14)]
+#[kani::stub(stub_anchor, any_anchor)]
+fn trial_year_in_stub_grid_of_any_anchor() {
+    let (month, day, short_month) = any_fixed_start();
+    let week_start = any_weekday();
+    let weeks: u32 = kani::any_where(|n| (1..=52).contains(n));
+    let stub = StubYear {
+        month,
+        day,
+        short_month,
+        anchor_month: any_month(),
+        anchor_day: any_anchor_day(),
+        anchor_rule: any_rule(),
+        periods: vec![weeks],
+        quarters: Vec::new(),
+        special_periods: kani::any_where(|n| *n <= 400),
+    };
+    let special = stub.special_periods;
+    let timeline = one_year_of_rule(Structure::Stub(stub), any_year(), week_start);
+    let fy = timeline.year_in(0, Key(0));
+    let Division::Stub { grid, .. } = fy.division else {
+        panic!("not a stub year");
+    };
+    let anchor = fy.start.add(special as i32 + week_start.index() as i32);
+    assert!(grid.add(7 * weeks as i32) == anchor.add(1));
+    core::mem::forget(timeline);
+}
