@@ -56,7 +56,7 @@ RULES = [
     (r"\.gitignore", "rust"),  # cargo package reads it
     (r"deny\.toml", "deny"),
     # Scripts of other workflows, and those the consistency job always runs.
-    (r"scripts/(changelog|check|check_binding_types|check_headers|check_packages|check_scores|check_versions|release_notes|smoke)\.(py|mjs)", ""),
+    (r"scripts/(changelog|check|check_binding_types|check_headers|check_packages|check_scores|check_versions|pr|release_notes|same_files|smoke)\.(py|mjs)", ""),
     (r"scripts/(kani|lean)_controls\.py|bindings/python/tests/soak\.py|bindings/js/scripts/soak\.mjs", ""),
     (r"scripts/check_bench\.py", "bench"),
     (r"scripts/check_definition_schema\.py", "verification"),
@@ -148,7 +148,7 @@ def self_test():
     # A new workflow may match these files too, so only these names are compared.
     known = {"kani", "lean", "mutants", "release", "website"}
     for files, want in [
-        (["README.md", "scripts/check.py"], set()),
+        (["README.md", "scripts/check.py", "scripts/pr.py"], set()),
         (["formal/FiscalModel/Dates.lean"], {"lean"}),
         (["docs/examples/a.json"], {"website"}),
         (["crates/core/src/date.rs"], {"kani", "lean", "mutants"}),
@@ -163,7 +163,7 @@ def self_test():
     conditional = {name for name, body in bodies.items() if f"needs.changes.outputs.jobs), '{name}')" in body}
     assert conditional | {"verification"} == set(ALL.split()), conditional ^ set(ALL.split())
     needs = re.search(r"needs: \[(.*)\]", bodies["ci-passed"])[1].split(", ")
-    assert set(needs) == set(bodies) - {"ci-passed", "full-run-issue"}, set(needs) ^ set(bodies)
+    assert set(needs) == set(bodies) - {"ci-passed", "full-run-issue", "report"}, set(needs) ^ set(bodies)
 
 
 if __name__ == "__main__":

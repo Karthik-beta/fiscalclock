@@ -83,3 +83,12 @@ jobs:
             website/playwright-report/
             website/test-results/
           if-no-files-found: ignore
+
+  report:
+    if: failure()
+    needs: site
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    uses: $/.github/workflows/report.yml
