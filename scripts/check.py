@@ -11,15 +11,22 @@ git ls-files, so untracked copies are never linted. The transcripts group
 compares the files the rust, mcp, python, js, c and dotnet groups write in the same
 run, so name those groups too.
 
+``--changed`` runs only what the files changed since origin/main can affect, by
+the rules of changed_jobs.py, which CI uses too. It runs the light commands and
+lists the heavy ones (builds, tests, proofs) as left to CI; ``--heavy``, or naming
+a group, runs those as well. ``--json`` prints the results as a report instead.
+
 Standard library only, and needs Python 3.11 or later. Run with
-``python -I scripts/check.py [--list] [group ...]``. With no group it runs all of
-them, and it exits 1 if any command failed.
+``python -I scripts/check.py [--changed] [--json] [--list] [group ...]``. With no
+group and no ``--changed`` it runs everything. It exits 1 if any command failed or
+could not run.
 """
 
 import argparse
 import difflib
 import filecmp
 import functools
+import json
 import os
 import re
 import shlex
@@ -34,6 +41,9 @@ if sys.version_info < (3, 11):
     sys.exit("check.py needs Python 3.11 or later")
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))  # -I leaves the script's folder out
+import changed_jobs
+
 CHECK = ROOT / "target" / "check"
 VENV = CHECK / "venv"
 VENV_PYTHON = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -58,6 +68,8 @@ HINTS = {
     "cspell": "npm install --global cspell",
     "lychee": "cargo install lychee --locked",
     "dotnet": "install the .NET 10 SDK",
+    "lake": "Lean is not installed, so no proof was checked. Install elan (https://github.com/leanprover/elan), "
+            "which fetches the version in formal/lean-toolchain, or leave the proofs to CI",
 }
 
 
@@ -139,6 +151,46 @@ def transcripts_match(log, language, prefix=""):
     print(f"{prefix}rust.txt and {prefix}{language}.txt {'match' if same else 'differ'}", file=log)
     return same
 
+
+def lean_targets(files):
+    """The Lake targets to build: the changed Lean modules and every module that imports one."""
+    if files is None or {"formal/lakefile.toml", "formal/lean-toolchain"} & set(files):
+        return ["FiscalModel"]
+    imports = {}
+    for path in (ROOT / "formal").glob("FiscalModel/**/*.lean"):
+        module = ".".join(path.relative_to(ROOT / "formal").with_suffix("").parts)
+        imports[module] = set(re.findall(r"^import (\S+)", path.read_text(encoding="utf-8"), re.M))
+    found = {name[len("formal/"):-len(".lean")].replace("/", ".") for name in files
+             if re.fullmatch(r"formal/FiscalModel(/.+)?\.lean", name)}
+    # FiscalModel.lean imports the others, so it builds them all. A deleted module
+    # does too, because any file, that one included, may still import it.
+    if found - set(imports):
+        return ["FiscalModel"]
+    while more := {module for module, needs in imports.items() if needs & found} - found:
+        found |= more
+    return sorted(found)
+
+
+def lean_proofs(log):
+    targets = lean_targets(CHANGED)
+    if not targets:
+        print("no Lean module changed", file=log)
+        return True
+    return run_command(Step("", ["lake", "build", "--wfail", *targets], cwd="formal"), log)
+
+
+def lean_axioms(log):
+    if not run_command(Step("", ["lake", "build", "--wfail"], cwd="formal"), log):
+        return False
+    ran = subprocess.run([shutil.which("lake"), "env", "lean", "Axioms.lean"], cwd=ROOT / "formal", capture_output=True)
+    got = ran.stdout.decode("utf-8").splitlines()
+    want = (ROOT / "formal/axioms.expected.txt").read_text(encoding="utf-8").splitlines()
+    print("\n".join(difflib.unified_diff(want, got, "axioms.expected.txt", "Axioms.lean", lineterm="")), file=log)
+    log.write(ran.stderr.decode("utf-8", "replace"))
+    return ran.returncode == 0 and got == want
+
+
+CHANGED = None  # the changed files under --changed; None checks everything
 
 GROUPS = {
     "rust": [
@@ -280,6 +332,18 @@ GROUPS = {
             for target in ("validate_json", "validate_structured", "parse_label", "parent_dimension", "cli_args", "describe", "infer", "mcp")
         ),
     ],
+    # The same checks as lean.yml, with the small comparison that pull requests run.
+    "lean": [
+        Step("lean_controls_fit", [sys.executable, "-I", "scripts/lean_controls.py", "--check"]),
+        Step("lean_toolchain", ["lake", "--version"], cwd="formal", gate=True),
+        Step("lean_proofs", lean_proofs, "lake build --wfail, for the changed modules and those that import them", "formal"),
+        Step("lean_axioms", lean_axioms, "the main theorems use only the axioms in axioms.expected.txt", "formal"),
+        Step("lean_replay", ["lake", "env", "leanchecker", "--verbose", "FiscalModel"], cwd="formal"),
+        Step("lean_compare_build", ["lake", "build", "--wfail", "compare"], cwd="formal"),
+        Step("lean_compare", ["cargo", "test", "--release", "-p", "fiscalclock", "--locked", "--test", "lean_model",
+                              "--", "--ignored", "--nocapture"],
+             env={"LEAN_COMPARE_BIN": str(ROOT / "formal/.lake/build/bin" / ("compare.exe" if os.name == "nt" else "compare"))}),
+    ],
     "docs": [
         Step("markdownlint", ["markdownlint-cli2", "--no-globs", Files(("*.md",))]),
         Step("cspell", ["cspell", "--no-progress", "--config", "cspell.json",
@@ -307,8 +371,101 @@ GROUPS = {
                                    ".github/dependabot.yml"]),
         Step("zizmor", ["uvx", ZIZMOR, "--offline", ".github/workflows"]),
         Step("scores", [sys.executable, "-I", "scripts/check_scores.py"]),
+        Step("check_self_test", [sys.executable, "-I", "scripts/check.py", "--self-test"]),
+        Step("pr_self_test", [sys.executable, "-I", "scripts/pr.py", "--self-test"]),
+        Step("same_files_self_test", [sys.executable, "-I", "scripts/same_files.py", "--self-test"]),
     ],
 }
+
+# The CI job that runs a step is its group's name, except for these. The docs and
+# consistency jobs run on every change.
+ALWAYS = {"docs", "consistency"}
+GROUP_JOBS = {"evidence": "verification", "workflows": "docs", "links": "weekly"}
+STEP_JOBS = {
+    "msrv": "msrv", "msrv_conformance": "msrv", "deny": "deny", "bench": "bench", "bench_compare": "bench",
+    "py_binding_types": "consistency", "versions": "consistency", "package_readmes": "consistency",
+    "changelog": "consistency", "headers": "consistency",
+}
+# Steps that build nothing and take seconds. --changed runs only these.
+LIGHT_GROUPS = {"evidence", "docs", "links", "workflows"}
+LIGHT = {"fmt", "bench_compare", "py_binding_types", "lean_controls_fit"}
+HEAVY = {"generators"}  # minutes of Python
+# These check the whole Lean model, so --changed always leaves them to CI.
+WHOLE_MODEL = {"lean_axioms", "lean_replay", "lean_compare_build", "lean_compare"}
+
+# The report's code of a step is the prefix and the step's place in the list, for
+# example RUST-002 for clippy. Codes are stable: add at the end, and never reorder.
+CODES = {
+    "RUST": "fmt clippy test previous_vectors json_api definition_schema doc wasm_build package msrv msrv_conformance "
+            "deny bench bench_compare",
+    "CLI": "cli_test cli_package cli_load",
+    "MCP": "mcp_test mcp_schemas",
+    "PY": "py_venv py_maturin py_wheel py_install py_hypothesis py_tests py_binding_types py_mypy py_typecheck "
+          "py_typecheck_310 py_pandas py_pandas_tests py_typecheck_pandas",
+    "JS": "wasm_bindgen_version js_install js_build js_tests js_typecheck",
+    "C": "c_test c_build c_suite cbindgen_version c_header",
+    "NET": "dotnet_native dotnet_restore dotnet_tests dotnet_pack dotnet_package_tests",
+    "SAME": "transcript_python transcript_js transcript_c transcript_dotnet transcript_mcp_python transcript_mcp_js",
+    "EVID": "verify_claims generators pandas_vectors vectors_schema quotes render_evidence versions package_readmes "
+            "changelog headers",
+    "SITE": "node_version site_install site_build site_check site_tests site_examples site_links",
+    "FUZZ": "fuzz_fmt fuzz_clippy fuzz_seeds fuzz_validate_json fuzz_validate_structured fuzz_parse_label "
+            "fuzz_parent_dimension fuzz_cli_args fuzz_describe fuzz_infer fuzz_mcp",
+    "LEAN": "lean_proofs lean_axioms lean_controls_fit lean_toolchain lean_replay lean_compare_build lean_compare",
+    "DOCS": "markdownlint cspell yamllint local_links reuse changed_links",
+    "LINK": "scores_online lychee_md lychee_mdx",
+    "FLOW": "schema_issue_forms schema_issue_config schema_workflows schema_discussions schema_dependabot zizmor scores "
+            "check_self_test pr_self_test same_files_self_test",
+}
+CODE_OF = {name: f"{prefix}-{number:03}" for prefix, names in CODES.items() for number, name in enumerate(names.split(), 1)}
+RULE_PREFIXES = {"EVID", "DOCS", "LINK", "FLOW"}
+RULES = {"fmt", "clippy", "doc", "package", "deny", "cli_package", "py_binding_types", "py_typecheck", "py_typecheck_310",
+         "py_typecheck_pandas", "js_typecheck", "c_header", "site_check", "site_links", "fuzz_fmt", "fuzz_clippy"}
+FIXES = {
+    "fmt": "Run cargo fmt --all.",
+    "fuzz_fmt": f"Run cargo {FUZZ_NIGHTLY} fmt in fuzz/.",
+    "cspell": "Correct the word, or add it to the file for its area in words/, in alphabetical order.",
+    "changed_links": "Correct the link, or try again if the site is down.",
+    "generators": "Run python -I conformance/generators/generate.py. Never edit a vector by hand.",
+    "render_evidence": "Run python -I research/evidence/render_evidence.py.",
+    "c_header": "Run cbindgen --config crates/ffi/cbindgen.toml --output crates/ffi/include/fiscalclock.h "
+                "crates/ffi/src/lib.rs.",
+}
+# In these groups a step uses what the steps before it built or installed.
+IN_ORDER = {"python", "js", "c", "dotnet", "website"}
+DOCS = {"FUZZ": "fuzz/README.md", "LEAN": "formal/README.md", "EVID": "AGENTS.md#evidence-rules",
+        "FLOW": "AGENTS.md#security-scores"}
+
+
+def job_of(group, step):
+    # transcript_mcp_js compares the js job's transcript.
+    language = step.name.rsplit("_", 1)[1] if group == "transcripts" else group
+    return STEP_JOBS.get(step.name, GROUP_JOBS.get(group, language))
+
+
+def is_light(group, step):
+    return step.name in LIGHT or group in LIGHT_GROUPS and step.name not in HEAVY
+
+
+def plan(files, groups, heavy):
+    """The steps that a change to these files needs, the heavy ones among them that
+    are left to CI, and the CI jobs that have no local command. None is every file."""
+    jobs = set(changed_jobs.ALL.split()) if files is None else changed_jobs.jobs_for(files)
+    jobs |= changed_jobs.workflows_for(files if files is not None else tracked(()))
+    jobs |= ALWAYS
+    run, left = {}, {}
+    for group, steps in GROUPS.items():
+        for step in steps:
+            if job_of(group, step) in jobs and (not groups or group in groups):
+                here = heavy or groups or is_light(group, step)
+                chosen = run if here and step.name not in WHOLE_MODEL else left
+                chosen.setdefault(group, []).append(step)
+    pages = [f":(literal){name}" for name in files or () if name.endswith((".md", ".mdx"))]
+    if pages and (not groups or "links" in groups):
+        run["links"] = [Step("changed_links", ["lychee", "--config", "lychee.toml", "--no-progress", "--base-url",
+                                               "https://fiscalclock.karthik.nz/", Files(pages)])]
+    local = {job_of(group, step) for group, steps in GROUPS.items() for step in steps}
+    return run, left, sorted(jobs - local - {"identical-output"})
 
 
 def show(argument):
@@ -359,40 +516,230 @@ def run_command(step, log):
     return True
 
 
+def command_text(step):
+    where = f"cd {step.cwd} && " if step.cwd else ""
+    where += "".join(f"{key}='{value}' " for key, value in (step.env or {}).items())
+    return where + (step.desc if callable(step.run) else " ".join(show(argument) for argument in step.run))
+
+
+ERROR_LINE = re.compile(r"\b(error|ERROR|FAIL|FAILED|panicked|declaration uses|Traceback|differs?)\b|^\s*(not ok \d|✖|MISSED|# (BAD|DEPRECATED|INVALID|MISSING|UNUSED) |\* \[\w+\] <)")
+# A test list's own line comes before the details; passed tests, a library's frames and Python's carets say little.
+TEST_LIST = re.compile(r"\.\.\. (ERROR|FAIL|FAILED)$")
+NOISE = re.compile(r"""^  File ".*(?:site-packages|dist-packages|[Ll]ib[/\\]python).*\n(?:    .*\n)*|^[ ~^]*[~^][ ~^]*\n|^\s*(?:✔|ok \d+ |# Subtest).*\n|^.*\.\.\. ok\n"""
+                   r"|^ *(?:Downloaded|Downloading|Compiling|Checking) .*\n", re.M)
+
+
+def relevant(lines, limit=30):
+    """The lines from just before the first error, or else the last ones, without the commands."""
+    lines = [line[:300] for line in NOISE.sub("", "\n".join([*lines, ""])).splitlines() if not line.startswith("$ ")]
+    first = next((n for n, line in enumerate(lines) if ERROR_LINE.search(line) and not TEST_LIST.search(line)), None)
+    start = len(lines) - limit if first is None else first - 2
+    return lines[max(0, start):][:limit]
+
+
+def location(lines, cwd="", exists=lambda name: (ROOT / name).is_file()):
+    """The first file:line in a log that names a file in the repository."""
+    for line in lines:
+        line = re.sub(r'File "([^"]+)", line (\d+)', r"\1:\2", line)  # Python's form
+        for name, number in re.findall(r"((?:[A-Za-z]:)?[\w./\\-]+\.\w+):(\d+)", line):
+            name = name.replace("\\", "/")
+            for base in (ROOT / cwd, ROOT):
+                path = Path(os.path.normpath(base / name))
+                if path.is_relative_to(ROOT) and exists(path.relative_to(ROOT).as_posix()):
+                    return f"{path.relative_to(ROOT).as_posix()}:{number}"
+    return None
+
+
+def lean_detail(where, lines, read):
+    """The theorem around a Lean error, and the goal that Lean left unsolved."""
+    file, number = where.rsplit(":", 1)
+    words = r"(?:@\[[^\]]*\]\s*|private\s+|protected\s+|noncomputable\s+)*(?:theorem|lemma|def|abbrev|instance|example)\b\s*([^\s:({\[]*)"
+    above = reversed((read(file) or "").splitlines()[:int(number)])
+    theorem = next((match[1] for line in above if (match := re.match(words, line))), None)
+    start = next((n for n, line in enumerate(lines) if f"{file.rsplit('/', 1)[1]}:{number}:" in line), 0)
+    end = next((n for n, line in enumerate(lines[start + 1:], start + 1)
+                if re.match(r"(error|warning|info|trace): |\S+ \[\d+/\d+\]|Some required", line)), len(lines))
+    message = lines[start:end]
+    goal = next((n for n, line in enumerate(message) if line.startswith("⊢")), None)
+    if goal is not None:
+        rest = message[goal + 1:]
+        message = [message[goal], *rest[:next((n for n, line in enumerate(rest) if not line.startswith(" ")), len(rest))]]
+    elif "could not prove the goal" in message[0]:
+        message = message[1:]  # omega prints a counterexample in place of the goal
+    else:
+        message = []
+    return {"theorem": theorem or None, "goal": "\n".join(line[:300] for line in message[:30]) or None}
+
+
+def differing_file(lines):
+    """The file that same_files.py or cmp names."""
+    for pattern in (r"first file that differs: (.+) \(", r"[\w./*-]+ ([\w./*-]+) differ: (?:char|byte) "):
+        if match := next(filter(None, (re.match(pattern, line) for line in lines)), None):
+            return match[1]
+    return None
+
+
+def failure(group, step, lines, **repository):
+    """One failed step in the report format. repository has location's exists and
+    lean_detail's read, for a commit that is not checked out."""
+    code = CODE_OF[step.name]
+    prefix = code.split("-")[0]
+    missing = next((line for line in lines if re.match(r"[\w.-]+ not found: ", line)), None)
+    if missing or step.gate:
+        kind = "infrastructure"
+    elif prefix == "LEAN":
+        kind = "proof"
+    else:
+        kind = "rule" if prefix in RULE_PREFIXES or step.name in RULES else "test"
+    exact = not callable(step.run) and not isinstance(step.run[-1], Files) and group not in IN_ORDER
+    changed_flag = "--changed " if CHANGED is not None else ""
+    read = repository.pop("read", lambda name: (ROOT / name).read_text(encoding="utf-8"))
+    where = location(lines, step.cwd, **repository)
+    extra = lean_detail(where, lines, read) if where and ".lean:" in where else {}
+    if differs := differing_file(lines):
+        extra["differs"] = differs
+    reproduce = command_text(step) if exact else f"python -I scripts/check.py {changed_flag}{group}"
+    if step.name == "lean_proofs" and where:
+        reproduce = f"cd formal && lake build --wfail {where.split('.lean:')[0].removeprefix('formal/').replace('/', '.')}"
+    return {
+        "code": code,
+        "job": job_of(group, step),
+        "step": step.name,
+        "kind": kind,
+        "where": where,
+        **extra,
+        "log": relevant(lines),
+        "reproduce": reproduce,
+        "fix": missing.split(": ", 1)[1] if missing else FIXES.get(step.name),
+        "docs": DOCS.get(prefix, "AGENTS.md#build-test-and-lint"),
+    }
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+
+
+def report(base, failures, head="HEAD"):
+    """The report format's top level. overlaps needs GitHub, so it is null here."""
+    behind = git("rev-list", "--count", f"{head}..{base}")
+    merge = git("merge-tree", "--write-tree", "--name-only", "--no-messages", head, base)
+    return {
+        "schema": 1,
+        "head": git("rev-parse", head).stdout.strip(),
+        "behind_main": int(behind.stdout) if behind.returncode == 0 else None,
+        "conflicts": merge.stdout.splitlines()[1:] if merge.returncode in (0, 1) and merge.stdout else None,
+        "failures": failures,
+        "overlaps": None,
+    }
+
+
+def self_test():
+    names = [step.name for steps in GROUPS.values() for step in steps]
+    assert len(names) == len(set(names)), "two steps share a name"
+    assert set(CODE_OF) == {*names, "changed_links"}, set(CODE_OF) ^ {*names, "changed_links"}
+    assert LIGHT | HEAVY | RULES | set(FIXES) | set(STEP_JOBS) <= set(CODE_OF)
+
+    def steps(chosen):
+        return {step.name for group in chosen.values() for step in group}
+
+    run, left, ci = plan(["README.md"], [], False)
+    assert {"cspell", "changelog", "zizmor", "changed_links"} <= steps(run) and "fmt" not in steps(run)
+    assert not left and not ci, (left, ci)
+    run, left, ci = plan(["crates/core/src/date.rs"], [], False)
+    assert "fmt" in steps(run) and "changed_links" not in steps(run) and not {"clippy", "lean_proofs"} & steps(run)
+    assert {"clippy", "msrv", "transcript_mcp_js", "lean_proofs"} <= steps(left) and not {"deny", "site_build"} & steps(left)
+    assert {"semver", "coverage", "kani", "mutants"} <= set(ci), ci
+    run, left, _ = plan(["bindings/python/src/lib.rs"], [], True)
+    assert {"py_tests", "transcript_python", "test"} <= steps(run) and "transcript_js" not in steps(run) and not left
+    run, left, _ = plan(["formal/FiscalModel/Weeks.lean", "deny.toml"], ["lean"], False)
+    assert set(run) == {"lean"} and "lean_proofs" in steps(run) and steps(left) == WHOLE_MODEL
+    run, left, ci = plan(None, [], False)
+    assert set(names) - {step.name for step in GROUPS["links"]} == steps(run) | steps(left)
+    assert "dbt" in ci
+
+    assert lean_targets(["README.md", "formal/README.md"]) == []
+    assert lean_targets(["formal/FiscalModel/PeriodExamples.lean"]) == ["FiscalModel.PeriodExamples"]
+    weeks = lean_targets(["formal/FiscalModel/Weeks.lean"])
+    assert {"FiscalModel.Weeks", "FiscalModel.Main", "FiscalModel.PeriodMain"} <= set(weeks)
+    assert "FiscalModel.Dates" not in weeks and "FiscalModel" not in weeks
+    for gone in ("formal/FiscalModel/Deleted.lean", "formal/FiscalModel.lean"):
+        assert lean_targets([gone, "formal/FiscalModel/Weeks.lean"]) == lean_targets([gone]) == ["FiscalModel"]
+    assert lean_targets(None) == lean_targets(["formal/lean-toolchain"]) == ["FiscalModel"]
+
+    fmt, toolchain = GROUPS["rust"][0], GROUPS["lean"][1]
+    bad = failure("rust", fmt, ["$ cargo", "Diff in scripts/check.py:12:", "error: x", *["y"] * 50])
+    assert (bad["code"], bad["kind"], bad["where"]) == ("RUST-001", "rule", "scripts/check.py:12"), bad
+    assert len(bad["log"]) == 30 and "$ cargo" not in bad["log"] and bad["reproduce"] == "cargo fmt --all --check"
+    lean = failure("lean", GROUPS["lean"][2], ["x"] * 40 + ["warning: FiscalModel/Weeks.lean:66:8: declaration uses `sorry`", "error: build failed"])
+    assert (lean["code"], lean["kind"], lean["where"]) == ("LEAN-001", "proof", "formal/FiscalModel/Weeks.lean:66"), lean
+    assert "sorry" in lean["log"][2], lean
+    assert lean["reproduce"] == "cd formal && lake build --wfail FiscalModel.Weeks", lean
+    trace = ["test_a ... ERROR", "ERROR: test_a", "Traceback (most recent call last):", '  File "scripts/check.py", line 7, in x',
+             "    call()", "    ~~~~^^", '  File "/usr/lib/python3.14/site-packages/y.py", line 9, in y', "    raise", "ValueError: no"]
+    assert relevant(trace) == trace[:5] + trace[8:] and location(trace) == "scripts/check.py:7", relevant(trace)
+    missing = failure("lean", toolchain, [f"lake not found: {HINTS['lake']}"])
+    assert missing["kind"] == "infrastructure" and "no proof was checked" in missing["fix"], missing
+    print("self-test passed")
+
+
 def main():
+    global CHANGED
     # A failing log can hold characters the console code page cannot encode,
     # and -I ignores PYTHONIOENCODING.
     sys.stdout.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("groups", nargs="*", metavar="group", help="one or more of: " + ", ".join(GROUPS))
+    parser.add_argument("--changed", action="store_true", help="only what the files changed since --base can affect")
+    parser.add_argument("--heavy", action="store_true", help="with --changed, also run the builds, tests and proofs")
+    parser.add_argument("--base", default="origin/main", help="what --changed compares with (default: origin/main)")
+    parser.add_argument("--json", action="store_true", help="print the results as a JSON report; progress goes to stderr")
     parser.add_argument("--list", action="store_true", help="print each group and its commands without running them")
+    parser.add_argument("--self-test", action="store_true", help="test this script")
     args = parser.parse_args()
+    if args.self_test:
+        self_test()
+        return 0
     unknown = [name for name in args.groups if name not in GROUPS]
     if unknown:
         parser.error(f"unknown group {', '.join(unknown)}; valid groups: {', '.join(GROUPS)}")
-    chosen = [group for group in GROUPS if not args.groups or group in args.groups]
+    if args.heavy and not args.changed:
+        parser.error("--heavy goes with --changed; without --changed everything runs")
+    progress = functools.partial(print, file=sys.stderr if args.json else sys.stdout, flush=True)
+    left, ci_only = {}, []
+    if args.changed:
+        CHANGED = changed_jobs.changed(git("merge-base", args.base, "HEAD").stdout.strip())
+        if CHANGED is None:
+            progress(f"git cannot compare with {args.base}, so every file counts as changed")
+        untracked = git("ls-files", "--others", "--exclude-standard").stdout.split("\n")[:-1]
+        if untracked:
+            progress(f"not checked, because git does not track them: {', '.join(untracked)}")
+        chosen, left, ci_only = plan(CHANGED, args.groups, args.heavy)
+    else:
+        chosen = {group: GROUPS[group] for group in GROUPS if not args.groups or group in args.groups}
+    left_lines = [f"LEFT TO CI {group}: {' '.join(step.name for step in steps)}" for group, steps in left.items()]
+    if ci_only:
+        left_lines.append(f"LEFT TO CI, with no local command: {' '.join(ci_only)}")
 
     if args.list:
-        for group in chosen:
+        for group, steps in chosen.items():
             print(group)
-            for step in GROUPS[group]:
-                where = f"cd {step.cwd} && " if step.cwd else ""
-                where += "".join(f"{key}='{value}' " for key, value in (step.env or {}).items())
-                what = step.desc if callable(step.run) else " ".join(show(argument) for argument in step.run)
-                print(f"  {step.name}: {where}{what}")
+            for step in steps:
+                print(f"  {step.name}: {command_text(step)}")
+        print("\n".join(left_lines), end="\n" if left_lines else "")
         return 0
 
     logs = CHECK / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    results = []
-    for group in chosen:
+    results, passed, failures, skipped = [], [], [], []
+    for group, steps in chosen.items():
         blocked = None
-        for step in GROUPS[group]:
+        for step in steps:
             path = (logs / f"{step.name}.log").relative_to(ROOT).as_posix()
             if blocked:
                 results.append(f"FAIL {step.name} (skipped, see {blocked})")
+                skipped.append(step.name)
                 continue
-            print(f"running {step.name}", flush=True)
+            progress(f"running {step.name}")
             with open(ROOT / path, "w", encoding="utf-8") as log:
                 try:
                     ok = step.run(log) if callable(step.run) else run_command(step, log)
@@ -401,15 +748,24 @@ def main():
                     ok = False
             if ok:
                 results.append(f"PASS {step.name}")
+                passed.append(step.name)
                 continue
             results.append(f"FAIL {step.name} ({path})")
             lines = (ROOT / path).read_text(encoding="utf-8", errors="replace").splitlines()
-            print(f"--- {step.name} failed; last 20 lines of {path}")
-            print("\n".join(lines[-20:]))
+            failures.append(failure(group, step, lines))
+            progress(f"--- {step.name} failed; last 20 lines of {path}")
+            progress("\n".join(lines[-20:]))
             if step.gate:
                 blocked = path
-    print("\n".join(results))
-    return int(any(line.startswith("FAIL") for line in results))
+    if args.json:
+        ci = [step.name for steps in left.values() for step in steps] + ci_only
+        print(json.dumps({**report(args.base, failures), "passed": passed, "skipped": skipped, "left_to_ci": ci}, indent=2))
+        return int(bool(failures))
+    print("\n".join(results + left_lines))
+    if left:
+        how = " ".join(left) if args.heavy or args.groups else "--changed --heavy"
+        print(f"What is left to CI was not checked here. To run it: python -I scripts/check.py {how}")
+    return int(bool(failures))
 
 
 if __name__ == "__main__":

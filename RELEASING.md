@@ -6,13 +6,20 @@ Only the maintainer releases. One tag publishes the same version to crates.io (t
 
 1. Set the new version in the package files: the six `Cargo.toml` manifests (`crates/core`, `crates/ffi`, `crates/mcp`, `bindings/python`, `bindings/js`, `cli`), `bindings/python/pyproject.toml`, `bindings/python/python/fiscalclock/__init__.py`, `bindings/js/package.json`, `bindings/js/package-lock.json`, `bindings/dotnet/src/Fiscalclock.csproj`, both versions in `server.json`, `version` and `date-released` in `CITATION.cff`, and the `fiscalclock` and `fiscalclock-mcp` dependency pins in the manifests of the C ABI, the MCP server, the two bindings and the CLI. `python -I scripts/check_versions.py` prints them first and fails until they all agree, and when `release.yml` passes it the tag, until they also agree with the tag. Leave the tool pins (the minimum supported Rust version, maturin, wasm-bindgen, cbindgen, pandas, duckdb, pyarrow, jsonschema, yamllint, check-jsonschema, zizmor) and the website's `fiscalclock` pins alone. The script checks only that each of those groups agrees within itself, and the website pins move after the release (see "After the release").
 2. Run `python -I scripts/changelog.py release x.y.z YYYY-MM-DD`. It moves the entries under "Unreleased" in `CHANGELOG.md` and every fragment in [`changelog.d/`](changelog.d/README.md) into a new `## [x.y.z] - YYYY-MM-DD` section, leaves the "Unreleased" heading empty, updates the `[Unreleased]` and `[x.y.z]` links at the bottom, and deletes the fragments. Read the section it wrote before committing. The release notes are this section, read by `scripts/release_notes.py`.
-3. Run `python -I scripts/check.py`, and merge the pull request when CI is green.
+3. Run `python -I scripts/check.py --changed`, and merge the pull request when CI is green. CI runs the builds, tests and proofs that the command leaves to it.
 
 A pull request that changes how the packages are built (the manifests, `Cargo.lock`, `scripts/smoke.*`, the packaging files in `crates/ffi`, the .NET package's sources, `release.yml` or `build.yml`) also runs the release workflow as a dry run. It builds every wheel, the sdist, the crates, the npm tarball, the CLI binaries, the C packages and the .NET package, and runs the smoke tests on them.
 
 ## 2. Tag the merge commit
 
-Wait until the `ci` and `docs` workflows have passed on the merge commit on `main`, then push a tag for it. The `ci` run on `main` skips the jobs that nothing changed since the last passing `ci` run on `main` can affect ([`scripts/changed_jobs.py`](scripts/changed_jobs.py)). A release pull request changes the manifests, so the package jobs run on its merge commit.
+A release needs a green **full run** of `ci` on the merge commit: every job on every platform and version. Pull requests and pushes to `main` run fewer ([`scripts/ci_results.py`](scripts/ci_results.py)). Only the nightly run and a manual run are full, so start one as soon as the pull request is merged:
+
+```sh
+gh workflow run ci.yml --ref main
+gh run list --workflow ci.yml --event workflow_dispatch --limit 1 --json headSha,status,conclusion
+```
+
+The second command must show the merge commit. If another commit reached `main` first, push the tag and start the run on the tag instead, as below. Wait until the full run and `docs` have passed, then push a tag for the merge commit.
 
 ```sh
 VERSION=0.2.0 # example: use the version from step 1
@@ -26,9 +33,9 @@ Before anything is published, the `check` job confirms these:
 - every manifest states the tagged version;
 - the tagged commit is on `main`;
 - `CHANGELOG.md` has a section for the version;
-- `ci` and `docs` have a successful run for the tagged commit.
+- `docs` has a successful run for the tagged commit, and `ci` a successful full run (nightly or manual).
 
-If the last check fails because CI is still running, wait for it to finish, then re-run the failed job. If CI was cancelled because a newer commit reached `main` first, re-run that cancelled run (`gh run rerun <run-id>`), or run the workflow on the tag (`gh workflow run ci.yml --ref "v$VERSION"`). A re-run "will also use the same GITHUB_SHA (commit SHA) and GITHUB_REF (git ref) of the original event that triggered the workflow run" ([GitHub: re-running workflows and jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)), so it tests the tagged commit. For a `workflow_dispatch` run, `GITHUB_REF` is the "Branch or tag that received dispatch" and `GITHUB_SHA` is the "Last commit on the GITHUB_REF branch or tag" ([GitHub: events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)). `--ref` takes a "Branch or tag name" ([`gh workflow run`](https://cli.github.com/manual/gh_workflow_run)), so `--ref "v$VERSION"` tests the tagged commit, while `--ref main` would test `main`'s latest commit instead.
+If the last check fails because CI is still running, wait for it to finish, then re-run the failed job. If the commit has no full run, start one on the tag (`gh workflow run ci.yml --ref "v$VERSION"`). If `docs` was cancelled because a newer commit reached `main` first, re-run that cancelled run (`gh run rerun <run-id>`). A re-run "will also use the same GITHUB_SHA (commit SHA) and GITHUB_REF (git ref) of the original event that triggered the workflow run" ([GitHub: re-running workflows and jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)), so it tests the tagged commit. For a `workflow_dispatch` run, `GITHUB_REF` is the "Branch or tag that received dispatch" and `GITHUB_SHA` is the "Last commit on the GITHUB_REF branch or tag" ([GitHub: events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)). `--ref` takes a "Branch or tag name" ([`gh workflow run`](https://cli.github.com/manual/gh_workflow_run)), so `--ref "v$VERSION"` tests the tagged commit, while `--ref main` would test `main`'s latest commit instead.
 
 ## 3. What runs before publishing
 
