@@ -1,1 +1,0 @@
-- `RULE_CONFLICT` lists the first supported fiscal year when it conflicts. In 0.5.0, `details` and the message left out a year that starts in the first days of January of year 1 from a target date in the December before it. The same definitions are accepted and refused as before.

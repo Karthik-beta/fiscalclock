@@ -6,3 +6,8 @@ resolver = "3"
 # Every npm user downloads the MCP server's code, and its speed does not matter.
 [profile.release.package.fiscalclock-mcp]
 opt-level = "z"
+
+# With the default 16 units, about 1 in 200 Windows builds of this module differed,
+# which fails the rebuild check. With one unit, 1,610 builds were identical.
+[profile.release.package.fiscalclock-python]
+codegen-units = 1

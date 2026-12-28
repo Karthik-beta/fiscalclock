@@ -1,1 +1,0 @@
-- Website guides on where the 53rd week goes, short-year labels such as "FY26 Q3", date tables in DuckDB, PostgreSQL and Snowflake, and moving from a DAX date table, dbt-date or fiscal-calendar.
