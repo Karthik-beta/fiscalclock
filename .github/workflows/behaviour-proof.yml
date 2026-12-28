@@ -1,0 +1,123 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+name: behaviour-proof
+on:
+  push:
+    branches: [test/behaviour-proof]
+permissions:
+  contents: read
+env:
+  MAIN: 9e0f1b2
+jobs:
+  same:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -I scripts/behaviour.py --self-test
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - name: Main against main, first run, both built
+        run: time python3 -I scripts/behaviour.py compare "$MAIN"
+      - name: Main against main, second run, both answered again
+        run: |
+          grep '"status": "same"' target/behaviour/behaviour.json
+          time python3 -I scripts/behaviour.py compare "$MAIN"
+          grep '"status": "same"' target/behaviour/behaviour.json
+      - name: Main against main, with stored answers
+        run: |
+          time python3 -I scripts/behaviour.py store
+          ls -l target/behaviour
+          python3 -I scripts/behaviour.py compare HEAD | tee out.txt
+          grep 'stored answers' out.txt && grep '"status": "same"' target/behaviour/behaviour.json
+      - name: Clippy
+        run: |
+          rustup component add clippy
+          cargo clippy -p fiscalclock-bench --all-targets --locked -- -D warnings
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: behaviour
+          path: |
+            target/behaviour/behaviour.json
+            target/behaviour/summary.md
+            target/behaviour/changes.txt
+  planted:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          git config user.name test
+          git config user.email test@example.invalid
+      - name: A wrong 53-week rule
+        if: always()
+        run: bash .github/plant.sh 53-week changed crates/core/src/timeline.rs 's/Rule::Nearest if forward <= 3/Rule::Nearest if forward <= 4/'
+      - name: A wrong period end
+        if: always()
+        run: bash .github/plant.sh period-end changed crates/core/src/calendar.rs 's/Level::Period => (fy.period_bounds(i), extra == Some(i)),/Level::Period => ((fy.period_bounds(i).0, fy.period_bounds(i).1.add(1)), extra == Some(i)),/'
+      - name: A wrong error code
+        if: always()
+        run: bash .github/plant.sh error changed crates/core/src/definition.rs 's/ErrorCode::WeeksSumMismatch,/ErrorCode::InvalidArgument,/'
+      - name: A change that cannot run the driver
+        if: always()
+        run: bash .github/plant.sh broken-change 'not comparable' crates/core/src/json.rs 's/pub fn call_json/pub fn call_text/'
+      - name: A base that cannot run the driver
+        if: always()
+        run: |
+          sed -i 's/pub fn call_json/pub fn call_text/' crates/core/src/json.rs
+          git commit -qam broken
+          git revert --no-edit HEAD
+          if python3 -I scripts/behaviour.py compare HEAD^1; then exit 1; fi
+          grep '"status": "not comparable"' target/behaviour/behaviour.json
+          # With a fragment, and pull request 277 as the description.
+          echo "- x." > changelog.d/x.fixed.md
+          git add -A changelog.d
+          NUMBER=277 python3 -I scripts/behaviour.py compare HEAD^1 | tail -3 || true
+          grep -A3 '"needs"' target/behaviour/behaviour.json
+          python3 - <<'EOF'
+          import sys
+          sys.path.insert(0, "scripts")
+          import behaviour
+          print("277 is an issue:", behaviour.links_issue("#277"), "115 is an issue:", behaviour.links_issue("Closes #115"))
+          assert behaviour.links_issue("#277") is False and behaviour.links_issue("Closes #115") is True
+          EOF
+      - name: The command that reproduces an example
+        if: always()
+        run: python3 -I scripts/behaviour.py show conformance/vectors/cited/nrf-53-week-years.json locate '{"date":"2024-02-03"}'
+  replay:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      # The last five merged fix commits, then the newest two older ones that touch the core.
+      - name: Replay
+        run: |
+          for commit in 61fabe2 010bf6e 2af3e3a 2a199b8 a2c56d9 a99b969; do
+            echo "=================== $(git log -1 --format='%h %s' "$commit")"
+            git rm -rq --cached crates/core/src conformance docs/examples
+            rm -rf crates/core/src conformance docs/examples
+            git checkout "$commit" -- crates/core conformance docs/examples Cargo.toml Cargo.lock cli crates bench/Cargo.toml bindings
+            python3 -I scripts/behaviour.py compare "$commit^" | cut -c1-400 || true
+            git reset -q --hard
+          done
