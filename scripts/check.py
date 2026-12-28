@@ -334,8 +334,8 @@ GROUPS = {
     "lean": [
         Step("lean_controls_fit", [sys.executable, "-I", "scripts/lean_controls.py", "--check"]),
         Step("lean_toolchain", ["lake", "--version"], cwd="formal", gate=True),
-        Step("lean_proofs", lean_proofs, "lake build --wfail, for the changed modules and those that import them"),
-        Step("lean_axioms", lean_axioms, "the main theorems use only the axioms in formal/axioms.expected.txt"),
+        Step("lean_proofs", lean_proofs, "lake build --wfail, for the changed modules and those that import them", "formal"),
+        Step("lean_axioms", lean_axioms, "the main theorems use only the axioms in axioms.expected.txt", "formal"),
         Step("lean_replay", ["lake", "env", "leanchecker", "--verbose", "FiscalModel"], cwd="formal"),
         Step("lean_compare_build", ["lake", "build", "--wfail", "compare"], cwd="formal"),
         Step("lean_compare", ["cargo", "test", "--release", "-p", "fiscalclock", "--locked", "--test", "lean_model",
@@ -519,7 +519,7 @@ def command_text(step):
 def relevant(lines, limit=30):
     """The lines from just before the first error, or else the last ones, without the commands."""
     lines = [line[:300] for line in lines if not line.startswith("$ ")]
-    first = next((n for n, line in enumerate(lines) if re.search(r"\b(error|ERROR|FAIL|FAILED|panicked)\b", line)), None)
+    first = next((n for n, line in enumerate(lines) if re.search(r"\b(error|ERROR|FAIL|FAILED|panicked|declaration uses)\b", line)), None)
     start = len(lines) - limit if first is None else first - 2
     return lines[max(0, start):][:limit]
 
@@ -610,11 +610,14 @@ def self_test():
     assert "FiscalModel.Dates" not in weeks and "FiscalModel" not in weeks
     assert lean_targets(None) == lean_targets(["formal/lean-toolchain"]) == ["FiscalModel"]
 
-    fmt, proofs = GROUPS["rust"][0], next(step for step in GROUPS["lean"] if step.name == "lean_toolchain")
+    fmt, toolchain = GROUPS["rust"][0], GROUPS["lean"][1]
     bad = failure("rust", fmt, ["$ cargo", "Diff in scripts/check.py:12:", "error: x", *["y"] * 50])
     assert (bad["code"], bad["kind"], bad["where"]) == ("RUST-001", "rule", "scripts/check.py:12"), bad
     assert len(bad["log"]) == 30 and "$ cargo" not in bad["log"] and bad["reproduce"] == "cargo fmt --all --check"
-    missing = failure("lean", proofs, [f"lake not found: {HINTS['lake']}"])
+    lean = failure("lean", GROUPS["lean"][2], ["x"] * 40 + ["warning: FiscalModel/Weeks.lean:66:8: declaration uses `sorry`", "error: build failed"])
+    assert (lean["code"], lean["kind"], lean["where"]) == ("LEAN-001", "proof", "formal/FiscalModel/Weeks.lean:66"), lean
+    assert "sorry" in lean["log"][2], lean
+    missing = failure("lean", toolchain, [f"lake not found: {HINTS['lake']}"])
     assert missing["kind"] == "infrastructure" and "no proof was checked" in missing["fix"], missing
     print("self-test passed")
 
