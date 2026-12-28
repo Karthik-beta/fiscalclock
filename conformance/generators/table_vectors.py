@@ -349,8 +349,38 @@ def calendar_id_vectors() -> list[dict]:
     ]
 
 
+def short_years_vector() -> dict:
+    """Table years of seven days or fewer: week 1 ends with the year when no week.starts_on day follows the first day."""
+    years = ["2023-07-03", "2024-12-30", "2025-01-02", "2026-12-27", "2027-01-03", "2028-12-28", "2029-01-01", "2030-01-01"]
+    defn = {
+        "spec_version": 1,
+        "year": table_year(years),
+        "week": {"starts_on": "sunday", "numbering": "contains_start"},
+        "subdivision": table(years, [1]),
+        "naming": naming({"fy": scheme("start", TEMPLATES)}),
+    }
+    cal = checked_calendar(defn)
+    short = {2024: [("2024-12-30", "2025-01-01")], 2026: [("2026-12-27", "2027-01-02")], 2028: [("2028-12-28", "2028-12-30"), ("2028-12-31", "2028-12-31")]}
+    cases = [validate_case(defn)]
+    for y, expected in short.items():
+        weeks_of_year = case(cal, "children", {"period": coords("year", y), "level": "week"})
+        # The dates are read off a calendar, not computed: Sundays are 2024-12-29, 2025-01-05, 2026-12-27, 2027-01-03 and 2028-12-31.
+        assert [(w["start"], w["last_day"]) for w in weeks_of_year["expect"]] == expected
+        cases += [weeks_of_year, case(cal, "period", {"level": "week", "year": y, "index": len(expected) + 1})]
+        cases += locate_cases(cal, [d for w in expected for d in w])
+        cases += [case(cal, "shift", {"period": coords("week", y, len(expected)), "n": n}) for n in (-1, 1)]
+    for a, b in [("2024-12-28", "2025-01-06"), ("2026-12-26", "2027-01-04"), ("2028-12-27", "2029-01-02")]:
+        cases.append(case(cal, "dimension", {"start": a, "end_exclusive": b}))
+    desc = (
+        "ILLUSTRATIVE: a table with fiscal years of 3, 7 and 4 days between longer ones, with invented dates and weeks from Sunday. Fiscal "
+        "2024 (Monday to Wednesday) holds no Sunday, so its only week ends with the year. Fiscal 2026 (Sunday to Saturday) is one whole week. "
+        "Fiscal 2028 (Thursday to Sunday) has a three-day week 1 and a one-day week 2."
+    )
+    return vector("table-short-years", desc, oracle_source(CHECKED + "; the weeks of the short years are also typed by hand"), defn, cases)
+
+
 def build() -> list[dict]:
-    return [nepal_vector(), erp_vector(), week_based_vector(), table_then_rule_vector(), rule_then_table_vector(), narrowed_numbering_vector(), *calendar_id_vectors()]
+    return [nepal_vector(), erp_vector(), week_based_vector(), table_then_rule_vector(), rule_then_table_vector(), narrowed_numbering_vector(), short_years_vector(), *calendar_id_vectors()]
 
 
 # The vector folders this module writes, read by generate.py.

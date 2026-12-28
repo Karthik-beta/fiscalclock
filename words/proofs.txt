@@ -1,0 +1,7 @@
+# Words for cspell, in alphabetical order
+cfgs
+Kani
+leanchecker
+leanprover
+wfail
+zstd
