@@ -11,6 +11,8 @@
 //! It uses only the JSON API, so changes inside the core do not break it. An
 //! answer that it cannot read stops it, so a new format never looks like no change.
 
+#![forbid(unsafe_code)]
+
 use std::io::{self, BufRead, Write};
 
 use fiscalclock::{FiscalCalendar, json};

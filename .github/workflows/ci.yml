@@ -847,6 +847,8 @@ jobs:
         run: python3 -I scripts/changelog.py check
       - name: Every source file has a copyright line and an SPDX licence identifier
         run: python3 -I scripts/check_headers.py
+      - name: Only the C library uses unsafe code
+        run: python3 -I scripts/check_unsafe.py
       - name: Binding types match the core and the error catalogue in the spec
         run: python3 -I scripts/check_binding_types.py
       # SECURITY.md#handling-security-findings: a pull request may not add or

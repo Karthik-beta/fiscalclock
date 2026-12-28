@@ -73,6 +73,7 @@ STEPS = {
     "consistency": {"Every package has the same version": "versions", "Every package README is present": "package_readmes",
                     "Every changelog fragment is well formed": "changelog",
                     "Every source file has a copyright line and an SPDX licence identifier": "headers",
+                    "Only the C library uses unsafe code": "unsafe",
                     "Binding types match the core and the error catalogue in the spec": "py_binding_types"},
     "docs": {"Run DavidAnson/markdownlint-cli2-action": "markdownlint", "Run streetsidesoftware/cspell-action": "cspell",
              "yamllint": "yamllint", "Issue forms match GitHub's schema": "schema_issue_forms",

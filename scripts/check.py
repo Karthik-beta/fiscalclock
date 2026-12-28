@@ -315,6 +315,7 @@ GROUPS = {
         Step("package_readmes", [sys.executable, "-I", "scripts/check_packages.py"]),
         Step("changelog", [sys.executable, "-I", "scripts/changelog.py", "check"]),
         Step("headers", [sys.executable, "-I", "scripts/check_headers.py"]),
+        Step("unsafe", [sys.executable, "-I", "scripts/check_unsafe.py"]),
     ],
     "website": [
         Step("node_version", node_version, "node --version is 24 or later", gate=True),
@@ -393,7 +394,7 @@ STEP_JOBS = {
     "msrv": "msrv", "msrv_conformance": "msrv", "deny": "deny", "bench": "bench", "bench_compare": "bench",
     "behaviour": "behaviour", "behaviour_self_test": "behaviour",
     "py_binding_types": "consistency", "versions": "consistency", "package_readmes": "consistency",
-    "changelog": "consistency", "headers": "consistency",
+    "changelog": "consistency", "headers": "consistency", "unsafe": "consistency",
 }
 # Steps that build nothing and take seconds. --changed runs only these.
 LIGHT_GROUPS = {"evidence", "docs", "links", "workflows"}
@@ -417,7 +418,7 @@ CODES = {
     "NET": "dotnet_native dotnet_restore dotnet_tests dotnet_pack dotnet_package_tests",
     "SAME": "transcript_python transcript_js transcript_c transcript_dotnet transcript_mcp_python transcript_mcp_js",
     "EVID": "verify_claims generators pandas_vectors vectors_schema quotes render_evidence versions package_readmes "
-            "changelog headers",
+            "changelog headers unsafe",
     "SITE": "node_version site_install site_build site_check site_tests site_examples site_links",
     "FUZZ": "fuzz_fmt fuzz_clippy fuzz_seeds fuzz_validate_json fuzz_validate_structured fuzz_parse_label "
             "fuzz_parent_dimension fuzz_cli_args fuzz_describe fuzz_infer fuzz_mcp",

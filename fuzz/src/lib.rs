@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Shared helpers for the fuzz targets in `fuzz_targets/`.
 
+#![forbid(unsafe_code)]
+
 use std::path::Path;
 use std::sync::OnceLock;
 
