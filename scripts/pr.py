@@ -238,6 +238,18 @@ def ci_failure(name, kind, reproduce, fix, lines, where, repository):
     }
 
 
+def job_log(number, sleep=time.sleep):
+    """A job's log, which GitHub can take a while to serve after the job ends."""
+    for left in range(5, -1, -1):
+        try:
+            return gh("api", f"repos/{REPO}/actions/jobs/{number}/logs")
+        except Stop as stop:
+            print(stop, file=sys.stderr, flush=True)
+            if left:
+                sleep(10)
+    return "error: GitHub did not serve this job's log"
+
+
 def run_failures(run, repository):
     """Why one run failed."""
     jobs = pages(f"actions/runs/{run['id']}/jobs?filter=all", "jobs")
@@ -249,7 +261,7 @@ def run_failures(run, repository):
     others = [job for job in bad if job["name"] != "ci-passed"]
     found = []
     for job in others or bad:
-        log = gh("api", f"repos/{REPO}/actions/jobs/{job['id']}/logs", ok=False) or ""
+        log = job_log(job["id"])
         for one in failures_of(job, log, repository):
             # An earlier attempt of this run tested the same commit.
             if job["name"] in passed:
