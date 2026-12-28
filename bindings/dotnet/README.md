@@ -8,7 +8,7 @@ All computation happens in the fiscalclock Rust core, called through its [C ABI]
 
 ## Install
 
-The first release with this package is 0.6. From NuGet, once that release is there (as of 27 Dec 2026 it is not):
+The first release with this package is 0.6. From NuGet, if the package is listed there (as of 28 Dec 2026 it is not):
 
 ```sh
 dotnet add package Fiscalclock

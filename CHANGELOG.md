@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.6.0-rc.1] - 2026-12-28
+## [0.6.0] - 2026-12-28
+
+This release adds the `check` operation, a dbt package, a .NET package and a pandas accessor.
 
 ### Added
 
@@ -21,8 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The [definition format spec](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md) states four rules that it left open: week 1 of a table year that ends before the next `week.starts_on` day, both dates of the supported range being included, target dates in calendar years 0 and 10000, and stub periods that would end before they start. No result changes.
-- The documentation site runs its examples and playground against the stable 0.5.0 packages. The README, install guide, security policy and coding agent guide describe 0.5.0, and the guide for people coming from the fiscalyear package covers `fiscalclock.compat.fiscalyear`.
 - The comparison page covers retail-calendar and ThreeTen-Extra too, and its statements about other tools are quoted in the evidence register and rechecked weekly.
+- The Python source distribution no longer contains the test files. Most of them read files that only the repository has, so they could not run from it. The wheels are unchanged.
 
 ### Fixed
 
@@ -169,8 +171,8 @@ This release adds an MCP server, `describe` and `infer`, a C ABI, and a compatib
 - Python package `fiscalclock` (CPython 3.10 and later, and free-threaded CPython 3.14) and npm package `fiscalclock` (Node.js 22 and later, and browsers), both returning the Rust core's JSON byte for byte.
 - Conformance vectors from independent generators and cited sources, shared by all three packages.
 
-[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.6.0-rc.1...HEAD
-[0.6.0-rc.1]: https://github.com/Karthik-beta/fiscalclock/compare/v0.5.0...v0.6.0-rc.1
+[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.2.0...v0.3.0
