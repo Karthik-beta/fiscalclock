@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# name: test/sql/fiscalclock.test
+# description: Loads the extension and calls its three functions
+# group: [fiscalclock]
+#
+# The expected values are those of conformance/vectors/oracle/, which an
+# independent generator writes: nrf-4-5-4.json case 66 (fiscal_period_json) and
+# dimension-nrf.json case 1 (fiscal_dimension). test/compare.py replays all cases.
+
+require fiscalclock
+
+statement ok
+SET VARIABLE nrf = '{"spec_version":1,"year":{"type":"week_based","anchor":{"edge":"end","month":1,"day":"last","rule":"nearest"}},"week":{"starts_on":"sunday","numbering":"contains_start"},"subdivision":{"type":"week_pattern","periods":[4,5,4,4,5,4,4,5,4,4,5,4],"quarters":[3,3,3,3],"extra_week":{"period":12}},"naming":{"default":"nrf","schemes":{"nrf":{"year_number":"start","templates":{"year":"FY{yyyy}","quarter":"FY{yyyy} Q{q}","period":"FY{yyyy} P{pp}","week":"FY{yyyy} W{ww}"}},"retail":{"year_number":"start","templates":{"quarter":"Q{q}, \"{yyyy}\""}}}}}';
+
+query I
+SELECT fiscal_period_json(getvariable('nrf'), DATE '2023-01-29');
+----
+{"level":"period","year":2023,"index":1,"start":"2023-01-29","end_exclusive":"2023-02-26","last_day":"2023-02-25","days":28,"weeks":4,"has_extra_week":false}
+
+query IIIIII
+SELECT date, fiscal_year, quarter, period, week, week_is_extra_week
+FROM fiscal_dimension(getvariable('nrf'), DATE '2024-01-28', DATE '2024-02-07')
+ORDER BY date LIMIT 1;
+----
+2024-01-28	2023	4	12	53	1
+
+query I
+SELECT count(*) FROM fiscal_dimension(getvariable('nrf'), DATE '2024-01-28', DATE '2024-02-07');
+----
+10
+
+# The wording of a description is not fixed, so only its presence is checked.
+query II
+SELECT length(fiscal_describe(getvariable('nrf'))) > 0, fiscal_describe(NULL) IS NULL;
+----
+1	1
+
+statement error
+SELECT fiscal_period_json('{}', DATE '2024-01-01');
+----
+MISSING_FIELD

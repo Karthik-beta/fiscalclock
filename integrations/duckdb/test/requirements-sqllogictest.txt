@@ -1,0 +1,4 @@
+# For DuckDB's SQLLogicTest runner (duckdb.yml), which imports it. Hash from
+# https://pypi.org/pypi/termcolor/3.4.0/json
+termcolor==3.4.0 \
+    --hash=sha256:eacb73868bc126e423bce347b91a8bbe437851dd2ac6adaf917bfcb087b44d76

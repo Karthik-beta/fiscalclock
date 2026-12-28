@@ -9,6 +9,7 @@ languagetool
 linkcheck
 lycheeverse
 ossf
+pipefail
 ruleset
 sarif
 SAST
@@ -17,6 +18,7 @@ sboms
 sharding
 sigstore
 SLSA
+sqllogictest
 streetsidesoftware
 Swatinem
 truthy

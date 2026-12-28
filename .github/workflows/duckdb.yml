@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: The fiscalclock contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Builds the trial DuckDB extension in integrations/duckdb/ and compares it with
-# the fiscalclock command (ADR-0058). Also builds it for DuckDB-wasm's wasm_eh
+# Builds the trial DuckDB extension in integrations/duckdb/, compares it with the
+# fiscalclock command, replays the conformance cases of `dimension` and `locate`,
+# and runs its SQLLogicTest (ADR-0058). Also builds it for DuckDB-wasm's wasm_eh
 # platform, which nothing loads yet.
 name: duckdb
 
@@ -30,6 +31,14 @@ jobs:
           ref: e97b2bf7210a29f58546bbdce4e8ac169316377c # v2.0-cyanoptera
           path: integrations/duckdb/extension-ci-tools
           persist-credentials: false
+      # The SQLLogicTest runner that `make test_release` calls, at the commit that
+      # extension-ci-tools installs it from (MIT). Only the test step imports it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: duckdb/duckdb-sqllogictest-python
+          ref: 2ac8dbc012ddbd96a57dca37784fd8ee3c0eb021
+          path: duckdb-sqllogictest-python
+          persist-credentials: false
       - name: Install Rust
         run: |
           rustup toolchain install stable --profile minimal --no-self-update --component rustfmt,clippy
@@ -51,12 +60,26 @@ jobs:
           echo trial > configure/extension_version.txt
           make release
           git diff --exit-code Cargo.lock
-      - name: Compare with the fiscalclock command
+      - name: Compare with the fiscalclock command and replay the conformance cases
         run: |
           for version in 1.5.6 2.0.1; do
             python3 -m venv "$RUNNER_TEMP/duckdb-$version"
             "$RUNNER_TEMP/duckdb-$version/bin/python" -m pip install --require-hashes -r "integrations/duckdb/test/requirements-duckdb-$version.txt"
             "$RUNNER_TEMP/duckdb-$version/bin/python" -I integrations/duckdb/test/compare.py target/release/fiscalclock integrations/duckdb/build/release/fiscalclock.duckdb_extension
+          done
+      # The runner skips a file whose `require` fails and still succeeds, so the
+      # log must show that the test ran.
+      - name: SQLLogicTest
+        working-directory: integrations/duckdb
+        env:
+          PYTHONPATH: ${{ github.workspace }}/duckdb-sqllogictest-python
+        run: |
+          set -o pipefail
+          for version in 1.5.6 2.0.1; do
+            configure/venv/bin/python3 -m pip install --require-hashes -r "test/requirements-duckdb-$version.txt" -r test/requirements-sqllogictest.txt
+            make test_release 2>&1 | tee "$RUNNER_TEMP/sqllogictest-$version.log"
+            grep -x SUCCESS "$RUNNER_TEMP/sqllogictest-$version.log"
+            if grep SKIPPED "$RUNNER_TEMP/sqllogictest-$version.log"; then exit 1; fi
           done
 
   # The versions that extension-ci-tools builds wasm_eh with at the commit below:
