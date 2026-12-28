@@ -1,6 +1,6 @@
 # Operations and outputs, API version 1
 
-Status: draft for fiscalclock 0.2.0. Last reviewed: 15 Nov 2026.
+Status: draft until fiscalclock 1.0. Last changed: 27 Dec 2026.
 
 Every operation is defined once, in the Rust core, as JSON in and JSON out. The Rust crate, the Python package and the npm package expose these operations with native types at the edge, and each also returns the core's JSON unchanged, so the same definition and inputs give byte-identical JSON in every language.
 

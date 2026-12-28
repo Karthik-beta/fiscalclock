@@ -11,7 +11,7 @@ Add to `packages.yml` and run `dbt deps`:
 ```yaml
 packages:
   - git: "https://github.com/Karthik-beta/fiscalclock.git"
-    revision: v0.6.0 # before the 0.6.0 tag exists, a full commit hash
+    revision: v0.6.0
     subdirectory: "integrations/dbt"
 ```
 
