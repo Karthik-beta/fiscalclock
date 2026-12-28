@@ -79,6 +79,9 @@ jobs:
       - name: Files that OpenSSF Scorecard reads keep their scores
         if: ${{ !cancelled() }}
         run: python3 -I scripts/check_scores.py
+      - name: check.py chooses the right commands for a change
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/check.py --self-test
       # Settings and activity can lower a score with no change to the files.
       # .github/scores.json holds the highest results so far.
       - name: The published Scorecard and Best Practices results are not lower than the baseline
@@ -126,18 +129,24 @@ jobs:
           git -c core.quotePath=off diff --name-only --diff-filter=d HEAD^1 HEAD -- '*.md' '*.mdx' > "$RUNNER_TEMP/changed.txt"
           cat "$RUNNER_TEMP/changed.txt"
           if [ -s "$RUNNER_TEMP/changed.txt" ]; then echo "any=true" >> "$GITHUB_OUTPUT"; fi
+      # A site that is down is not the change's fault, so a dead link is only a
+      # warning here, after three more tries, and an error in the weekly run.
       - name: External links in the changed files
+        id: external
         if: ${{ !cancelled() && steps.changed.outputs.any == 'true' }}
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           # Root-relative links such as /guides/labels/ in MDX pages resolve to
           # the site, which lychee.toml excludes; the website workflow checks
           # them offline in the built site.
-          args: --config lychee.toml --no-progress --base-url https://fiscalclock.karthik.nz/ --files-from ${{ runner.temp }}/changed.txt
-          fail: true
+          args: --config lychee.toml --no-progress --base-url https://fiscalclock.karthik.nz/ --retry-wait-time 10 --files-from ${{ runner.temp }}/changed.txt
+          fail: false
           failIfEmpty: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Warn about external links that do not open
+        if: ${{ !cancelled() && steps.external.outputs.exit_code != '' && steps.external.outputs.exit_code != '0' }}
+        run: echo "::warning::External links in the changed files did not open. The job summary lists them. Correct any that are wrong."
       - name: Every external link in Markdown files
         if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
