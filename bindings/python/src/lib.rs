@@ -5,22 +5,16 @@
 //! It passes JSON text between Python and the Rust core;
 //! `python/fiscalclock/__init__.py` converts Python values to and from that
 //! JSON. Keeping all logic in the core is what makes every language return
-//! byte-identical results. `arrow` and `capsule` pass whole columns of dates
-//! instead, as Arrow data, and are the only modules with `unsafe` code.
+//! byte-identical results. `columns` passes whole columns of dates instead, as
+//! bytes.
 
-#![deny(unsafe_code)]
+#![forbid(unsafe_code)]
 
-#[allow(unsafe_code)]
-mod arrow;
-#[cfg(test)]
-#[allow(unsafe_code)]
-mod arrow_producer;
-#[allow(unsafe_code)]
-mod capsule;
+mod columns;
 
-use capsule::LocateColumns;
 use fiscalclock::{FiscalCalendar, json};
 use pyo3::prelude::*;
+use pyo3::types::PyBytes;
 
 /// `fiscalclock::json::validate`.
 #[pyfunction]
@@ -52,6 +46,8 @@ fn mcp_reply(py: Python<'_>, message: &str) -> Option<String> {
     py.detach(|| fiscalclock_mcp::reply(message))
 }
 
+type Column<'py> = (&'static str, &'static str, Bound<'py, PyBytes>);
+
 /// A validated calendar, so repeated calls skip validation.
 #[pyclass(frozen, module = "fiscalclock._fiscalclock")]
 struct Calendar(FiscalCalendar);
@@ -71,15 +67,23 @@ impl Calendar {
         py.detach(|| self.0.call_json(op, args))
     }
 
-    /// Returns `(columns, None)`, or `(None, errors)` with the errors JSON.
-    fn locate_arrow(
+    /// `columns::locate_days`. Returns `(columns, None)`, each column as its
+    /// name, type and values, or `(None, errors)` with the errors JSON.
+    fn locate_days<'py>(
         &self,
-        dates: &Bound<'_, PyAny>,
-    ) -> PyResult<(Option<LocateColumns>, Option<String>)> {
-        Ok(match LocateColumns::new(&self.0, dates)? {
-            Ok(columns) => (Some(columns), None),
+        py: Python<'py>,
+        days: &[u8],
+        first_row: usize,
+    ) -> (Option<Vec<Column<'py>>>, Option<String>) {
+        match py.detach(|| columns::locate_days(&self.0, days, first_row)) {
+            Ok(values) => {
+                let columns = columns::COLUMNS.iter().zip(values);
+                let columns =
+                    columns.map(|(&(name, kind, _), v)| (name, kind, PyBytes::new(py, &v)));
+                (Some(columns.collect()), None)
+            }
             Err(errors) => (None, Some(errors)),
-        })
+        }
     }
 
     #[getter]
@@ -102,7 +106,6 @@ fn _fiscalclock(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(mcp_reply, m)?)?;
     m.add("MCP_MAX_MESSAGE_BYTES", fiscalclock_mcp::MAX_MESSAGE_BYTES)?;
     m.add_class::<Calendar>()?;
-    m.add_class::<LocateColumns>()?;
     m.add("__core_version__", env!("CARGO_PKG_VERSION"))?;
     Ok(())
 }

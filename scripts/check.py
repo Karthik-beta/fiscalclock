@@ -336,7 +336,7 @@ GROUPS = {
         *(
             Step(f"fuzz_{target}", ["cargo", FUZZ_NIGHTLY, "fuzz", "run", target, f"corpus/{target}", "--",
                                     "-max_total_time=60", "-timeout=10", "-rss_limit_mb=2048"], cwd="fuzz")
-            for target in ("validate_json", "validate_structured", "parse_label", "parent_dimension", "cli_args", "describe", "infer", "mcp", "arrow")
+            for target in ("validate_json", "validate_structured", "parse_label", "parent_dimension", "cli_args", "describe", "infer", "mcp")
         ),
     ],
     # The same checks as lean.yml, with the small comparison that pull requests run.
@@ -420,7 +420,7 @@ CODES = {
             "changelog headers",
     "SITE": "node_version site_install site_build site_check site_tests site_examples site_links",
     "FUZZ": "fuzz_fmt fuzz_clippy fuzz_seeds fuzz_validate_json fuzz_validate_structured fuzz_parse_label "
-            "fuzz_parent_dimension fuzz_cli_args fuzz_describe fuzz_infer fuzz_mcp fuzz_arrow",
+            "fuzz_parent_dimension fuzz_cli_args fuzz_describe fuzz_infer fuzz_mcp",
     "LEAN": "lean_proofs lean_axioms lean_controls_fit lean_toolchain lean_replay lean_compare_build lean_compare",
     "DOCS": "markdownlint cspell yamllint local_links reuse changed_links",
     "LINK": "scores_online lychee_md lychee_mdx",

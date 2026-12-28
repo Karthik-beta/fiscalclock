@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: The fiscalclock contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
-from typing import Optional, final
+from typing import Optional
 
 __core_version__: str
 MCP_MAX_MESSAGE_BYTES: int
@@ -15,15 +15,8 @@ class Calendar:
     @staticmethod
     def build(definition: str) -> tuple[Optional[Calendar], Optional[str]]: ...
     def call_json(self, op: str, args: str) -> str: ...
-    def locate_arrow(self, dates: object) -> tuple[Optional[LocateColumns], Optional[str]]: ...
+    def locate_days(self, days: bytes, first_row: int) -> tuple[Optional[list[tuple[str, str, bytes]]], Optional[str]]: ...
     @property
     def calendar_id(self) -> str: ...
     @property
     def canonical_json(self) -> str: ...
-
-@final
-class LocateColumns:
-    """The result of ``FiscalCalendar.locate_arrow``: a table that exports
-    itself through the Arrow PyCapsule Interface, any number of times."""
-
-    def __arrow_c_stream__(self, requested_schema: Optional[object] = None) -> object: ...

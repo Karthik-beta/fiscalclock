@@ -5,7 +5,6 @@ Fuzzer
 glibc
 libfuzzer
 loglevel
-miri
 msvc
 musl
 perf

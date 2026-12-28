@@ -754,7 +754,7 @@ jobs:
           python3 -I fuzz/seed_corpus.py
           cd fuzz
           cargo +"$FUZZ_NIGHTLY" fuzz build
-          printf '%s\n' validate_json validate_structured parse_label parent_dimension cli_args describe infer mcp arrow |
+          printf '%s\n' validate_json validate_structured parse_label parent_dimension cli_args describe infer mcp |
             xargs -P "$(nproc)" -I{} bash -c '
               status=0
               cargo +"$FUZZ_NIGHTLY" fuzz run {} corpus/{} -- \

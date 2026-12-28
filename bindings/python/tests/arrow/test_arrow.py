@@ -6,7 +6,6 @@ Needs pyarrow and Polars (``.github/requirements/arrow.txt``), so it is in its
 own folder, which the discovery of ``bindings/python/tests`` does not enter.
 """
 
-import ctypes
 import datetime as dt
 import gc
 import itertools
@@ -63,13 +62,6 @@ def rows(located):
 
 def date32(dates):
     return pa.array(dates, pa.date32())
-
-
-class Exports:
-    """An object whose only Arrow method is ``name``, which calls ``export``."""
-
-    def __new__(cls, name, export):
-        return type("Exports", (), {name: lambda self, requested_schema=None: export()})()
 
 
 def conformance_dates():
@@ -158,6 +150,13 @@ class SameAsPerValue(unittest.TestCase):
         sliced = CAL.locate_arrow(series.append(series)[4:9])
         self.assertEqual(pl.DataFrame(sliced).rows(named=True), expected(CAL, (DATES * 2)[4:9]))
 
+    def test_more_rows_than_one_part(self):
+        dates = [None] * 99_999 + DATES
+        for column in (pl.Series(dates, dtype=pl.Date), date32(dates)):
+            table = pa.table(CAL.locate_arrow(column))
+            self.assertEqual(table.num_rows, len(dates))
+            self.assertEqual(table.slice(99_998).to_pylist(), expected(CAL, [None, *DATES]))
+
 
 class Rejected(unittest.TestCase):
     def assertFails(self, column, code, path="dates", text=""):
@@ -187,20 +186,23 @@ class Rejected(unittest.TestCase):
             self.assertFails(column, "INVALID_ARGUMENT")
 
     def test_not_arrow(self):
-        for value in (None, "2024-02-03", DATES, DATES[0], Exports("__arrow_c_stream__", lambda: 1),
-                      Exports("__arrow_c_array__", lambda: None), Exports("__arrow_c_array__", lambda: (1, 2))):
+        for value in (None, "2024-02-03", DATES, DATES[0]):
             self.assertFails(value, "INVALID_ARGUMENT")
 
-    def test_a_consumed_capsule(self):
-        capsule = pa.chunked_array([date32(DATES)]).__arrow_c_stream__()
-        column = Exports("__arrow_c_stream__", lambda: capsule)
-        self.assertEqual(rows(CAL.locate_arrow(column)), expected(CAL, DATES))
-        self.assertFails(column, "INVALID_ARGUMENT")
+    def test_a_column_of_another_library_is_converted_first(self):
+        class Column:
+            def __arrow_c_stream__(self, requested_schema=None):
+                return pa.chunked_array([date32(DATES)]).__arrow_c_stream__(requested_schema)
+
+        self.assertFails(Column(), "INVALID_ARGUMENT", text="Column")
+        for convert in (pl.Series, pa.chunked_array):
+            self.assertEqual(rows(CAL.locate_arrow(convert(Column()))), expected(CAL, DATES))
 
     def test_the_first_bad_row_counts_every_chunk(self):
         good, early, late = date32(DATES), pa.array([None, -719162], pa.int32()), pa.array([2932896], pa.int32())
         self.assertFails(pa.chunked_array([good, early.cast(pa.date32()), good]), "OUT_OF_RANGE", "dates[7]")
         self.assertFails(pa.chunked_array([good, good, late.cast(pa.date32())]), "OUT_OF_RANGE", "dates[12]")
+        self.assertFails(pl.Series([None] * 100_001 + [2932896], dtype=pl.Int32).cast(pl.Date), "OUT_OF_RANGE", "dates[100001]")
 
     def test_more_rows_than_one_call_takes(self):
         nulls = pa.nulls(10_000_000, pa.date32())
@@ -211,46 +213,6 @@ class Rejected(unittest.TestCase):
     def test_days_outside_the_years_1_to_9999(self):
         for days in (-719163, 2932897, -(2**31), 2**31 - 1):
             self.assertFails(pa.array([0, days], pa.int32()).cast(pa.date32()), "OUT_OF_RANGE", "dates[1]")
-
-    def test_an_exception_of_the_column_passes_through(self):
-        def fail():
-            raise LookupError("no such column")
-
-        with self.assertRaisesRegex(LookupError, "no such column"):
-            CAL.locate_arrow(Exports("__arrow_c_stream__", fail))
-
-    def test_a_stream_that_fails(self):
-        for at in ("schema", "next"):
-            self.assertFails(FailingStream(at), "INVALID_ARGUMENT", text="the disk is full")
-
-
-class FailingStream:
-    """A C stream whose schema or first chunk fails with a message."""
-
-    def __init__(self, at):
-        failure = ctypes.create_string_buffer(b"the disk is full")
-
-        def get_schema(_, out):
-            if at == "schema":
-                return 5
-            pa.date32()._export_to_c(out)
-            return 0
-
-        def release(stream):
-            ctypes.cast(stream, ctypes.POINTER(ctypes.c_void_p))[3] = None
-
-        self.callbacks = (
-            ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(get_schema),
-            ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambda _, out: 5),
-            ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p)(lambda _: ctypes.addressof(failure)),
-            ctypes.CFUNCTYPE(None, ctypes.c_void_p)(release),
-        )
-        self.struct = (ctypes.c_void_p * 5)(*(ctypes.cast(c, ctypes.c_void_p).value for c in self.callbacks), None)
-
-    def __arrow_c_stream__(self, requested_schema=None):
-        new = ctypes.pythonapi.PyCapsule_New
-        new.restype, new.argtypes = ctypes.py_object, [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_void_p]
-        return new(ctypes.addressof(self.struct), b"arrow_array_stream", None)
 
 
 class Memory(unittest.TestCase):

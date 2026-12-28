@@ -74,10 +74,3 @@ path = "fuzz_targets/mcp.rs"
 test = false
 doc = false
 bench = false
-
-[[bin]]
-name = "arrow"
-path = "fuzz_targets/arrow.rs"
-test = false
-doc = false
-bench = false

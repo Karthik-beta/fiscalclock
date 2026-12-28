@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LICENCES = {"LICENSE-APACHE", "LICENSE-MIT"}
 CRATE = {".cargo_vcs_info.json", "Cargo.lock", "Cargo.toml", "Cargo.toml.orig", "README.md", "src/", *LICENCES}
-PYTHON = {"__init__.py", "_fiscalclock.pyi", "_mcp.py", "compat/__init__.py", "compat/fiscalyear.py",
+PYTHON = {"__init__.py", "_arrow.py", "_fiscalclock.pyi", "_mcp.py", "compat/__init__.py", "compat/fiscalyear.py",
           "definition-v1.schema.json", "pandas.py", "polars.py", "py.typed"}
 # File name pattern, the README it carries, the file that holds it, and every file in the package.
 # A folder of source files counts as one entry, such as "src/". It may hold only the kinds of file in SOURCE,

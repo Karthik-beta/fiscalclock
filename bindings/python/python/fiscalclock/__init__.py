@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, Optional, Protocol, TypedDict, Union, cast, final
 
 from . import _fiscalclock as _core
-from ._fiscalclock import LocateColumns
 
 __all__ = [
     "ArrowColumn",
@@ -123,8 +122,16 @@ class _ArrowStream(Protocol):
 
 
 ArrowColumn = Union[_ArrowArray, _ArrowStream]
-"""A column of dates that exports itself through the Arrow PyCapsule Interface,
-such as a Polars ``Series`` or a pyarrow ``Array`` or ``ChunkedArray``."""
+"""A Polars ``Series`` or a pyarrow ``Array`` or ``ChunkedArray`` of dates. Any
+other object with the Arrow PyCapsule Interface fits the type, but has to be
+converted to one of these first."""
+
+
+class LocateColumns(Protocol):
+    """The result of ``locate_arrow``: a Polars ``DataFrame`` for a ``Series``,
+    otherwise a pyarrow ``Table``."""
+
+    def __arrow_c_stream__(self, requested_schema: Optional[object] = None) -> object: ...
 
 
 class PeriodJson(TypedDict):
@@ -745,18 +752,16 @@ class FiscalCalendar:
         return Location._from_json(self._call("locate", {"date": _date_arg(date, "date")}))
 
     def locate_arrow(self, dates: ArrowColumn) -> LocateColumns:
-        """``locate`` for every date of an Arrow column of type date32.
+        """``locate`` for every date of a Polars or pyarrow column of type date32.
 
-        The result has one row per date, in order, and exports itself as an
-        Arrow table, so ``polars.DataFrame`` or ``pyarrow.table`` reads it.
+        The result is a table of the same library, with one row per date, in order.
         A null date gives a row of nulls. The first date that fails raises
         ``FiscalclockError`` with the path ``dates[i]``, where ``i`` is its row.
         One call takes at most 10,000,000 rows.
         """
-        columns, errors = self._cal.locate_arrow(dates)
-        if errors is not None:
-            raise FiscalclockError(_json.loads(errors)["errors"])
-        return cast(LocateColumns, columns)
+        from ._arrow import locate_column
+
+        return cast(LocateColumns, locate_column(self._cal, dates))
 
     def period(self, level: Level, year: int, index: Optional[int] = None) -> Period:
         """The period with coordinates ``(level, year, index)``; ``index`` is omitted for a year."""

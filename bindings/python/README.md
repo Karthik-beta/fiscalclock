@@ -59,7 +59,7 @@ assert cal.parse("Q4 FY2023") == here.quarter
 | Member | Returns |
 | --- | --- |
 | `locate(date)` | The `Location` of `date`: its year, quarter, period and week. |
-| `locate_arrow(dates)` | A `LocateColumns`: `locate` for every date of an Arrow column (see [Columns of dates](#columns-of-dates)). |
+| `locate_arrow(dates)` | A table: `locate` for every date of a Polars or pyarrow column (see [Columns of dates](#columns-of-dates)). |
 | `period(level, year, index=None)` | The `Period` with those coordinates. Omit `index` for a year. |
 | `shift(period, n)` | The `Period` `n` steps away at the same level. |
 | `parent(period)` | The enclosing `Period` one level up. |
@@ -110,7 +110,7 @@ print(call_json(json.dumps(definition), "format", args))
 
 ## Columns of dates
 
-`locate_arrow` locates a whole column in one call. It takes any object that exports an Arrow column of type date32 through the [Arrow PyCapsule Interface](https://arrow.apache.org/docs/format/CDataInterface/PyCapsuleInterface.html), such as a Polars `Series` or a pyarrow `Array`, and its result exports an Arrow table the same way. Neither library is a dependency of this package.
+`locate_arrow` locates a whole column in one call. It takes a Polars `Series` and returns a Polars `DataFrame`, or takes a pyarrow `Array` or `ChunkedArray` of type date32 and returns a pyarrow `Table`. Neither library is a dependency of this package. Convert a column of another library first: `polars.Series(column)` and `pyarrow.chunked_array(column)` read any object with the [Arrow PyCapsule Interface](https://arrow.apache.org/docs/format/CDataInterface/PyCapsuleInterface.html).
 
 ```python
 import polars as pl
@@ -134,7 +134,7 @@ The rows are in the order of the dates, and a null date gives a row of nulls. Th
 
 A timestamp column raises `TIMESTAMP_REJECTED`, and any other type `INVALID_ARGUMENT`, both at `dates`. Convert the column to the dates you mean first. The first date outside the calendar's supported range raises `OUT_OF_RANGE` at `dates[i]`, where `i` is its row, counted from 0 across all chunks. There are no label columns: join the rows of `dimension` on the date for those.
 
-One call takes at most 10,000,000 rows, because the whole result, about 120 bytes per row, is in memory at once. A longer column raises `INVALID_ARGUMENT` at `dates`: locate it in slices.
+One call takes at most 10,000,000 rows, because the whole result, about 120 bytes per row, is in memory at once, and pyarrow can need more than twice that while a chunk is converted. A longer column raises `INVALID_ARGUMENT` at `dates`: locate it in slices.
 
 ### Polars
 
