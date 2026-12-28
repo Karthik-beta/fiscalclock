@@ -70,13 +70,11 @@ def git(*args):
 def definitions(root):
     """Each definition file or vector in a checkout, with its definition on one line."""
     found = {}
-    for line in (root / "conformance/cases.jsonl").read_text(encoding="utf-8").splitlines():
-        case = json.loads(line)
-        found[f"conformance/vectors/{case['id'].split('#')[0]}"] = case["definition"]
-    for path in sorted((root / "docs/examples").glob("*.json")):
+    for path in [*(root / "conformance/vectors").rglob("*.json"), *(root / "docs/examples").glob("*.json")]:
         value = json.loads(path.read_text(encoding="utf-8"))
-        found[f"docs/examples/{path.name}"] = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-    return found
+        name = path.relative_to(root).as_posix()
+        found[name] = json.dumps(value if name.startswith("docs/") else value["definition"], ensure_ascii=False, separators=(",", ":"))
+    return dict(sorted(found.items()))
 
 
 def answers(root, wanted):
