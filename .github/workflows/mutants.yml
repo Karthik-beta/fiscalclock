@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: The fiscalclock contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Trial only, never merge: how often two Windows wheel builds differ. It uses
+# Trial only, never merge: how often the same Windows link gives another file, per linker. It uses
 # this file's name because only workflows on main can be started by hand.
 name: mutants
 on:
@@ -13,20 +13,23 @@ on:
 permissions: {}
 env:
   CARGO_TERM_COLOR: always
-  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C link-arg=/Brepro -C link-arg=/DEBUG:NONE"
 jobs:
-  repro:
+  relink:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5, 6, 7, 8]
+        linker: [default, rust-lld]
+        n: [1, 2, 3]
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 30
     permissions:
       contents: read
     defaults:
       run:
         shell: bash
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C link-arg=/Brepro -C link-arg=/DEBUG:NONE${{ matrix.linker == 'rust-lld' && ' -C linker=rust-lld.exe' || '' }}"
+      CARGO_INCREMENTAL: 0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,22 +37,25 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - name: Install Rust and maturin
+      - name: Install Rust
         run: |
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
-          python -m pip install --require-hashes -r .github/requirements/maturin.txt
-          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
-      - name: Build the wheel ten times from an empty target folder
+          rustc -vV
+      - name: Compile and link the module again and again for 15 minutes
         run: |
-          for i in 0 1 2 3 4 5 6 7 8 9; do
-            rm -rf target
-            maturin build --release --locked --out "out/$i" --manifest-path bindings/python/Cargo.toml > build.log 2>&1 || { cat build.log; exit 1; }
+          build() { cargo build --release --locked -p fiscalclock-python --features pyo3/extension-module > build.log 2>&1 || { cat build.log; exit 1; }; }
+          build
+          dll=$(ls target/release/*fiscalclock.dll)
+          mkdir kept
+          end=$((SECONDS + 900)); n=0
+          while [ $SECONDS -lt $end ]; do
+            touch bindings/python/src/lib.rs
+            build
+            h=$(sha256sum "$dll" | cut -c1-16)
+            echo "$h" >> hashes.txt
+            [ -f "kept/$h.dll" ] || cp "$dll" "kept/$h.dll"
+            n=$((n + 1))
           done
-          sha256sum out/*/*.whl
-          test "$(sha256sum out/*/*.whl | cut -c1-65 | sort -u | wc -l)" -eq 1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: differ-${{ matrix.n }}
-          path: out/
+          echo "RESULT $n links:"; sort hashes.txt | uniq -c | sort -rn | sed 's/^/RESULT /'
+          python -c "import glob; [print('RESULT', f, 'rust_panic at', open(f,'rb').read().find(b'rust_panic')) for f in glob.glob('kept/*')]"
