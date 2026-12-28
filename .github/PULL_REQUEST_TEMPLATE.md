@@ -14,14 +14,9 @@ Closes #
 
 ## Checklist
 
-- [ ] The pull request links an issue, or explains why none is needed.
-- [ ] An ADR is linked if the change alters the definition format, an operation's result, the public API, error codes, core dependencies, supported versions or scope (see CONTRIBUTING.md).
-- [ ] Behaviour changes come with conformance vectors whose expected results come from a cited source or an independent generator, not from fiscalclock's own output.
-- [ ] No expected result in an existing vector changed, or the linked issue explains why.
-- [ ] Every new factual claim in code, docs or tests has a source link or a reproducible check, and time-sensitive facts carry "as of <date>".
-- [ ] Documentation (README, spec, wiki) is updated where behaviour changed.
-- [ ] Any user-visible change has a fragment in `changelog.d/` (see its README).
-- [ ] The checks in AGENTS.md that cover the change were run (for example `python -I scripts/check.py rust python`), and the description lists the commands and their results.
-- [ ] Workflow, install and file changes follow "Security scores" in AGENTS.md, and `python -I scripts/check_scores.py` passes.
-- [ ] Commits follow Conventional Commits and carry no AI or model attribution lines.
-- [ ] I have read every line of this change and can explain it; any AI assistance is described above.
+<!-- CI checks the rest. Unsure about one? Leave it open and ask here. -->
+
+- [ ] The pull request links an issue, or says why none is needed.
+- [ ] A decision record (ADR) is linked if the change needs one ([when it does](https://github.com/Karthik-beta/fiscalclock/blob/main/CONTRIBUTING.md#when-a-decision-record-adr-is-required)).
+- [ ] New facts and changed expected results have a source: a link, or a check that others can repeat. fiscalclock's own output does not count.
+- [ ] I have reviewed this change and can explain what it does, and any AI help is described above.

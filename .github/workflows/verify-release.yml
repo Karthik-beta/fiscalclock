@@ -136,11 +136,20 @@ jobs:
           for crate in fiscalclock fiscalclock-cli; do
             curl --fail --silent --show-error --location \
               --user-agent "fiscalclock-release ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY)" \
-              "https://crates.io/api/v1/crates/$crate/$VERSION/readme" | grep --quiet '<h2'
+              "https://crates.io/api/v1/crates/$crate/$VERSION/readme" | grep -c '<h2' # --quiet would stop reading and fail curl
           done
-          # npm keeps one README for the whole package, so this covers the latest version only.
-          curl --fail --silent --show-error https://registry.npmjs.org/fiscalclock |
-            jq -e '.readme | contains("\n## ")'
+          # npm keeps one README for the whole package, and empties it when a version is
+          # published without the `latest` tag. So a candidate's comes from its tarball.
+          case "$VERSION" in
+            *-*)
+              curl --fail --silent --show-error "https://registry.npmjs.org/fiscalclock/-/fiscalclock-$VERSION.tgz" > npm-readme.tgz
+              tar -xzOf npm-readme.tgz package/README.md | grep -c '^## '
+              ;;
+            *)
+              curl --fail --silent --show-error https://registry.npmjs.org/fiscalclock |
+                jq -e '.readme | contains("\n## ")'
+              ;;
+          esac
         env:
           VERSION: ${{ steps.release.outputs.version }}
       # Releases from before the package, or before NuGet was set up, are not on NuGet.
