@@ -350,7 +350,8 @@ jobs:
           if-no-files-found: error
 
   # One CycloneDX SBOM per CLI binary and C package: the crates compiled into
-  # it on its platform.
+  # it on its platform. And one for the Go package: the crates compiled into the
+  # WebAssembly that package.sh translates to Go.
   sbom:
     needs: check
     runs-on: ubuntu-24.04
@@ -384,6 +385,9 @@ jobs:
           }
           sboms cli fiscalclock-cli x86_64-unknown-linux-musl aarch64-unknown-linux-musl aarch64-apple-darwin x86_64-pc-windows-msvc
           sboms crates/ffi fiscalclock-c x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin x86_64-pc-windows-msvc
+          # The Go package is the same on every platform, so its SBOM names no target.
+          sboms crates/ffi fiscalclock-go wasm32-unknown-unknown
+          mv "$dist/fiscalclock-go-$version-wasm32-unknown-unknown.cdx.json" "$dist/fiscalclock-go-$version.cdx.json"
           ls "$dist"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
