@@ -724,3 +724,12 @@ fn dates_that_name_the_arguments(
 fn trial_named_stub_bounds() {
     with_stub_year(check_stub_bounds);
 }
+
+#[kani::proof]
+#[kani::unwind(6)]
+#[kani::solver(kissat)]
+#[kani::stub(week_bounds, no_week_bounds)]
+#[kani::stub(anchored_starts, no_anchored_starts)]
+fn trial_small_stub_grid_kissat() {
+    with_stub_year(check_stub_grid);
+}
