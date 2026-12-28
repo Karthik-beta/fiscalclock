@@ -54,14 +54,6 @@ Add the vector as a function in `conformance/generators/spec_cited_vectors.py` (
 
 A test is flaky when it fails and passes on the same commit. If a check on your pull request fails in a test that you did not touch, look for it in the [Flaky tests issue](https://github.com/Karthik-beta/fiscalclock/issues?q=is%3Aissue+is%3Aopen+in%3Atitle+%22Flaky+tests%22), which a weekly workflow writes. [AGENTS.md](AGENTS.md#when-ci-fails) says how a flaky test is fixed.
 
-## Automated review
-
-[CodeRabbit](https://www.coderabbit.ai/) also reviews pull requests, on its free plan for open-source projects. Its settings are in [`.coderabbit.yaml`](.coderabbit.yaml). Its comments are suggestions: the maintainer's review and CI decide whether a pull request merges.
-
-- As of 4 Nov 2026, CodeRabbit's [plans page](https://docs.coderabbit.ai/management/plans) says it reviews public repositories with fewer than 10 stars only when asked. If no review appears, comment `@coderabbitai review` on the pull request when it is ready.
-- `.coderabbit.yaml` turns off incremental reviews, so automatic reviews cover only the first push to a pull request, not later pushes. Comment `@coderabbitai review` again when you want a fresh review.
-- As of 4 Nov 2026, the same plans page lists the open-source plan at 1 to 10 pull request reviews per hour, depending on the repository's stars, and the [rate limits page](https://docs.coderabbit.ai/management/rate-limits) says each push counts as one review. Push finished work in one go, and comment `@coderabbitai rate limit` to see when the next review is available.
-
 ## Code review
 
 Every change reaches `main` through a pull request. The `main` ruleset requires the `ci-passed` check, an up-to-date branch, resolved review threads and one approving review, given after the last push by somebody other than the person who pushed. Until the project has a second maintainer, the maintainer merges with the administrator bypass ([GOVERNANCE.md](GOVERNANCE.md#maintainers)).
