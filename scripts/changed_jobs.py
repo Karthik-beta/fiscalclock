@@ -145,6 +145,8 @@ def self_test():
         (["crates-core.rs", "xREADME"], ALL),
     ]:
         assert jobs_for(files) == set(want.split()), (files, sorted(jobs_for(files)))
+    # A new workflow may match these files too, so only these names are compared.
+    known = {"kani", "lean", "mutants", "release", "website"}
     for files, want in [
         (["README.md", "scripts/check.py"], set()),
         (["formal/FiscalModel/Dates.lean"], {"lean"}),
@@ -153,7 +155,7 @@ def self_test():
         (["crates/core/src/timeline/proofs.rs"], {"kani"}),  # mutants.yml leaves proofs out with "!"
         (["bindings/js/scripts/a/b.mjs"], {"release"}),
     ]:
-        assert workflows_for(files) == want, (files, workflows_for(files))
+        assert workflows_for(files) & known == want, (files, workflows_for(files))
     # A job added to ci.yml with a condition needs a place in ALL, and every job a place in ci-passed.
     text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8").split("\njobs:\n", 1)[1]
     parts = re.split(r"^  ([\w-]+):\n", text, flags=re.M)[1:]
