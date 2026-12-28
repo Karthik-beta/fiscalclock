@@ -18,8 +18,9 @@ a group, runs those as well. ``--json`` prints the results as a report instead.
 
 Standard library only, and needs Python 3.11 or later. Run with
 ``python -I scripts/check.py [--changed] [--json] [--list] [group ...]``. With no
-group and no ``--changed`` it runs everything. It exits 1 if any command failed or
-could not run.
+group and no ``--changed`` it runs everything. It exits 1 if any command failed. A
+command whose tool is not installed counts as failed, except under ``--changed``
+without a group: there it is listed as NOT RUN, and CI runs it.
 """
 
 import argparse
@@ -372,6 +373,8 @@ GROUPS = {
         Step("zizmor", ["uvx", ZIZMOR, "--offline", ".github/workflows"]),
         Step("scores", [sys.executable, "-I", "scripts/check_scores.py"]),
         Step("check_self_test", [sys.executable, "-I", "scripts/check.py", "--self-test"]),
+        Step("pr_self_test", [sys.executable, "-I", "scripts/pr.py", "--self-test"]),
+        Step("same_files_self_test", [sys.executable, "-I", "scripts/same_files.py", "--self-test"]),
     ],
 }
 
@@ -413,7 +416,7 @@ CODES = {
     "DOCS": "markdownlint cspell yamllint local_links reuse changed_links",
     "LINK": "scores_online lychee_md lychee_mdx",
     "FLOW": "schema_issue_forms schema_issue_config schema_workflows schema_discussions schema_dependabot zizmor scores "
-            "check_self_test",
+            "check_self_test pr_self_test same_files_self_test",
 }
 CODE_OF = {name: f"{prefix}-{number:03}" for prefix, names in CODES.items() for number, name in enumerate(names.split(), 1)}
 RULE_PREFIXES = {"EVID", "DOCS", "LINK", "FLOW"}
@@ -429,6 +432,8 @@ FIXES = {
     "c_header": "Run cbindgen --config crates/ffi/cbindgen.toml --output crates/ffi/include/fiscalclock.h "
                 "crates/ffi/src/lib.rs.",
 }
+# In these groups a step uses what the steps before it built or installed.
+IN_ORDER = {"python", "js", "c", "dotnet", "website"}
 DOCS = {"FUZZ": "fuzz/README.md", "LEAN": "formal/README.md", "EVID": "AGENTS.md#evidence-rules",
         "FLOW": "AGENTS.md#security-scores"}
 
@@ -518,46 +523,99 @@ def command_text(step):
     return where + (step.desc if callable(step.run) else " ".join(show(argument) for argument in step.run))
 
 
+ERROR_LINE = re.compile(r"\b(error|ERROR|FAIL|FAILED|panicked|declaration uses|Traceback|differs?)\b|^\s*(not ok \d|✖|MISSED|# (BAD|DEPRECATED|INVALID|MISSING|UNUSED) |\* \[\w+\] <)")
+# A test list's own line comes before the details; passed tests, a library's frames and Python's carets say little.
+TEST_LIST = re.compile(r"\.\.\. (ERROR|FAIL|FAILED)$")
+NOISE = re.compile(r"""^  File ".*(?:site-packages|dist-packages|[Ll]ib[/\\]python).*\n(?:    .*\n)*|^[ ~^]*[~^][ ~^]*\n|^\s*(?:✔|ok \d+ |# Subtest).*\n|^.*\.\.\. ok\n"""
+                   r"|^ *(?:Downloaded|Downloading|Compiling|Checking) .*\n", re.M)
+
+
 def relevant(lines, limit=30):
     """The lines from just before the first error, or else the last ones, without the commands."""
-    lines = [line[:300] for line in lines if not line.startswith("$ ")]
-    first = next((n for n, line in enumerate(lines) if re.search(r"\b(error|ERROR|FAIL|FAILED|panicked|declaration uses)\b", line)), None)
+    lines = [line[:300] for line in NOISE.sub("", "\n".join([*lines, ""])).splitlines() if not line.startswith("$ ")]
+    first = next((n for n, line in enumerate(lines) if ERROR_LINE.search(line) and not TEST_LIST.search(line)), None)
     start = len(lines) - limit if first is None else first - 2
     return lines[max(0, start):][:limit]
 
 
-def location(lines, cwd=""):
+def location(lines, cwd="", exists=lambda name: (ROOT / name).is_file()):
     """The first file:line in a log that names a file in the repository."""
     for line in lines:
+        line = re.sub(r'File "([^"]+)", line (\d+)', r"\1:\2", line)  # Python's form
         for name, number in re.findall(r"((?:[A-Za-z]:)?[\w./\\-]+\.\w+):(\d+)", line):
+            name = name.replace("\\", "/")
             for base in (ROOT / cwd, ROOT):
-                path = (base / name).resolve()
-                if path.is_file() and path.is_relative_to(ROOT):
+                path = Path(os.path.normpath(base / name))
+                if path.is_relative_to(ROOT) and exists(path.relative_to(ROOT).as_posix()):
                     return f"{path.relative_to(ROOT).as_posix()}:{number}"
     return None
 
 
-def failure(group, step, lines):
-    """One failed step in the report format."""
+def missing_tool(lines):
+    """The log line that says a tool is not installed, or None."""
+    return next((line for line in lines if re.match(r"[\w.-]+ not found: ", line)), None)
+
+
+def lean_detail(where, lines, read):
+    """The theorem around a Lean error, and the goal that Lean left unsolved."""
+    file, number = where.rsplit(":", 1)
+    words = r"(?:@\[[^\]]*\]\s*|private\s+|protected\s+|noncomputable\s+)*(?:theorem|lemma|def|abbrev|instance|example)\b\s*([^\s:({\[]*)"
+    above = reversed((read(file) or "").splitlines()[:int(number)])
+    theorem = next((match[1] for line in above if (match := re.match(words, line))), None)
+    start = next((n for n, line in enumerate(lines) if f"{file.rsplit('/', 1)[1]}:{number}:" in line), 0)
+    end = next((n for n, line in enumerate(lines[start + 1:], start + 1)
+                if re.match(r"(error|warning|info|trace): |\S+ \[\d+/\d+\]|Some required", line)), len(lines))
+    message = lines[start:end]
+    goal = next((n for n, line in enumerate(message) if line.startswith("⊢")), None)
+    if goal is not None:
+        rest = message[goal + 1:]
+        message = [message[goal], *rest[:next((n for n, line in enumerate(rest) if not line.startswith(" ")), len(rest))]]
+    elif "could not prove the goal" in message[0]:
+        message = message[1:]  # omega prints a counterexample in place of the goal
+    else:
+        message = []
+    return {"theorem": theorem or None, "goal": "\n".join(line[:300] for line in message[:30]) or None}
+
+
+def differing_file(lines):
+    """The file that same_files.py or cmp names."""
+    for pattern in (r"first file that differs: (.+) \(", r"[\w./*-]+ ([\w./*-]+) differ: (?:char|byte) "):
+        if match := next(filter(None, (re.match(pattern, line) for line in lines)), None):
+            return match[1]
+    return None
+
+
+def failure(group, step, lines, **repository):
+    """One failed step in the report format. repository has location's exists and
+    lean_detail's read, for a commit that is not checked out."""
     code = CODE_OF[step.name]
     prefix = code.split("-")[0]
-    missing = next((line for line in lines if re.match(r"[\w.-]+ not found: ", line)), None)
+    missing = missing_tool(lines)
     if missing or step.gate:
         kind = "infrastructure"
     elif prefix == "LEAN":
         kind = "proof"
     else:
         kind = "rule" if prefix in RULE_PREFIXES or step.name in RULES else "test"
-    exact = not callable(step.run) and not isinstance(step.run[-1], Files)
+    exact = not callable(step.run) and not isinstance(step.run[-1], Files) and group not in IN_ORDER
     changed_flag = "--changed " if CHANGED is not None else ""
+    read = repository.pop("read", lambda name: (ROOT / name).read_text(encoding="utf-8"))
+    where = location(lines, step.cwd, **repository)
+    extra = lean_detail(where, lines, read) if where and ".lean:" in where else {}
+    if differs := differing_file(lines):
+        extra["differs"] = differs
+    reproduce = command_text(step) if exact else f"python -I scripts/check.py {changed_flag}{group}"
+    if step.name == "lean_proofs" and where:
+        reproduce = f"cd formal && lake build --wfail {where.split('.lean:')[0].removeprefix('formal/').replace('/', '.')}"
     return {
         "code": code,
         "job": job_of(group, step),
         "step": step.name,
         "kind": kind,
-        "where": location(lines, step.cwd),
+        "where": where,
+        **extra,
         "log": relevant(lines),
-        "reproduce": command_text(step) if exact else f"python -I scripts/check.py {changed_flag}{group}",
+        "reproduce": reproduce,
         "fix": missing.split(": ", 1)[1] if missing else FIXES.get(step.name),
         "docs": DOCS.get(prefix, "AGENTS.md#build-test-and-lint"),
     }
@@ -567,13 +625,13 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
 
 
-def report(base, failures):
+def report(base, failures, head="HEAD"):
     """The report format's top level. overlaps needs GitHub, so it is null here."""
-    behind = git("rev-list", "--count", f"HEAD..{base}")
-    merge = git("merge-tree", "--write-tree", "--name-only", "--no-messages", "HEAD", base)
+    behind = git("rev-list", "--count", f"{head}..{base}")
+    merge = git("merge-tree", "--write-tree", "--name-only", "--no-messages", head, base)
     return {
         "schema": 1,
-        "head": git("rev-parse", "HEAD").stdout.strip(),
+        "head": git("rev-parse", head).stdout.strip(),
         "behind_main": int(behind.stdout) if behind.returncode == 0 else None,
         "conflicts": merge.stdout.splitlines()[1:] if merge.returncode in (0, 1) and merge.stdout else None,
         "failures": failures,
@@ -621,6 +679,11 @@ def self_test():
     lean = failure("lean", GROUPS["lean"][2], ["x"] * 40 + ["warning: FiscalModel/Weeks.lean:66:8: declaration uses `sorry`", "error: build failed"])
     assert (lean["code"], lean["kind"], lean["where"]) == ("LEAN-001", "proof", "formal/FiscalModel/Weeks.lean:66"), lean
     assert "sorry" in lean["log"][2], lean
+    assert lean["reproduce"] == "cd formal && lake build --wfail FiscalModel.Weeks", lean
+    trace = ["test_a ... ERROR", "ERROR: test_a", "Traceback (most recent call last):", '  File "scripts/check.py", line 7, in x',
+             "    call()", "    ~~~~^^", '  File "/usr/lib/python3.14/site-packages/y.py", line 9, in y', "    raise", "ValueError: no"]
+    assert relevant(trace) == trace[:5] + trace[8:] and location(trace) == "scripts/check.py:7", relevant(trace)
+    assert missing_tool(["$ lychee x", "lychee not found: install it"]) and not missing_tool(["error: file not found: x"])
     missing = failure("lean", toolchain, [f"lake not found: {HINTS['lake']}"])
     assert missing["kind"] == "infrastructure" and "no proof was checked" in missing["fix"], missing
     print("self-test passed")
@@ -674,7 +737,7 @@ def main():
 
     logs = CHECK / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    results, passed, failures, skipped = [], [], [], []
+    results, passed, failures, skipped, not_run = [], [], [], [], {}
     for group, steps in chosen.items():
         blocked = None
         for step in steps:
@@ -694,8 +757,11 @@ def main():
                 results.append(f"PASS {step.name}")
                 passed.append(step.name)
                 continue
-            results.append(f"FAIL {step.name} ({path})")
             lines = (ROOT / path).read_text(encoding="utf-8", errors="replace").splitlines()
+            if args.changed and not args.groups and missing_tool(lines):
+                not_run[step.name] = missing_tool(lines)
+                continue
+            results.append(f"FAIL {step.name} ({path})")
             failures.append(failure(group, step, lines))
             progress(f"--- {step.name} failed; last 20 lines of {path}")
             progress("\n".join(lines[-20:]))
@@ -703,12 +769,15 @@ def main():
                 blocked = path
     if args.json:
         ci = [step.name for steps in left.values() for step in steps] + ci_only
-        print(json.dumps({**report(args.base, failures), "passed": passed, "skipped": skipped, "left_to_ci": ci}, indent=2))
+        print(json.dumps({**report(args.base, failures), "passed": passed, "skipped": skipped,
+                          "not_run": not_run, "left_to_ci": ci}, indent=2))
         return int(bool(failures))
-    print("\n".join(results + left_lines))
+    print("\n".join(results + [f"NOT RUN {name}: {why}" for name, why in not_run.items()] + left_lines))
     if left:
         how = " ".join(left) if args.heavy or args.groups else "--changed --heavy"
         print(f"What is left to CI was not checked here. To run it: python -I scripts/check.py {how}")
+    if not_run:
+        print(f"{len(passed)} passed, {len(failures)} failed, {len(not_run)} not run because a tool is missing. CI runs those.")
     return int(bool(failures))
 
 
