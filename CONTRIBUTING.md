@@ -12,7 +12,7 @@ Thank you for helping. fiscalclock computes dates that people use in financial r
 
 - Pick an issue labelled [`good first issue`](https://github.com/Karthik-beta/fiscalclock/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22): each one can be done from the issue and its links alone. Issues labelled [`help wanted`](https://github.com/Karthik-beta/fiscalclock/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) are larger.
 - Comment on the issue to say you are taking it, so two people do not do the same work. Ask questions in the issue; there are no wrong ones.
-- You do not need every tool installed. Before each push, run `python -I scripts/check.py --changed`: it runs the light checks that your change needs, in about a minute, and says what it leaves to CI ([AGENTS.md](AGENTS.md#build-test-and-lint)).
+- You do not need any of the tools installed. CI runs the checks that your change needs on your pull request, and a red check is not a problem: push a fix, or ask for help in the pull request. To find small mistakes sooner, you can run `python -I scripts/check.py --changed` before you push. It takes about a minute and skips the checks whose tools you do not have.
 - A cited real-world calendar needs no Rust at all: see [Contributing a real-world calendar](#contributing-a-real-world-calendar-as-a-conformance-vector) below.
 
 ## How to propose a change
@@ -21,7 +21,7 @@ Thank you for helping. fiscalclock computes dates that people use in financial r
 2. Open an issue with the matching form. Describe the problem before the solution.
 3. If the change needs a decision record (see below), say so in the issue. A maintainer adds `status: needs-adr`.
 4. Wait for `status: ready` before starting large work, so effort is not wasted on a direction that will be declined.
-5. Open a pull request that links the issue and completes the template checklist.
+5. Open a pull request that links the issue, and answer the template's four questions.
 
 ## When a decision record (ADR) is required
 
@@ -48,19 +48,15 @@ Add the vector as a function in `conformance/generators/spec_cited_vectors.py` (
 
 ## Run the checks
 
-[AGENTS.md](AGENTS.md#build-test-and-lint) lists the tools to install and the checks CI runs. `python -I scripts/check.py` runs every check and prints one PASS or FAIL line per command; `python -I scripts/check.py rust python` runs only the named groups, and `--changed` only what your change needs. The pull request template asks which ones you ran.
+[AGENTS.md](AGENTS.md#build-test-and-lint) lists the tools to install and the checks CI runs. `python -I scripts/check.py` runs every check and prints one PASS or FAIL line per command; `python -I scripts/check.py rust python` runs only the named groups, and `--changed` only what your change needs. CI runs those your change needs on your pull request, so running them first is optional.
 
-## Automated review
+## Flaky tests
 
-[CodeRabbit](https://www.coderabbit.ai/) also reviews pull requests, on its free plan for open-source projects. Its settings are in [`.coderabbit.yaml`](.coderabbit.yaml). Its comments are suggestions: the maintainer's review and CI decide whether a pull request merges.
-
-- As of 4 Nov 2026, CodeRabbit's [plans page](https://docs.coderabbit.ai/management/plans) says it reviews public repositories with fewer than 10 stars only when asked. If no review appears, comment `@coderabbitai review` on the pull request when it is ready.
-- `.coderabbit.yaml` turns off incremental reviews, so automatic reviews cover only the first push to a pull request, not later pushes. Comment `@coderabbitai review` again when you want a fresh review.
-- As of 4 Nov 2026, the same plans page lists the open-source plan at 1 to 10 pull request reviews per hour, depending on the repository's stars, and the [rate limits page](https://docs.coderabbit.ai/management/rate-limits) says each push counts as one review. Push finished work in one go, and comment `@coderabbitai rate limit` to see when the next review is available.
+A test is flaky when it fails and passes on the same commit. If a check on your pull request fails in a test that you did not touch, look for it in the [Flaky tests issue](https://github.com/Karthik-beta/fiscalclock/issues?q=is%3Aissue+is%3Aopen+in%3Atitle+%22Flaky+tests%22), which a weekly workflow writes. [AGENTS.md](AGENTS.md#when-ci-fails) says how a flaky test is fixed.
 
 ## Code review
 
-Every change reaches `main` through a pull request. The `main` ruleset requires the `ci-passed` check, an up-to-date branch, resolved review threads and two approving reviews, one of them from a code owner in [`.github/CODEOWNERS`](.github/CODEOWNERS), with approval after the last push. Until the project has a second maintainer, the maintainer merges with the administrator bypass ([GOVERNANCE.md](GOVERNANCE.md#maintainers)).
+Every change reaches `main` through a pull request. The `main` ruleset requires the `ci-passed` check, an up-to-date branch, resolved review threads and one approving review, given after the last push by somebody other than the person who pushed. Until the project has a second maintainer, the maintainer merges with the administrator bypass ([GOVERNANCE.md](GOVERNANCE.md#maintainers)).
 
 A reviewer checks that:
 
@@ -71,7 +67,7 @@ A reviewer checks that:
 5. documentation and the changelog fragments match the change;
 6. every new source file starts with the copyright and SPDX licence lines that `scripts/check_headers.py` checks.
 
-A pull request is acceptable when CI passes, every review thread is resolved, the reviewer can explain the change, and the template's checklist is complete.
+A pull request is acceptable when CI passes, every review thread is resolved, the reviewer can explain the change, and the template's questions are answered.
 
 ## Dependencies
 
@@ -111,7 +107,7 @@ These apply to code, documentation, tests and issue text.
 You may use AI tools to help with any contribution. Two rules apply.
 
 1. **Disclose it.** Fill in the "AI assistance" section of the pull request template: say which parts an AI tool wrote or changed, or write "None". An issue or discussion written with AI help ends with one sentence saying so.
-2. **A person stays responsible.** You have read every line you submit, run the checks yourself, and can explain the change and its evidence in review. Expected values in vectors and quotations from sources are checked by you against the source, never taken from an AI tool's output. A pull request whose author cannot answer questions about it will be closed.
+2. **A person stays responsible.** Review the change before you submit it, so that you can explain what it does and where its evidence comes from. Check expected values in vectors and quotations against the source yourself; never take them from an AI tool's output. If you are unsure about a question in review, say so, and we will work it out together.
 
 ## Out of scope
 

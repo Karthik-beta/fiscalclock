@@ -1,1 +1,0 @@
-- A weekly memory soak of the Python and npm packages: a million calls of each operation. It fails if memory grows after warm-up by more than the small fixed tolerances in the scripts, `python bindings/python/tests/soak.py` and, in `bindings/js`, `node --expose-gc scripts/soak.mjs` (Gate G of ADR-0040).

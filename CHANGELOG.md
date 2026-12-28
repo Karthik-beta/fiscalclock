@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0-rc.1] - 2026-12-28
+
+### Added
+
+- `check` operation (ADR-0056): compares each row of a dataset, a period's label or coordinates with its start and end, with the calendar, and returns the expected bounds of every row that differs. The caller states whether the ends are inclusive. One call takes at most 10,000 rows and returns at most 100,000 candidates for ambiguous labels. In the CLI, `fiscalclock check --csv` reads the rows from a CSV file.
+- A dbt package in `integrations/dbt/`: a model over a date dimension exported as a seed, and the `join_dimension` and `period_filter` macros, as [ADR-0051](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0051-dbt-package) decides.
+- A .NET package, `Fiscalclock`, for .NET 10 and later, as [ADR-0053](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0053-dotnet-package) decides. It calls the C ABI and has no NuGet dependencies. The package holds the native library for Linux x86_64 and arm64 (glibc 2.34 or later), macOS arm64 and Windows x86_64. Each GitHub release carries it, and `bindings/dotnet/README.md` says how to install it. It has every operation as a typed method, including `check`. CI replays every conformance case through it on Linux, macOS and Windows and compares the output with Rust's byte for byte.
+- Python: `import fiscalclock.pandas` adds a `fiscalclock` accessor to pandas Series, whose `dimension(calendar)` gives the fiscal columns of each date. pandas is optional (`pip install "fiscalclock[pandas]"`) and `import fiscalclock` does not import it ([ADR-0052](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0052-pandas-accessor)).
+- Website guides on where the 53rd week goes, short-year labels such as "FY26 Q3", date tables in DuckDB, PostgreSQL and Snowflake, and moving from a DAX date table, dbt-date or fiscal-calendar.
+- A weekly memory soak of the Python and npm packages: a million calls of each operation. It fails if memory grows after warm-up by more than the small fixed tolerances in the scripts, `python bindings/python/tests/soak.py` and, in `bindings/js`, `node --expose-gc scripts/soak.mjs` (Gate G of ADR-0040).
+- A website guide to fiscal columns in Snowflake, Databricks, Microsoft Fabric and Power BI: load an exported date table, or call the library where the tool can install the wheel. The recipes have not been run in those products.
+
+### Changed
+
+- The [definition format spec](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md) states four rules that it left open: week 1 of a table year that ends before the next `week.starts_on` day, both dates of the supported range being included, target dates in calendar years 0 and 10000, and stub periods that would end before they start. No result changes.
+- The documentation site runs its examples and playground against the stable 0.5.0 packages. The README, install guide, security policy and coding agent guide describe 0.5.0, and the guide for people coming from the fiscalyear package covers `fiscalclock.compat.fiscalyear`.
+- The comparison page covers retail-calendar and ThreeTen-Extra too, and its statements about other tools are quoted in the evidence register and rechecked weekly.
+
+### Fixed
+
+- `FiscalDate.today()` in `fiscalclock.compat.fiscalyear` raises `INVALID_ARGUMENT`. In 0.5.0 it was inherited from `datetime.date` and read the clock, although [ADR-0049](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0049-fiscalyear-compatibility-module) says that it is not provided.
+- `RULE_CONFLICT` lists the first supported fiscal year when it conflicts. In 0.5.0, `details` and the message left out a year that starts in the first days of January of year 1 from a target date in the December before it. The same definitions are accepted and refused as before.
+- Python: the source distribution no longer contains `bindings/python/sbom1.json` and `sbom2.json`, two files committed by accident that described version 0.3.0. The package check now rejects such files.
+
 ## [0.5.0] - 2026-12-27
 
 This release adds an MCP server, `describe` and `infer`, a C ABI, and a compatibility module for the fiscalyear package.
@@ -145,7 +169,8 @@ This release adds an MCP server, `describe` and `infer`, a C ABI, and a compatib
 - Python package `fiscalclock` (CPython 3.10 and later, and free-threaded CPython 3.14) and npm package `fiscalclock` (Node.js 22 and later, and browsers), both returning the Rust core's JSON byte for byte.
 - Conformance vectors from independent generators and cited sources, shared by all three packages.
 
-[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.6.0-rc.1...HEAD
+[0.6.0-rc.1]: https://github.com/Karthik-beta/fiscalclock/compare/v0.5.0...v0.6.0-rc.1
 [0.5.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.2.0...v0.3.0

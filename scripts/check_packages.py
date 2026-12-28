@@ -23,8 +23,9 @@ CRATE = {".cargo_vcs_info.json", "Cargo.lock", "Cargo.toml", "Cargo.toml.orig", 
 PYTHON = {"__init__.py", "_fiscalclock.pyi", "_mcp.py", "compat/__init__.py", "compat/fiscalyear.py",
           "definition-v1.schema.json", "pandas.py", "py.typed"}
 # File name pattern, the README it carries, the file that holds it, and every file in the package.
-# A folder of source files counts as one entry, such as "src/". It may hold only the kinds of file in SOURCE.
-SOURCE = re.compile(r"\.(rs|toml|md|py|sh|yml|jsonl)$|/LICENSE-(APACHE|MIT)$")
+# A folder of source files counts as one entry, such as "src/". It may hold only the kinds of file in SOURCE,
+# and no tests.
+SOURCE = re.compile(r"^(?!.*/tests/).*(\.(rs|toml|md)|/LICENSE-(APACHE|MIT))$")
 PACKAGES = [
     ("fiscalclock-[0-9]*.crate", "crates/core/README.md", "README.md", CRATE),
     ("fiscalclock-cli-[0-9]*.crate", "cli/README.md", "README.md", CRATE),
@@ -144,6 +145,8 @@ def self_test() -> None:
             for folder in (n for n in package[3] if n.endswith("/")):
                 build(*package, files={f"{folder}sbom1.json": "{}"})
                 assert package_problems(built, root) == [f"{name}: {folder}sbom1.json is not expected"]
+                build(*package, files={f"{folder}tests/api.rs": "x"})
+                assert package_problems(built, root) == [f"{name}: {folder}tests/api.rs is not expected"]
             build(*package)
         (built / "fiscalclock-1.tgz").unlink()
         assert len(package_problems(built, root)) == 1

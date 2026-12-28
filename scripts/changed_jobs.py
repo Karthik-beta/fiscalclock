@@ -45,7 +45,7 @@ RULES = [
     (r"website/examples/sql/.*", "cli"),
     (r"(website|formal|design|assets|LICENSES)/.*", ""),
     (r"LICENSE-(MIT|APACHE)|REUSE\.toml|CITATION\.cff|context7\.json|server\.json", ""),
-    (r"cspell\.json|project-words\.txt|words/.*\.txt|lychee\.toml|\.editorconfig|\.coderabbit\.yaml|\.markdownlint-cli2\.yaml|\.yamllint\.yaml", ""),
+    (r"cspell\.json|project-words\.txt|words/.*\.txt|lychee\.toml|\.editorconfig|\.markdownlint-cli2\.yaml|\.yamllint\.yaml", ""),
     (r"\.github/(ISSUE_TEMPLATE|DISCUSSION_TEMPLATE)/.*|\.github/(CODEOWNERS|dependabot\.yml|scores\.json|zizmor\.yml)", ""),
     # A workflow tests its own changes; ci.yml matches no rule, so it runs everything.
     (r"\.github/workflows/docs\.yml", "verification"),
@@ -57,7 +57,7 @@ RULES = [
     (r"\.gitignore", "rust"),  # cargo package reads it
     (r"deny\.toml", "deny"),
     # Scripts of other workflows, and those the consistency job always runs.
-    (r"scripts/(changelog|check|check_binding_types|check_headers|check_packages|check_scores|check_versions|pr|release_notes|same_files|smoke)\.(py|mjs)", ""),
+    (r"scripts/(changelog|check|check_binding_types|check_headers|check_packages|check_scores|check_versions|flaky|pr|release_notes|same_files|smoke)\.(py|mjs)", ""),
     (r"scripts/(kani|lean)_controls\.py|bindings/python/tests/soak\.py|bindings/js/scripts/soak\.mjs", ""),
     (r"scripts/check_bench\.py", "bench"),
     (r"scripts/check_definition_schema\.py", "verification"),

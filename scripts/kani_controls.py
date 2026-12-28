@@ -120,6 +120,12 @@ CONTROLS = [
      "if k == n { self.end }", "if k > n { self.end }"),
     ("timeline::period_proofs::period_of_is_the_only_stub_year_period_that_contains_the_date", "timeline.rs",
      "grid.add(7 * w as i32) <= date", "grid.add(7 * w as i32) < date"),
+    # The year is the one after.
+    ("timeline::period_proofs::year_in_gives_a_stub_year_its_first_and_last_day", "timeline.rs",
+     "Structure::Stub(s) => fixed_bounds(s.month, s.day, s.short_month, y)", "Structure::Stub(s) => fixed_bounds(s.month, s.day, s.short_month, y + 1)"),
+    # Period 1 ends a day before the anchor.
+    ("timeline::slow_proofs::year_in_ends_the_first_stub_period_at_the_anchor", "timeline.rs",
+     "start).add(1 - weeks)", "start).add(-weeks)"),
     # Each period ends a day early.
     ("timeline::period_proofs::anchored_periods_tile_the_year", "timeline.rs",
      "Division::Anchored { starts } => (starts[k as usize - 1], starts[k as usize])",
@@ -155,6 +161,54 @@ CONTROLS = [
     ("timeline::table_proofs::period_of_is_the_only_listed_period_that_contains_the_date", "timeline.rs",
      "Division::Table { starts } => {\n                starts[..periods as usize].partition_point(|&d| d <= date)",
      "Division::Table { starts } => {\n                starts[..periods as usize].partition_point(|&d| d < date)"),
+    # The old rule keeps the year that starts on the day of the change.
+    ("timeline::history_proofs::new_makes_segments_that_tile_time_across_a_change_of_rule", "timeline.rs",
+     "rule.key_of(week_start, change.change_point()) - 1", "rule.key_of(week_start, change.change_point())"),
+    # The transition ends a day before the new rule starts.
+    ("timeline::history_proofs::new_makes_segments_that_tile_time_across_a_transition", "timeline.rs",
+     "(t.start, change.from),", "(t.start, change.from.add(-1)),"),
+    # Each run of years is counted a year too long.
+    ("timeline::history_proofs::new_makes_segments_that_tile_time_across_two_changes_of_rule", "timeline.rs",
+     "hi - lo + 1,", "hi - lo + 2,"),
+    ("timeline::history_proofs::new_makes_segments_that_tile_time_across_a_change_of_rule_and_then_a_transition", "timeline.rs",
+     "(t.start, change.from),", "(t.start, change.from.add(-1)),"),
+    ("timeline::history_proofs::new_makes_segments_that_tile_time_across_a_transition_and_then_a_change_of_rule", "timeline.rs",
+     "rule.key_of(week_start, change.change_point()) - 1", "rule.key_of(week_start, change.change_point())"),
+    # The new rule starts from the start of the transition.
+    ("timeline::history_proofs::new_makes_segments_that_tile_time_across_two_transitions", "timeline.rs",
+     "rule.key_of(week_start, change.from),", "rule.key_of(week_start, change.change_point()),"),
+    # Each segment gets a year too many.
+    ("timeline::history_proofs::push_appends_the_segment_and_returns_the_key_after_it", "timeline.rs",
+     "let last = Key(first.0 + years - 1);", "let last = Key(first.0 + years);"),
+    # The first day of each segment is in the one before it.
+    ("timeline::history_proofs::year_at_picks_a_single_segment_exactly_when_it_contains_the_date", "timeline.rs",
+     "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
+    ("timeline::history_proofs::year_at_picks_the_only_one_of_two_segments_that_contains_the_date", "timeline.rs",
+     "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
+    ("timeline::history_proofs::year_at_picks_the_only_one_of_three_segments_that_contains_the_date", "timeline.rs",
+     "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
+    ("timeline::history_proofs::year_at_picks_the_only_one_of_four_segments_that_contains_the_date", "timeline.rs",
+     "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
+    ("timeline::history_proofs::year_at_picks_the_only_one_of_five_segments_that_contains_the_date", "timeline.rs",
+     "partition_point(|s| s.start <= date)", "partition_point(|s| s.start < date)"),
+    # Every second year repeats the one before it.
+    ("timeline::history_proofs::year_in_gives_every_year_of_a_segment_the_bounds_of_its_rule_key", "timeline.rs",
+     "let y = first_rule_key + position;", "let y = first_rule_key + position / 2;"),
+    # The year before the one that contains the date.
+    ("timeline::history_proofs::year_at_returns_the_year_of_the_segment_that_contains_the_date", "timeline.rs",
+     "Key(seg.first.0 + rule.key_of(self.week_start, date) - first_rule_key)", "Key(seg.first.0 + (rule.key_of(self.week_start, date) - first_rule_key - 1).max(0))"),
+    # A year that starts on 0001-01-02 is left out.
+    ("timeline::history_proofs::a_fixed_date_rule_has_every_supported_year", "timeline.rs",
+     ">= first_day", "> first_day"),
+    # A year that ends on 9999-12-30 is left out.
+    ("timeline::history_proofs::a_week_based_rule_has_every_supported_year", "timeline.rs",
+     "rule.bounds(week_start, k).1 <= Date::MAX", "rule.bounds(week_start, k).1 < Date::MAX"),
+    # The months are counted from the month after the start.
+    ("timeline::history_proofs::year_in_counts_the_months_of_a_transition_from_the_month_of_its_start", "timeline.rs",
+     "first: month_index(seg.start.year(), seg.start.month())", "first: month_index(seg.start.year(), seg.start.month()) + 1"),
+    # Every fiscal month starts a month late.
+    ("timeline::history_proofs::a_date_up_to_day_28_starts_the_fiscal_month_of_its_own_month", "timeline.rs",
+     "let month = index.rem_euclid(12) as u32 + 1;", "let month = (index + 1).rem_euclid(12) as u32 + 1;"),
 ]
 
 PROOF = re.compile(r"#\[kani::proof\]\n((?:[ \t]*#\[[^\n]*\]\n)*)[ \t]*fn (\w+)")
@@ -213,7 +267,7 @@ def run(proof, file, code, mistake):
         path.write_bytes(original.replace(code.encode(), mistake.encode()))
         output = subprocess.run(
             ["cargo", "kani", "-p", "fiscalclock", "--exact", "--harness", proof, "--output-format=terse",
-             "-Z", "unstable-options", "--harness-timeout", "160m" if is_slow(proof) else "25m"],
+             "-Z", "unstable-options", "-Z", "stubbing", "--harness-timeout", "160m" if is_slow(proof) else "25m"],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8").stdout
     finally:
         path.write_bytes(original)
