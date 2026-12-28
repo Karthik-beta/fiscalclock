@@ -3,6 +3,8 @@
 //! The `fiscalclock` binary: reads the files named on the command line and
 //! writes what [`fiscalclock_cli::run`] returns.
 
+#![forbid(unsafe_code)]
+
 use std::io::{Read, Write};
 use std::process::ExitCode;
 

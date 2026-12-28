@@ -7,6 +7,8 @@
 //! [`run`] does all the work and touches nothing outside its arguments, so the
 //! tests and the fuzz target call it without a process or a file.
 
+#![forbid(unsafe_code)]
+
 use std::ffi::OsString;
 
 use clap::{Arg, ArgAction, ArgMatches, Command};
