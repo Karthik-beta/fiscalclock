@@ -18,8 +18,9 @@ a group, runs those as well. ``--json`` prints the results as a report instead.
 
 Standard library only, and needs Python 3.11 or later. Run with
 ``python -I scripts/check.py [--changed] [--json] [--list] [group ...]``. With no
-group and no ``--changed`` it runs everything. It exits 1 if any command failed or
-could not run.
+group and no ``--changed`` it runs everything. It exits 1 if any command failed. A
+command whose tool is not installed counts as failed, except under ``--changed``
+without a group: there it is listed as NOT RUN, and CI runs it.
 """
 
 import argparse
@@ -550,6 +551,11 @@ def location(lines, cwd="", exists=lambda name: (ROOT / name).is_file()):
     return None
 
 
+def missing_tool(lines):
+    """The log line that says a tool is not installed, or None."""
+    return next((line for line in lines if re.match(r"[\w.-]+ not found: ", line)), None)
+
+
 def lean_detail(where, lines, read):
     """The theorem around a Lean error, and the goal that Lean left unsolved."""
     file, number = where.rsplit(":", 1)
@@ -584,7 +590,7 @@ def failure(group, step, lines, **repository):
     lean_detail's read, for a commit that is not checked out."""
     code = CODE_OF[step.name]
     prefix = code.split("-")[0]
-    missing = next((line for line in lines if re.match(r"[\w.-]+ not found: ", line)), None)
+    missing = missing_tool(lines)
     if missing or step.gate:
         kind = "infrastructure"
     elif prefix == "LEAN":
@@ -677,6 +683,7 @@ def self_test():
     trace = ["test_a ... ERROR", "ERROR: test_a", "Traceback (most recent call last):", '  File "scripts/check.py", line 7, in x',
              "    call()", "    ~~~~^^", '  File "/usr/lib/python3.14/site-packages/y.py", line 9, in y', "    raise", "ValueError: no"]
     assert relevant(trace) == trace[:5] + trace[8:] and location(trace) == "scripts/check.py:7", relevant(trace)
+    assert missing_tool(["$ lychee x", "lychee not found: install it"]) and not missing_tool(["error: file not found: x"])
     missing = failure("lean", toolchain, [f"lake not found: {HINTS['lake']}"])
     assert missing["kind"] == "infrastructure" and "no proof was checked" in missing["fix"], missing
     print("self-test passed")
@@ -730,7 +737,7 @@ def main():
 
     logs = CHECK / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    results, passed, failures, skipped = [], [], [], []
+    results, passed, failures, skipped, not_run = [], [], [], [], {}
     for group, steps in chosen.items():
         blocked = None
         for step in steps:
@@ -750,8 +757,11 @@ def main():
                 results.append(f"PASS {step.name}")
                 passed.append(step.name)
                 continue
-            results.append(f"FAIL {step.name} ({path})")
             lines = (ROOT / path).read_text(encoding="utf-8", errors="replace").splitlines()
+            if args.changed and not args.groups and missing_tool(lines):
+                not_run[step.name] = missing_tool(lines)
+                continue
+            results.append(f"FAIL {step.name} ({path})")
             failures.append(failure(group, step, lines))
             progress(f"--- {step.name} failed; last 20 lines of {path}")
             progress("\n".join(lines[-20:]))
@@ -759,12 +769,15 @@ def main():
                 blocked = path
     if args.json:
         ci = [step.name for steps in left.values() for step in steps] + ci_only
-        print(json.dumps({**report(args.base, failures), "passed": passed, "skipped": skipped, "left_to_ci": ci}, indent=2))
+        print(json.dumps({**report(args.base, failures), "passed": passed, "skipped": skipped,
+                          "not_run": not_run, "left_to_ci": ci}, indent=2))
         return int(bool(failures))
-    print("\n".join(results + left_lines))
+    print("\n".join(results + [f"NOT RUN {name}: {why}" for name, why in not_run.items()] + left_lines))
     if left:
         how = " ".join(left) if args.heavy or args.groups else "--changed --heavy"
         print(f"What is left to CI was not checked here. To run it: python -I scripts/check.py {how}")
+    if not_run:
+        print(f"{len(passed)} passed, {len(failures)} failed, {len(not_run)} not run because a tool is missing. CI runs those.")
     return int(bool(failures))
 
 
