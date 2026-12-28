@@ -63,7 +63,8 @@ jobs:
       - name: Main against main
         run: python3 -I scripts/behaviour.py compare "$MAIN"
       - name: Every answer changes
-        run: bash .github/plant.sh everything changed crates/core/src/calendar.rs 's/year. self.default_number(fy),/year: self.default_number(fy) + 1,/'
+        run: |
+          bash .github/plant.sh everything changed crates/core/src/calendar.rs 's/year. self.default_number(fy),/year: self.default_number(fy) + 1,/'
       - name: A changed error passes with an issue and a fragment, and not without the issue
         run: |
           sed -i 's/ErrorCode::WeeksSumMismatch,/ErrorCode::InvalidArgument,/' crates/core/src/definition.rs
