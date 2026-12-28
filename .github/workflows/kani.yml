@@ -61,7 +61,7 @@ jobs:
           sudo mkswap /trial-swap > /dev/null && sudo swapon /trial-swap || true
           total=$(free -k | awk '/^Mem|^Swap/ {t += $2} END {print t}')
           ulimit -v $((total - 3000000))
-          cargo kani -p fiscalclock -Z stubbing --only-codegen > /dev/null
+          cargo kani -p fiscalclock -Z stubbing --only-codegen | tail -150
           for h in $HARNESSES; do
             echo "=== $h"
             /usr/bin/time -f "=== $h: %e s, %M KB" -o "$RUNNER_TEMP/time" \
