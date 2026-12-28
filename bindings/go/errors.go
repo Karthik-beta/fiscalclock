@@ -158,6 +158,9 @@ func (d *ErrorDetails) UnmarshalJSON(data []byte) error {
 // 4 GiB of memory. The C ABI returns the same shape.
 const failed = `{"errors":[{"code":"INTERNAL","path":"","message":"the library panicked or ran out of memory","hint":"if the arguments are not very long, this is a bug in fiscalclock: report it with the definition, operation and arguments","details":null}]}`
 
+// unmade is the errors JSON for a Calendar that NewCalendar did not make.
+const unmade = `{"errors":[{"code":"INVALID_ARGUMENT","path":"","message":"the Calendar was not made by NewCalendar","hint":"use the Calendar that NewCalendar returns, and check its error","details":null}]}`
+
 func internal(message string) error {
 	return Errors{{Code: CodeInternal, Message: message}}
 }

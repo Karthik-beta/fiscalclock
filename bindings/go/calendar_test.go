@@ -266,6 +266,31 @@ func TestAPanicIsInternal(t *testing.T) {
 	fails(t, err, CodeInternal, "")
 }
 
+// Every exported method, found by reflection so that a new one is covered too.
+func TestACalendarNotFromNewCalendarIsAnError(t *testing.T) {
+	for _, cal := range []*Calendar{nil, new(Calendar)} {
+		value := reflect.ValueOf(cal)
+		for i := range value.NumMethod() {
+			method := value.Method(i)
+			args := make([]reflect.Value, method.Type().NumIn())
+			for n := range args {
+				args[n] = reflect.Zero(method.Type().In(n))
+			}
+			out := method.Call(args)
+			switch name := value.Type().Method(i).Name; name {
+			case "ID", "CanonicalJSON":
+				equal(t, out[0].String(), "")
+			case "CallJSON":
+				_, err := decode[Identity](out[0].String())
+				fails(t, err, CodeInvalidArgument, "")
+			default:
+				err, _ := out[len(out)-1].Interface().(error)
+				fails(t, err, CodeInvalidArgument, "")
+			}
+		}
+	}
+}
+
 // The types that the operations return. The replay reads every result into its
 // type and fails on a key that the type does not have. It does not see into
 // DimensionRow, whose columns scripts/check_binding_types.py compares.

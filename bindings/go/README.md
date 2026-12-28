@@ -40,7 +40,7 @@ label, err := cal.Format(here.Quarter.PeriodRef) // "Q4 FY2023"
 
 ## API
 
-`NewCalendar(definition)` validates a definition once. Goroutines may share a calendar. It runs one call at a time, so make one for each goroutine if calls must run in parallel. Each holds more than 1 MiB of ordinary Go memory, and there is nothing to close. The operations are specified in [`spec/api-v1.md`](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md).
+`NewCalendar(definition)` validates a definition once. Goroutines may share a calendar. It runs one call at a time, so make one for each goroutine if calls must run in parallel. Each holds more than 1 MiB of ordinary Go memory, and there is nothing to close. That memory grows with the largest result and never shrinks, so after a large `Dimension` call, drop the calendar to free it. The operations are specified in [`spec/api-v1.md`](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md).
 
 | Method of `Calendar` | Returns |
 | --- | --- |

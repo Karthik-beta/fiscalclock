@@ -338,6 +338,21 @@ jobs:
           CGO_ENABLED: "0"
           GOFLAGS: -mod=readonly
           GOTOOLCHAIN: local
+      # go.yml tests its own translation of the core. This replays every case on
+      # the one in the file that the release publishes.
+      - name: The packaged module replays every conformance case as Rust does
+        run: |
+          cargo test --release --locked -p fiscalclock --test conformance
+          # Two folders below the root, as the test expects of bindings/go.
+          cp -r unpacked bindings/packaged
+          cp bindings/go/calendar_test.go bindings/packaged/
+          (cd bindings/packaged && go test -run TestConformanceReplay -v .)
+          cmp target/transcripts/rust.txt target/transcripts/go.txt
+          rm -rf bindings/packaged
+        env:
+          CGO_ENABLED: "0"
+          GOFLAGS: -mod=readonly
+          GOTOOLCHAIN: local
       - name: A rebuild from an empty target folder gives an identical package
         run: |
           rm -rf target

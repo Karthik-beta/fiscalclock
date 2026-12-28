@@ -63,7 +63,10 @@ func Infer(yearEnds, quarterEnds []Date) (InferResult, error) {
 
 // Calendar is a validated definition. It never changes, and it is safe for
 // concurrent use, but it runs one call at a time. It holds more than 1 MiB of
-// ordinary Go memory, so there is nothing to close.
+// ordinary Go memory, so there is nothing to close. That memory grows with the
+// largest result and never shrinks, so after a large Dimension call, drop the
+// Calendar to free it. NewCalendar makes one: every operation on a zero or nil
+// Calendar is CodeInvalidArgument.
 type Calendar struct {
 	mu       sync.Mutex // guards in
 	in       *instance
@@ -92,14 +95,27 @@ func NewCalendar(definition string) (*Calendar, error) {
 }
 
 // ID is the first 16 hexadecimal digits of the SHA-256 of CanonicalJSON.
-func (c *Calendar) ID() string { return c.identity.CalendarID }
+func (c *Calendar) ID() string {
+	if c == nil {
+		return ""
+	}
+	return c.identity.CalendarID
+}
 
 // CanonicalJSON is the canonical form of the definition.
-func (c *Calendar) CanonicalJSON() string { return c.identity.Canonical }
+func (c *Calendar) CanonicalJSON() string {
+	if c == nil {
+		return ""
+	}
+	return c.identity.Canonical
+}
 
 // CallJSON runs one operation and returns the core's JSON unchanged. An error is
 // JSON too.
 func (c *Calendar) CallJSON(op, args string) string {
+	if c == nil || c.in == nil {
+		return unmade
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.in.text(func() int32 {
