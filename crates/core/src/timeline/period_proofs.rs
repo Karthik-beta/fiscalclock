@@ -697,3 +697,30 @@ fn trial_small_stub_grid() {
 fn trial_small_stub_bounds_kissat() {
     with_stub_year(check_stub_bounds);
 }
+
+/// Different dates for different arguments, to see which ones `year_in` passes.
+fn dates_that_name_the_arguments(
+    month: u32,
+    day: u32,
+    short_month: Option<ShortMonth>,
+    y: i32,
+) -> (Date, Date) {
+    let short_month = match short_month {
+        None => 0,
+        Some(ShortMonth::Clamp) => 1,
+        Some(ShortMonth::Next) => 2,
+    };
+    let month = month_index(y + 4, month) * 31 + day as i32 - 1;
+    let start = Date::MIN.add(month * 3 + short_month);
+    (start, start.add(1))
+}
+
+#[kani::proof]
+#[kani::unwind(6)]
+#[kani::stub(fixed_bounds, dates_that_name_the_arguments)]
+#[kani::stub(stub_anchor, any_anchor)]
+#[kani::stub(week_bounds, no_week_bounds)]
+#[kani::stub(anchored_starts, no_anchored_starts)]
+fn trial_named_stub_bounds() {
+    with_stub_year(check_stub_bounds);
+}

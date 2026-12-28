@@ -216,6 +216,8 @@ CONTROLS = [
      "start).add(1 - weeks)", "start).add(-weeks)"),
     ("timeline::period_proofs::trial_year_in_stub_grid_of_any_anchor", "timeline.rs",
      "start).add(1 - weeks)", "start).add(-weeks)"),
+    ("timeline::period_proofs::trial_named_stub_bounds", "timeline.rs",
+     "Structure::Stub(s) => fixed_bounds(s.month, s.day, s.short_month, y)", "Structure::Stub(s) => fixed_bounds(s.month, s.day, s.short_month, y + 1)"),
 ]
 
 PROOF = re.compile(r"#\[kani::proof\]\n((?:[ \t]*#\[[^\n]*\]\n)*)[ \t]*fn (\w+)")
