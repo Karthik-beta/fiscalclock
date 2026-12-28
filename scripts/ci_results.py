@@ -56,8 +56,8 @@ LEGS = {
     "dotnet": [{"os": LINUX}, {"os": WINDOWS}, {"os": MACOS}, {"os": ARM, "full": True}],
 }
 FULL_RUNS = {"schedule", "workflow_dispatch"}
-# semver and bench compare with the base commit, and deny with today's advisories.
-NEVER_REUSED = {"semver", "bench", "deny"}
+# semver, bench and behaviour compare with the base commit, and deny with today's advisories.
+NEVER_REUSED = {"semver", "bench", "behaviour", "deny"}
 # identical-output compares these jobs' transcripts.
 COMPARED = {"rust", "mcp", *LEGS}
 MAIN = "refs/heads/main"
@@ -165,9 +165,10 @@ def self_test():
     for refused in (("pull_request", "false", "rust 1"), ("pull_request", None, "rust 1"), ("pull_request", "true", ""),
                     ("push", "true", "rust 1"), ("schedule", "true", "rust 1"), ("workflow_dispatch", "true", "rust 1")):
         assert not may_reuse(*refused), refused
-    # Every step that restores or saves the results checks where the pull request comes from.
+    # Every step that restores or saves a cache checks where the pull request comes from, or runs only on main.
     steps = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8").split("      - uses: actions/cache/")[1:]
-    assert len(steps) == 3 and all("head.repo.full_name == github.repository" in step.split("with:")[0] for step in steps)
+    own, main_only = "head.repo.full_name == github.repository", "if: github.event_name == 'push'"
+    assert len(steps) == 5 and all(own in head or main_only in head for head in (step.split("with:")[0] for step in steps))
     # A job that is skipped passes only when it was reused or not needed.
     results = {"changes": "success", "consistency": "success", "rust": "success", "js": "skipped", "dbt": "skipped"}
     assert judge({"rust", "js"}, {"js"}, results) == {}
