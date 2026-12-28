@@ -5,14 +5,15 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "11 2 * * 3"
+    - cron: "11 2 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A push to main does not replace a full run that waits, or the other way round.
+  group: ci-${{ github.ref }}${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '-full' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -33,22 +34,38 @@ jobs:
   # (scripts/changed_jobs.py has the rules); a file that no rule names runs
   # everything. A pull request is compared with its base. A push to main is
   # compared with the last commit on main whose ci run passed, so a run that
-  # failed or was cancelled leaves its files for the next one. The weekly run
-  # and a manual run skip nothing.
+  # failed or was cancelled leaves its files for the next one. The nightly run
+  # and a manual run are full runs: every job on every platform and version,
+  # which a release needs (RELEASING.md). The others run fewer legs, and a pull
+  # request reuses the results of jobs whose inputs have not changed
+  # (scripts/ci_results.py has the legs and the rules).
   changes:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       actions: read # finds main's last passing run
     outputs:
-      jobs: ${{ steps.jobs.outputs.jobs }}
+      needed: ${{ steps.plan.outputs.needed }}
+      reused: ${{ steps.plan.outputs.reused }}
+      jobs: ${{ steps.plan.outputs.jobs }}
+      legs: ${{ steps.plan.outputs.legs }}
+      transcripts: ${{ steps.plan.outputs.transcripts }}
+      hashes: ${{ steps.plan.outputs.hashes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
-      - name: Which jobs can the change affect?
-        id: jobs
+      # The key never matches; the prefix finds this pull request's latest file, or else main's.
+      # A re-run of the whole run reuses nothing, nor does a pull request from a fork (ci_results.py says why).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == 1
+        with:
+          path: results.json
+          key: results-${{ github.run_id }}-
+          restore-keys: results-
+      - name: Which jobs can the change affect, and which of them passed before?
+        id: plan
         run: |
           base=
           case "$EVENT" in
@@ -58,15 +75,25 @@ jobs:
               base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') &&
                 git fetch --quiet --depth=1 origin "$base" || base= ;;
           esac
-          jobs=$(python3 -I scripts/changed_jobs.py "$EVENT" "$base")
-          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
-          echo "Compared with \`${base:-nothing}\`. Jobs that run: \`$jobs\`" >> "$GITHUB_STEP_SUMMARY"
+          # Without the current stable Rust, nothing is reused.
+          rust=$(curl --fail --silent --show-error --retry 3 https://static.rust-lang.org/dist/channel-rust-stable.toml.sha256) &&
+            STAMP="$rust $ImageOS $ImageVersion" || STAMP=
+          export STAMP BASE="$base"
+          python3 -I scripts/ci_results.py plan > "$RUNNER_TEMP/plan.txt"
+          cat "$RUNNER_TEMP/plan.txt" >> "$GITHUB_OUTPUT"
+          {
+            echo "Compared with \`${base:-nothing}\`."
+            echo
+            grep -E '^(jobs|reused)=' "$RUNNER_TEMP/plan.txt" | sed 's/^/- /'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
+          RESULTS: results.json
+          MAY_REUSE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
 
   rust:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'rust')
     runs-on: ubuntu-24.04
     steps:
@@ -78,6 +105,8 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update --component rustfmt,clippy --target wasm32-unknown-unknown
           rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Formatting
         run: cargo fmt --all --check
       - name: Clippy
@@ -114,7 +143,7 @@ jobs:
   # and Parquet output loaded into SQLite, DuckDB and pyarrow. It runs on every
   # change under cli/, so every change to the CLI's own Parquet writer.
   cli:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'cli')
     runs-on: ubuntu-24.04
     steps:
@@ -126,6 +155,8 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Tests
         run: cargo test --release -p fiscalclock-cli --locked
       # Both crates together, so the CLI's crate verifies against this core
@@ -145,7 +176,7 @@ jobs:
   # The MCP server (ADR-0048): its test session, whose replies identical-output
   # compares with the packages' replies, and its results against its schemas.
   mcp:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'mcp')
     runs-on: ubuntu-24.04
     steps:
@@ -157,6 +188,8 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Tests
         run: cargo test -p fiscalclock-mcp --locked
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -169,7 +202,7 @@ jobs:
           if-no-files-found: error
 
   msrv:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'msrv')
     runs-on: ubuntu-24.04
     steps:
@@ -181,6 +214,8 @@ jobs:
           rustup toolchain install "$MSRV" --profile minimal --no-self-update
           rustup default "$MSRV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Core, CLI, C ABI and MCP server build, and the core passes conformance, on the minimum supported Rust version
         run: |
           cargo check -p fiscalclock -p fiscalclock-cli -p fiscalclock-ffi -p fiscalclock-mcp --locked
@@ -198,7 +233,7 @@ jobs:
   # instead of a failure. The title is read when the job runs, so after editing
   # it, re-run this job.
   semver:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'semver')
     runs-on: ubuntu-24.04
     permissions:
@@ -240,7 +275,7 @@ jobs:
   # Licences, security advisories, duplicate versions and sources of every
   # dependency in the workspace, under the policy in deny.toml.
   deny:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'deny')
     runs-on: ubuntu-24.04
     env:
@@ -254,6 +289,8 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install cargo-deny
         run: cargo install cargo-deny --version "$CARGO_DENY_VERSION" --locked
       - name: Dependencies meet deny.toml
@@ -263,7 +300,7 @@ jobs:
   # by up to 2x (bench/README.md), so the commit and its base are built and
   # timed on one runner, in turns, and compared by scripts/check_bench.py.
   bench:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'bench')
     runs-on: ubuntu-24.04
     steps:
@@ -277,6 +314,8 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: The comparison passes and fails on recorded timings
         run: python3 -I scripts/check_bench.py --self-test
       - name: Build the base commit and this one
@@ -301,16 +340,12 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
   python:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'python')
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
-        python: ["3.10", "3.14"]
-        include:
-          - os: ubuntu-24.04
-            python: "3.14t"
+        include: ${{ fromJSON(needs.changes.outputs.legs).python }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -324,6 +359,8 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
@@ -410,13 +447,12 @@ jobs:
           if-no-files-found: error
 
   js:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'js')
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
-        node: ["22", "26"]
+        include: ${{ fromJSON(needs.changes.outputs.legs).js }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -430,6 +466,8 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update --target wasm32-unknown-unknown
           rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install wasm-bindgen-cli at the version in Cargo.lock
         run: |
           version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
@@ -490,12 +528,12 @@ jobs:
   # The C ABI (ADR-0041): its boundary tests, then C programs compiled against
   # the shared and the static library.
   c:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'c')
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15]
+        include: ${{ fromJSON(needs.changes.outputs.legs).c }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -509,6 +547,8 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
@@ -533,12 +573,12 @@ jobs:
   # The .NET package (ADR-0053) on the C ABI: its tests and the conformance
   # replay run on the project, then on the packed NuGet package.
   dotnet:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'dotnet')
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15]
+        include: ${{ fromJSON(needs.changes.outputs.legs).dotnet }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -553,6 +593,8 @@ jobs:
           rustup toolchain install stable --profile minimal --no-self-update
           rustup default stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: bindings/dotnet/global.json
@@ -580,16 +622,16 @@ jobs:
           if-no-files-found: error
 
   identical-output:
-    needs: [changes, rust, mcp, python, js, c, dotnet]
+    needs: [changes, consistency, rust, mcp, python, js, c, dotnet]
     # A binding that the change cannot affect is skipped; one that failed stops this job.
     if: ${{ !failure() && !cancelled() && contains(fromJSON(needs.changes.outputs.jobs), 'identical-output') }}
     runs-on: ubuntu-24.04
     env:
-      # The number of transcripts each binding's matrix uploads, 0 when it did not run.
-      PYTHON: ${{ contains(fromJSON(needs.changes.outputs.jobs), 'python') && 7 || 0 }}
-      JS: ${{ contains(fromJSON(needs.changes.outputs.jobs), 'js') && 6 || 0 }}
-      C: ${{ contains(fromJSON(needs.changes.outputs.jobs), 'c') && 4 || 0 }}
-      DOTNET: ${{ contains(fromJSON(needs.changes.outputs.jobs), 'dotnet') && 4 || 0 }}
+      # The number of transcripts each binding's matrix uploads, 0 when it did not run or its result was reused.
+      PYTHON: ${{ fromJSON(needs.changes.outputs.transcripts).python }}
+      JS: ${{ fromJSON(needs.changes.outputs.transcripts).js }}
+      C: ${{ fromJSON(needs.changes.outputs.transcripts).c }}
+      DOTNET: ${{ fromJSON(needs.changes.outputs.transcripts).dotnet }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -623,7 +665,7 @@ jobs:
   # A short run of every fuzz target. The long runs that count toward Gate D's
   # 24 CPU hours are in fuzz.yml.
   fuzz:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'fuzz')
     runs-on: ubuntu-24.04
     steps:
@@ -636,6 +678,7 @@ jobs:
           cargo +"$FUZZ_NIGHTLY" install cargo-fuzz --version "$CARGO_FUZZ_VERSION" --locked
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           workspaces: fuzz
       - name: Formatting and Clippy
         working-directory: fuzz
@@ -671,7 +714,7 @@ jobs:
   # Measurement: https://github.com/Karthik-beta/fiscalclock/actions/runs/50447747789
   # Keep the 95% branch floor set from 0.4.0-rc.2 and raise floors when coverage rises.
   coverage:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'coverage')
     runs-on: ubuntu-24.04
     permissions:
@@ -722,7 +765,7 @@ jobs:
           disable_search: true
           fail_ci_if_error: true
 
-  # Quick checks that run on every change, on one runner.
+  # Quick checks that run on every change, on one runner. The other jobs start once they pass.
   consistency:
     runs-on: ubuntu-24.04
     steps:
@@ -756,7 +799,7 @@ jobs:
 
   # The dbt package (ADR-0051): on DuckDB, its table equals `dimension`.
   dbt:
-    needs: changes
+    needs: [changes, consistency]
     if: contains(fromJSON(needs.changes.outputs.jobs), 'dbt')
     runs-on: ubuntu-24.04
     env:
@@ -775,22 +818,66 @@ jobs:
   # One stable name for a ruleset to require. A skipped job counts as passing
   # for a required check, so requiring identical-output alone would let a
   # failed python or js job through. A skipped job passes here only when the
-  # changes job left it out; one skipped because a job before it failed does not.
+  # changes job left it out or reused its result; one skipped because a job
+  # before it failed does not.
   ci-passed:
     if: always()
     needs: [changes, rust, cli, mcp, msrv, semver, deny, bench, python, js, c, dotnet, identical-output, fuzz, coverage, consistency, dbt]
     runs-on: ubuntu-24.04
+    outputs:
+      bad: ${{ steps.verdict.outputs.bad }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          path: results.json
+          key: results-${{ github.run_id }}-
+          restore-keys: results-
       - name: Every job that the change can affect passed
-        run: |
-          python3 -I - <<'EOF'
-          import json, os
-          jobs = ["consistency", *json.loads(os.environ["JOBS"])]
-          bad = {name: need["result"] for name, need in json.loads(os.environ["NEEDS"]).items()
-                 if need["result"] != "success" and (need["result"] != "skipped" or name in jobs)}
-          print(f"Not passed: {bad}" if bad else "Every job passed or was left out")
-          raise SystemExit(bool(bad))
-          EOF
+        id: verdict
+        run: python3 -I scripts/ci_results.py verdict
         env:
           NEEDS: ${{ toJSON(needs) }}
-          JOBS: ${{ needs.changes.outputs.jobs }}
+          RESULTS: results.json
+      # Also after a failure: the jobs that passed need not run again.
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always() && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        with:
+          path: results.json
+          key: results-${{ github.run_id }}-${{ github.run_attempt }}
+
+  # One issue for a full run that fails on main, updated while it stays open.
+  full-run-issue:
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.ci-passed.result == 'failure'
+    needs: ci-passed
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open the issue, or update the open one
+        run: |
+          title="The full CI run fails on main"
+          body="[This full run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) failed on commit $GITHUB_SHA. Failed jobs: $BAD.
+
+          A release needs a green full run of its commit (RELEASING.md). Close this issue when a full run on main passes; the next failure opens a new one."
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --app github-actions --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
+        env:
+          BAD: ${{ needs.ci-passed.outputs.bad }}
+          GH_TOKEN: ${{ github.token }}
+
+  report:
+    if: failure()
+    needs: ci-passed
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    uses: $/.github/workflows/report.yml

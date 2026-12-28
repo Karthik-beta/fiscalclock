@@ -50,10 +50,20 @@ jobs:
       - name: The changelog has a section for this version
         if: env.PUBLISH == 'true'
         run: python3 -I scripts/release_notes.py "$GITHUB_REF_NAME" > /dev/null
-      - name: ci and docs passed on the tagged commit
+      - name: docs and a full run of ci passed on the tagged commit
         if: env.PUBLISH == 'true'
         run: |
-          for workflow in ci.yml docs.yml; do
+          # Only the nightly run and a manual run of ci test every platform and version.
+          full=0
+          for event in schedule workflow_dispatch; do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success&event=$event&per_page=1" --jq .total_count)
+            full=$((full + count))
+          done
+          if [ "$full" -eq 0 ]; then
+            echo "::error::ci.yml has no successful full run for $GITHUB_SHA. Start one with gh workflow run ci.yml --ref $GITHUB_REF_NAME, wait for it to pass, then re-run this job."
+            exit 1
+          fi
+          for workflow in docs.yml; do
             passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq .total_count)
             if [ "$passed" -eq 0 ]; then
               echo "::error::$workflow has no successful run for $GITHUB_SHA. Wait for it to pass, or re-run that commit's run (gh run rerun), then re-run this job."
@@ -204,7 +214,7 @@ jobs:
           rm -rf target
           cargo build --release --locked -p fiscalclock-ffi --target "$TARGET"
           python -I crates/ffi/package.py "$TARGET" "target/$TARGET/release" rebuild
-          for package in dist/*.zip; do cmp "$package" "rebuild/${package#dist/}"; done
+          for package in dist/*.zip; do python -I scripts/same_files.py "$package" "rebuild/${package#dist/}"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: c-${{ matrix.target }}
@@ -289,7 +299,7 @@ jobs:
           -p:ContinuousIntegrationBuild=true -p:Deterministic=true
           -p:DeterministicTimestamp="$SOURCE_DATE_EPOCH"
       - name: The rebuilt package is identical, byte for byte
-        run: cmp nuget-dist/*.nupkg nuget-rebuild/*.nupkg
+        run: python -I scripts/same_files.py nuget-dist/*.nupkg nuget-rebuild/*.nupkg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget
@@ -425,7 +435,7 @@ jobs:
         shell: bash
         run: |
           test "$(ls dist)" = "$(ls rebuild)"
-          for f in dist/*.whl; do cmp "$f" "rebuild/${f#dist/}"; done
+          for f in dist/*.whl; do python -I scripts/same_files.py "$f" "rebuild/${f#dist/}"; done
       # Without both builds, nothing shows what differs.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -461,7 +471,7 @@ jobs:
           command: sdist
           args: --out rebuild --manifest-path bindings/python/Cargo.toml
       - name: The rebuilt sdist is identical, byte for byte
-        run: cmp dist/*.tar.gz rebuild/*.tar.gz
+        run: python3 -I scripts/same_files.py dist/*.tar.gz rebuild/*.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sdist
@@ -516,7 +526,7 @@ jobs:
           mv fiscalclock.cdx.json dist/
           mkdir -p ../../npm-rebuild
           npm pack --pack-destination ../../npm-rebuild
-          cmp ../../npm-dist/fiscalclock-*.tgz ../../npm-rebuild/fiscalclock-*.tgz
+          python3 -I ../../scripts/same_files.py ../../npm-dist/fiscalclock-*.tgz ../../npm-rebuild/fiscalclock-*.tgz
           tar -tzf ../../npm-dist/fiscalclock-*.tgz | grep -qx package/dist/fiscalclock.cdx.json
       - name: npm accepts the tarball
         # npm refuses even a dry run of a version it already has (npm 11.7.0,
