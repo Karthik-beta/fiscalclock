@@ -34,6 +34,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))  # -I leaves the script's folder out
 import check
+import flaky
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "Karthik-beta/fiscalclock")
 
@@ -78,6 +79,7 @@ STEPS = {
              "Files that OpenSSF Scorecard reads keep their scores": "scores",
              "The published Scorecard and Best Practices results are not lower than the baseline": "scores_online",
              "check.py chooses the right commands for a change": "check_self_test",
+             "The flaky test report and deflake work on made-up runs": "flaky_self_test",
              "The failure report, land and the package comparison work on made-up input": "pr_self_test",
              "Verification output matches the committed output": "verify_claims",
              "Conformance vectors match their generators": "generators",
@@ -196,8 +198,8 @@ def folder(job, step):
     return ""
 
 
-def failures_of(job, log, repository):
-    """The failed steps of one job in the report format."""
+def failures_of(job, log, repository, known=frozenset()):
+    """The failed steps of one job in the report format. known has the flaky tests."""
     # "python (ubuntu-24.04, 3.14)", and "build / wheels (linux)" from a reusable workflow.
     short = job["name"].rsplit(" / ", 1)[-1].split(" (")[0]
     failed = [step for step in job["steps"] or [] if step["conclusion"] == "failure"]
@@ -222,6 +224,8 @@ def failures_of(job, log, repository):
             if not reproduce and command and name != "setup" and "/_actions/" not in command[0]:
                 reproduce = "\n".join([*([f"cd {where}"] if where else []), *command])
             one = ci_failure(name, kind, reproduce, fix, lines, where, repository)
+        if listed := sorted(f"{suite} {test}" for suite, test in set(flaky.failed_tests(lines)) & known):
+            one["known_flaky"] = listed
         found.append({**one, "job": job["name"], "step": step["name"]})
     if not failed:
         name, kind, reproduce, fix = LOST
@@ -255,7 +259,7 @@ def job_log(number, sleep=time.sleep):
     return "error: GitHub did not serve this job's log"
 
 
-def run_failures(run, repository):
+def run_failures(run, repository, known=frozenset()):
     """Why one run failed."""
     jobs = pages(f"actions/runs/{run['id']}/jobs?filter=all", "jobs")
     latest = max((job["run_attempt"] for job in jobs), default=0)  # a run that has not started has none
@@ -267,7 +271,7 @@ def run_failures(run, repository):
     found = []
     for job in others or bad:
         log = job_log(job["id"])
-        for one in failures_of(job, log, repository):
+        for one in failures_of(job, log, repository, known):
             # An earlier attempt of this run tested the same commit.
             if job["name"] in passed:
                 one["kind"] = "flaky"
@@ -275,6 +279,8 @@ def run_failures(run, repository):
             same = next((two for two in found if one["where"] and all(one[key] == two[key] for key in ("code", "step", "kind", "where"))), None)
             if same:
                 same["job"] += f", {one['job']}"
+                if listed := sorted({*same.get("known_flaky", ()), *one.get("known_flaky", ())}):
+                    same["known_flaky"] = listed
             else:
                 found.append(one)
     return found
@@ -308,7 +314,8 @@ def build_report(runs, base, head, number):
     """The report for a commit's failed runs. base is main's commit; number is the pull request, or None."""
     names = subprocess.run(["git", "ls-tree", "-rz", "--name-only", head], cwd=ROOT, capture_output=True).stdout.decode().split("\0")
     repository = {"exists": set(names).__contains__, "read": lambda name: check.git("show", f"{head}:{name}").stdout}
-    failures = [one for run in runs for one in run_failures(run, repository)]
+    known = flaky.known_flaky(REPO, gh) if runs else set()
+    failures = [one for run in runs for one in run_failures(run, repository, known)]
     return {**check.report(base, failures, head), "overlaps": overlaps(number) if number else []}
 
 
@@ -325,6 +332,9 @@ def text(report):
         for key in ("kind", "where", "theorem", "goal", "differs", "reproduce", "fix", "docs"):
             if value := one.get(key):
                 out += f"- {key}: {value}\n" if "\n" not in value else f"- {key}:\n\n{fence(value)}\n"
+        if listed := one.get("known_flaky"):
+            names = ", ".join(flaky.code(name) for name in listed)
+            out += f"- known flaky: {names}. Do not change code to make it pass unless your change is about it.\n"
         out += f"\n{fence(chr(10).join(one['log']))}"
     return out
 
@@ -609,6 +619,15 @@ def self_test():
                 job("rust", failed, number=3, attempt=2), job("ci-passed", failed, number=4, attempt=2)]
         state["actions/runs/5/jobs"] = [{"jobs": jobs}]
         run = {"id": 5, "conclusion": "failure"}
+        # A failed test that the tracking issue lists is marked, and the failure stays.
+        test = ("rust", "tests/conformance.rs::every_conformance_vector_passes")
+        output = "     Running tests/conformance.rs (x)\ntest every_conformance_vector_passes ... FAILED"
+        tests = job("rust", step("Tests", 1, 3))
+        marked, = failures_of(tests, log.replace("2026-01-01T00:00:02.0Z trace", output + "\ntrace"), repository, {test})
+        assert marked["known_flaky"] == [f"rust {test[1]}"] and marked["kind"] == "test", marked
+        assert "known flaky: `rust tests/" in text({"head": "x", "behind_main": 0, "conflicts": [], "overlaps": [],
+                                                    "failures": [marked]})
+        assert "known_flaky" not in failures_of(tests, log, repository, {test})[0]
         assert [(one["job"], one["kind"]) for one in run_failures(run, repository)] == [("lean", "flaky"), ("rust", "test")]
         state["actions/runs/5/jobs"] = [{"jobs": [job("lean", failed, number=n) for n in (1, 2)]}]
         assert [one["job"] for one in run_failures(run, repository)] == ["lean, lean"]

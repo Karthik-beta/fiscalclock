@@ -375,6 +375,7 @@ GROUPS = {
         Step("check_self_test", [sys.executable, "-I", "scripts/check.py", "--self-test"]),
         Step("pr_self_test", [sys.executable, "-I", "scripts/pr.py", "--self-test"]),
         Step("same_files_self_test", [sys.executable, "-I", "scripts/same_files.py", "--self-test"]),
+        Step("flaky_self_test", [sys.executable, "-I", "scripts/flaky.py", "--self-test"]),
     ],
 }
 
@@ -416,7 +417,8 @@ CODES = {
     "DOCS": "markdownlint cspell yamllint local_links reuse changed_links",
     "LINK": "scores_online lychee_md lychee_mdx",
     "FLOW": "schema_issue_forms schema_issue_config schema_workflows schema_discussions schema_dependabot zizmor scores "
-            "check_self_test pr_self_test same_files_self_test",
+            "check_self_test pr_self_test same_files_self_test "
+            "flaky_self_test",
 }
 CODE_OF = {name: f"{prefix}-{number:03}" for prefix, names in CODES.items() for number, name in enumerate(names.split(), 1)}
 RULE_PREFIXES = {"EVID", "DOCS", "LINK", "FLOW"}
