@@ -751,6 +751,7 @@ class FiscalCalendar:
         Arrow table, so ``polars.DataFrame`` or ``pyarrow.table`` reads it.
         A null date gives a row of nulls. The first date that fails raises
         ``FiscalclockError`` with the path ``dates[i]``, where ``i`` is its row.
+        One call takes at most 10,000,000 rows.
         """
         columns, errors = self._cal.locate_arrow(dates)
         if errors is not None:

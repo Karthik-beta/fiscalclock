@@ -113,6 +113,10 @@ pub unsafe fn take<T: CStruct>(ptr: *mut T) -> Option<T> {
 
 type Value = fn(&Location) -> Option<i32>;
 
+/// The most rows of one call. The result takes about 120 bytes per row and an
+/// allocation that fails ends the process, so a larger column is an error.
+const MAX_ROWS: usize = 10_000_000;
+
 const DATE: &CStr = c"tdD";
 const INT: &CStr = c"i";
 const BOOL: &CStr = c"b";
@@ -383,6 +387,13 @@ fn locate_chunk(
         validity.is_null() || unsafe { *validity.add(bit / 8) } >> (bit % 8) & 1 == 1
     };
 
+    // `first_row` is at most MAX_ROWS, so this does not underflow.
+    if rows > MAX_ROWS - first_row {
+        return Err(invalid(
+            "dates has more than 10,000,000 rows".into(),
+            "locate the column in slices",
+        ));
+    }
     let mut columns: Vec<Column> = COLUMNS
         .iter()
         .map(|(_, format, _)| Column::new(format, rows))

@@ -202,6 +202,12 @@ class Rejected(unittest.TestCase):
         self.assertFails(pa.chunked_array([good, early.cast(pa.date32()), good]), "OUT_OF_RANGE", "dates[7]")
         self.assertFails(pa.chunked_array([good, good, late.cast(pa.date32())]), "OUT_OF_RANGE", "dates[12]")
 
+    def test_more_rows_than_one_call_takes(self):
+        nulls = pa.nulls(10_000_000, pa.date32())
+        one = pa.nulls(1, pa.date32())
+        for column in (pa.concat_arrays([nulls, one]), pa.chunked_array([one, nulls])):
+            self.assertFails(column, "INVALID_ARGUMENT", text="more than 10,000,000 rows")
+
     def test_days_outside_the_years_1_to_9999(self):
         for days in (-719163, 2932897, -(2**31), 2**31 - 1):
             self.assertFails(pa.array([0, days], pa.int32()).cast(pa.date32()), "OUT_OF_RANGE", "dates[1]")

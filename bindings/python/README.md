@@ -134,6 +134,8 @@ The rows are in the order of the dates, and a null date gives a row of nulls. Th
 
 A timestamp column raises `TIMESTAMP_REJECTED`, and any other type `INVALID_ARGUMENT`, both at `dates`. Convert the column to the dates you mean first. The first date outside the calendar's supported range raises `OUT_OF_RANGE` at `dates[i]`, where `i` is its row, counted from 0 across all chunks. There are no label columns: join the rows of `dimension` on the date for those.
 
+One call takes at most 10,000,000 rows, because the whole result, about 120 bytes per row, is in memory at once. A longer column raises `INVALID_ARGUMENT` at `dates`: locate it in slices.
+
 ### Polars
 
 `pip install "fiscalclock[polars]"` adds a `fiscalclock` namespace to Polars Series and expressions. It is registered when you import `fiscalclock.polars`; `import fiscalclock` alone never imports Polars. It needs Python 3.11 or later, as Polars 2.2 does. The calendar is passed on each use:
