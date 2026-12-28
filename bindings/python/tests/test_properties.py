@@ -125,6 +125,10 @@ class Properties(unittest.TestCase):
         day = date.isoformat()
         end = date + dt.timedelta(days=40)
         span = {"start": day, "end_exclusive": end.isoformat()}
+        rows = [
+            {"label": cal.format(period), "start": period.start.isoformat(), "end": period.last_day.isoformat()},
+            {**ref, "start": day, "end": day},
+        ]
         cases = [
             ("locate", {"date": day}, location),
             ("period", ref, cal.period(level, period.year, period.index)),
@@ -139,6 +143,7 @@ class Properties(unittest.TestCase):
             ("overlapping", {"level": level, **span}, cal.overlapping(level, date, end)),
             ("to_date", {"level": level, "date": day}, cal.to_date(level, date)),
             ("trailing", {"level": level, "date": day, "n": 5}, cal.trailing(level, day, 5)),
+            ("check", {"ends": "inclusive", "rows": rows}, cal.check(rows, "inclusive")),
             ("explain", {"date": day}, cal.explain(date)),
         ]
         for op, args, typed in cases:

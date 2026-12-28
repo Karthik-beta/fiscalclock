@@ -86,6 +86,8 @@ Paths for common errors:
 | `OUT_OF_RANGE` from `to_date` and `trailing` for a date whose fiscal year is outside the supported range | `date` |
 | `INVALID_ARGUMENT` from `trailing` for an `n` that is not an integer from 1 to 10,000 | `n` (checked before `date` is located) |
 | `OUT_OF_RANGE` from `trailing` when its first period would be before the first supported fiscal year | `n` |
+| `INVALID_ARGUMENT` from `check` for `ends` that is neither `"inclusive"` nor `"exclusive"`, and for `rows` that is not an array, has more than 10,000 rows, or has ambiguous rows with more than 100,000 candidates in all | `ends` or `rows` |
+| `INVALID_ARGUMENT` and `INVALID_DATE` from `check` for one row | The row or its key, such as `rows[3]` or `rows[3].start` |
 | `LEVEL_NOT_NESTED` and an invalid `level` from `children`, and an invalid `level` from `overlapping`, `to_date` and `trailing` | `level` |
 | `INVALID_ARGUMENT` from `years` (`from` after `to`, or more than 10,000 years) | `to` |
 | `OUT_OF_RANGE` from `years` | `from` if that fiscal year is out of range, otherwise `to`. A number is out of range when it is below the first or above the last supported year number; a skipped number between them is not. |
@@ -123,6 +125,7 @@ A failed operation returns `{"errors":[Error, …]}`. Validation reports every e
 | `overlapping` | `level`, `start`, `end_exclusive` (`start` ≤ `end_exclusive`, at most 146,097 days) | Array of the Periods at `level` whose `[start, end_exclusive)` shares at least one day with the range, in order. An empty range gives `[]`. Special periods hold no days, so they are never included. |
 | `to_date` | `level`, `date` | `{"period":Period,"start":"…","end_exclusive":"…","days":n}`: the Period at `level` containing `date`, its `start`, the day after `date`, and the number of days from `start` up to and including `date`. |
 | `trailing` | `level`, `date`, `n` (integer, 1 ≤ `n` ≤ 10,000) | Array of `n` Periods at `level`, oldest first. The last contains `date`, and each is the `shift` by 1 of the one before, so special periods are skipped. |
+| `check` | `ends`, `rows` (at most 10,000) | `{"rows":[…],"counts":{…}}`: for each row of a dataset, whether its bounds are those of the period it names. See [`check`](#check). |
 | `explain` | `date` | `{"date":"…","calendar_id":"…","steps":[{"level":"…","rule":"…","result":"…"},…]}`. The `rule` and `result` strings are English for people to read. Their wording is not part of the API and may change in any release. |
 | `describe` | none | `{"calendar_id":"…","description":"…"}`. `description` is one paragraph of English that states the whole definition, so that a person can confirm it. As for `explain`, its wording is not part of the API ([ADR-0047](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0047-describe-and-infer)). |
 
@@ -210,6 +213,36 @@ The fixed columns are never `null`. They are followed by one `label_<scheme>_<le
 
 In JSON each row is an object with those keys in that order. CSV output follows RFC 4180 with a header row (present even when there are no rows), `\n` line endings, a final newline, booleans as `true`/`false`, and fields quoted only when they contain a comma, quote or line break.
 
+### `check`
+
+`check` compares the periods of a dataset with the calendar (ADR-0056). It takes:
+
+| Argument | Meaning |
+| --- | --- |
+| `ends` | `"inclusive"` when each row's `end` is the period's last day, or `"exclusive"` when it is the day after it. It has no default. |
+| `rows` | Array of at most 10,000 rows. |
+
+A row is an object with `start` and `end`, both dates, and the name of its period: either `label`, or `level`, `year` and `index` (omitted or `null` for a year). A `null` value is the same as a missing key. A row with both `label` and `level`, or neither, is `INVALID_ARGUMENT`. Other keys are ignored.
+
+The result has one entry per row, in the order of the rows, and the number of rows with each status:
+
+```json
+{"rows":[{"status":"mismatch","period":{…},"code":null,"candidates":[]},…],"counts":{"match":0,"mismatch":1,"unknown":0,"ambiguous":0}}
+```
+
+| `status` | When | `period` | `code` | `candidates` |
+| --- | --- | --- | --- | --- |
+| `match` | The row's `start` and `end` are the named period's. | The Period | `null` | `[]` |
+| `mismatch` | The `start`, the `end` or both differ. | The Period, whose bounds are the expected ones | `null` | `[]` |
+| `unknown` | The label or coordinates denote no period. | `null` | `LABEL_NOT_RECOGNISED`, `OUT_OF_RANGE` or `PERIOD_NOT_FOUND`, as [`parse`](#parse) or [`period`](#period-1) gives it | `[]` |
+| `ambiguous` | The label denotes more than one period. | `null` | `AMBIGUOUS_LABEL` | Every candidate, as in the `details` of [`parse`](#parse) |
+
+The dates of a row are only compared. They never choose between candidates, and no similar label or nearest period is suggested. An `end` before `start` is a mismatch, except for a [special period](#special-periods) with inclusive ends, whose last day is the day before its `start`.
+
+The ambiguous rows of one call have at most 100,000 candidates in all; more is `INVALID_ARGUMENT` at `rows`. Rows are read in order, so whichever comes first, this limit or a row that cannot be read, gives the error.
+
+A row that cannot be read fails the whole operation with one error, for the first such row. In a row, the checks run in this order: that it is an object with one kind of name; the JSON types of `label`, or of `level`, `year` and `index`; `start`; `end`; and then, when the fiscal year exists, that `index` is given for a quarter, period or week and not for a year (`INVALID_ARGUMENT` at `index`). A `year` or `index` that is an integer too large to represent, or a negative `index` of a quarter, period or week, denotes no period, so its row is `unknown`.
+
 ### `infer`
 
 `infer` finds the definitions that fit known dates ([ADR-0047](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0047-describe-and-infer)). Its arguments are one JSON object:
@@ -287,4 +320,4 @@ Every candidate gives every date, so the dates do not rank one above another: th
 | `ERA_NOT_DEFINED` | format | The template has `{era}`, and no era of the scheme labels the period's fiscal year, because its number is before the first era's `first_year` ([Eras](definition-v1.md#eras)). |
 | `LABEL_NOT_RECOGNISED` | parse | No template matches the label. |
 | `AMBIGUOUS_LABEL` | parse | More than one period matches; candidates in `details`. |
-| `INTERNAL` | C ABI | An unwinding panic was caught at the C ABI boundary. |
+| `INTERNAL` | C ABI | An unwinding panic was caught at the C ABI boundary, or a package loaded a native library with a different major ABI version. |

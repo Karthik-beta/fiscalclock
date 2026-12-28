@@ -15,6 +15,7 @@ body:
         - Rust crate
         - Python package
         - npm package
+        - .NET package
     validations:
       required: true
   - type: input

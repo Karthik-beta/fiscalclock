@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Fail unless every built package has exactly the expected files and its whole README.
 
-``python -I scripts/check_packages.py <folder>`` checks the crates, wheels, sdist and npm tarball in
-the folder. The release workflow runs it before it signs or publishes anything. Without a folder it
+``python -I scripts/check_packages.py <folder>`` checks the crates, wheels, sdist, npm tarball and
+NuGet package in the folder. The release workflow runs it before it signs or publishes anything. Without a folder it
 checks only the READMEs in the repository and tests itself. A change that adds or removes a packaged
 file updates the lists below, so that the change is reviewed.
 """
@@ -21,9 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 LICENCES = {"LICENSE-APACHE", "LICENSE-MIT"}
 CRATE = {".cargo_vcs_info.json", "Cargo.lock", "Cargo.toml", "Cargo.toml.orig", "README.md", "src/", *LICENCES}
 PYTHON = {"__init__.py", "_fiscalclock.pyi", "_mcp.py", "compat/__init__.py", "compat/fiscalyear.py",
-          "definition-v1.schema.json", "py.typed"}
+          "definition-v1.schema.json", "pandas.py", "py.typed"}
 # File name pattern, the README it carries, the file that holds it, and every file in the package.
-# A folder of source files counts as one entry, such as "src/".
+# A folder of source files counts as one entry, such as "src/". It may hold only the kinds of file in SOURCE.
+SOURCE = re.compile(r"\.(rs|toml|md|py|sh|yml|jsonl)$|/LICENSE-(APACHE|MIT)$")
 PACKAGES = [
     ("fiscalclock-[0-9]*.crate", "crates/core/README.md", "README.md", CRATE),
     ("fiscalclock-cli-[0-9]*.crate", "cli/README.md", "README.md", CRATE),
@@ -39,17 +40,26 @@ PACKAGES = [
         *(f"dist-info/{name}" for name in ("METADATA", "RECORD", "WHEEL", "entry_points.txt",
                                            "sboms/fiscalclock-python.cyclonedx.json")),
         *(f"dist-info/licenses/{name}" for name in LICENCES)}),
+    ("Fiscalclock.[0-9]*.nupkg", "bindings/dotnet/README.md", "README.md", {
+        "README.md", "Fiscalclock.nuspec", "[Content_Types].xml", "_rels/.rels", *LICENCES,
+        "package/services/metadata/core-properties/<id>.psmdcp",
+        "lib/net10.0/Fiscalclock.dll", "lib/net10.0/Fiscalclock.xml",
+        *(f"runtimes/{name}" for name in ("linux-arm64/native/libfiscalclock_native.so",
+                                          "linux-x64/native/libfiscalclock_native.so",
+                                          "osx-arm64/native/libfiscalclock_native.dylib",
+                                          "win-x64/native/fiscalclock_native.dll"))}),
 ]
 
 
 def files_in(package: Path) -> dict[str, bytes]:
     """Every file in a package by its path, without the version or platform in the path."""
-    if package.suffix == ".whl":
+    if package.suffix in (".whl", ".nupkg"):
         with zipfile.ZipFile(package) as z:
             files = {n: z.read(n) for n in z.namelist() if not n.endswith("/")}
         # musllinux wheels carry a copy of libgcc, whose name has a hash.
         files = {n: data for n, data in files.items() if not n.startswith("fiscalclock.libs/")}
         files = {re.sub(r"^fiscalclock-[^/]*\.dist-info/", "dist-info/", n): data for n, data in files.items()}
+        files = {re.sub(r"[^/]+\.psmdcp$", "<id>.psmdcp", n): data for n, data in files.items()}
         return {re.sub(r"(/_fiscalclock)\.[^/]*(so|pyd)$", r"\1.<binary>", n): data for n, data in files.items()}
     with tarfile.open(package) as t:
         return {m.name.split("/", 1)[1]: t.extractfile(m).read() for m in t.getmembers() if m.isfile()}
@@ -77,7 +87,7 @@ def package_problems(folder: Path, root: Path = ROOT) -> list[str]:
         for package in packages:
             files = files_in(package)
             folders = tuple(e for e in expected if e.endswith("/"))
-            found = {next((f for f in folders if n.startswith(f)), n) for n in files}
+            found = {next((f for f in folders if n.startswith(f) and SOURCE.search(n)), n) for n in files}
             out += [f"{package.name}: {n} is missing" for n in sorted(expected - found)]
             out += [f"{package.name}: {n} is not expected" for n in sorted(found - expected)]
             out += [f"{package.name}: {n} is empty" for n, data in sorted(files.items())
@@ -105,7 +115,7 @@ def self_test() -> None:
             files[holder] = readme if holder == "README.md" else f"Name: fiscalclock\n\n{readme}"
             files = {n: data for n, data in {**files, **change.get("files", {})}.items() if data is not None}
             package = built / pattern.replace("[0-9]*", "1")
-            if package.suffix == ".whl":
+            if package.suffix in (".whl", ".nupkg"):
                 with zipfile.ZipFile(package, "w") as z:
                     for name, data in files.items():
                         name = name.replace("<binary>", "abi3.so").replace("dist-info/", "fiscalclock-1.dist-info/", 1)
@@ -131,6 +141,9 @@ def self_test() -> None:
             assert package_problems(built, root) == [wrong]
             build(*package, files={"extra.txt": "x"})
             assert package_problems(built, root) == [f"{name}: extra.txt is not expected"]
+            for folder in (n for n in package[3] if n.endswith("/")):
+                build(*package, files={f"{folder}sbom1.json": "{}"})
+                assert package_problems(built, root) == [f"{name}: {folder}sbom1.json is not expected"]
             build(*package)
         (built / "fiscalclock-1.tgz").unlink()
         assert len(package_problems(built, root)) == 1

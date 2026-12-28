@@ -577,9 +577,32 @@ def range_edge_vectors() -> list[dict]:
     return out
 
 
+def range_limit_vectors() -> list[dict]:
+    """Fiscal years on the two dates that limit the supported range, whose bounds need calendar years 0 and 10000."""
+    out = []
+    for label, month, day, rule, starts_on, position, inside, outside, why in [
+        ("first-day", 12, 27, "first", "tuesday", 0, "0001-01-02", "0001-01-01",
+         "The first supported fiscal year starts on 0001-01-02, the first Tuesday on or after 27 December of the calendar year before year 1"),
+        ("last-day", 1, 1, "nearest", "friday", -1, "9999-12-30", "9999-12-31",
+         "The last supported fiscal year ends on 9999-12-30, the day before the Friday nearest 1 January 10000"),
+    ]:
+        defn = week_based("start", month, day, rule, starts_on, [4, 4, 5] * 4, [3, 3, 3, 3], 12, naming({"fy": scheme("majority", {"year": "FY{yyyy}"})}))
+        cal = Calendar(defn)
+        s, e = cal.key_bounds(range(cal.last_key() + 1)[position])
+        assert inside in (iso(s), iso(e - 1))
+        number = cal.number(cal.find(s))
+        step = 1 if position else -1
+        cases = [validate_case(defn), case(cal, "period", year_args(number)), case(cal, "period", year_args(number + step))]
+        cases += locate_cases(cal, [outside, iso(s), iso(e - 1)])
+        cases.append(case(cal, "shift", {"period": coords("year", number), "n": step}))
+        desc = f"ILLUSTRATIVE: {why}. That date is inside the supported range, and {outside} is OUT_OF_RANGE."
+        out.append(vector(f"range-edges-{label}", desc, oracle_source("fiscal_oracle.py with ordinal arithmetic beyond the datetime range"), defn, cases))
+    return out
+
+
 def build() -> list[dict]:
     vectors = week_based_spread() + [nrf_vector(), apple_vector(), iso_vector(), dimension_vector(), ambiguous_label_vector(), label_range_vector()]
-    vectors += fixed_vectors() + calendar_id_vectors() + [canonical_non_ascii_vector()] + range_edge_vectors() + dimension_column_vectors()
+    vectors += fixed_vectors() + calendar_id_vectors() + [canonical_non_ascii_vector()] + range_edge_vectors() + range_limit_vectors() + dimension_column_vectors()
     return vectors
 
 

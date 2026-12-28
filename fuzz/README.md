@@ -9,10 +9,10 @@ This crate is not part of the repository's Cargo workspace. It builds only with 
 | Target | Input | What must hold |
 | --- | --- | --- |
 | `validate_json` | Any UTF-8 text, passed to `fiscalclock::json::validate` | No panic; the output is JSON, and an error result is a non-empty list of errors that each have a `code`, a `path` and a `message`. |
-| `validate_structured` | A conformance vector's definition with one to eight fields replaced, added or removed, using the format's own field names and values | As above. A definition that validates also runs `locate`, `explain`, `period`, `format`, `shift`, `children`, `years` and `parse` with arguments taken from the input, and each output must meet the same rule. |
+| `validate_structured` | A conformance vector's definition with one to eight fields replaced, added or removed, using the format's own field names and values | As above. A definition that validates also runs `locate`, `explain`, `period`, `format`, `shift`, `children`, `years`, `parse`, `overlapping`, `to_date`, `trailing` and `check` with arguments taken from the input, and each output must meet the same rule. |
 | `parse_label` | A conformance vector's definition with arbitrary `year`, `quarter`, `period` and `week` templates and `century_pivot` | As above, including `parse` of an arbitrary label and `format` of a period. |
 | `parent_dimension` | A valid conformance vector's definition, a period's level, year and index (in range, out of range or of the wrong type), and a date range that is usually a valid start and up to 800 days | The JSON API rule for `period`, `parent`, `dimension` and `dimension_csv`. A parent that both `period` and `parent` return contains its child, and a successful `dimension` or `dimension_csv` has one row per day of the range. |
-| `cli_args` | Up to twelve command-line arguments for the `fiscalclock` command in [`cli/`](../cli/), most of them its own operation names, flags and values, with a conformance vector's definition as the definition file | No panic; exit code 0, 1 or 2. Exit 1 prints errors that meet the rule above, exit 2 prints a message on stderr and nothing on stdout, and exit 0 prints nothing on stderr. |
+| `cli_args` | Up to twelve command-line arguments for the `fiscalclock` command in [`cli/`](../cli/), most of them its own operation names, flags and values, with a conformance vector's definition as the definition file and generated text as the CSV file of `check` | No panic; exit code 0, 1 or 2. Exit 1 prints errors that meet the rule above, exit 2 prints a message on stderr and nothing on stdout, and exit 0 prints nothing on stderr. |
 | `describe` | A conformance vector's definition with up to four fields replaced, added or removed | The JSON API rule, and a valid definition has a `description`. |
 | `infer` | The input as argument text, and lists of year and quarter ends that are often a whole number of weeks apart | The JSON API rule. A result has at most 57 candidates, and the first is a valid definition. |
 | `mcp` | Any UTF-8 text, passed to the MCP server in [`crates/mcp/`](../crates/mcp/) as a message, and as the `definition` in a call of each tool that takes one | No panic; every reply is one line of JSON-RPC 2.0. A tool error meets the rule above, and structured content equals the text beside it. |
@@ -38,7 +38,7 @@ cd fuzz
 cargo +nightly-2026-11-01 fuzz run validate_json corpus/validate_json -- -max_total_time=60 -timeout=10 -rss_limit_mb=2048
 ```
 
-`python -I scripts/check.py fuzz` runs the same one-minute run of each target, after `fmt` and `clippy`, as the `fuzz` job in CI does.
+`python -I scripts/check.py fuzz` runs each target for a minute, one after another, after `fmt` and `clippy`. The `fuzz` job in CI does the same with one target per core at a time, for 90 seconds each.
 
 On Windows, cargo-fuzz builds with the MSVC AddressSanitizer, so the folder holding `clang_rt.asan_dynamic-x86_64.dll` (in the Visual Studio build tools, under `VC/Tools/MSVC/<version>/bin/Hostx64/x64`) must be on `PATH`; without it the target exits with `STATUS_DLL_NOT_FOUND`. `--sanitizer none` does not help on Windows: the link then fails on the `__sancov_pcs` symbols. On 24 Nov 2026, a Windows run with AddressSanitizer managed 6 to 17 inputs per second, so long runs belong on Linux.
 

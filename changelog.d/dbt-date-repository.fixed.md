@@ -1,1 +1,1 @@
-- The website's comparison page links dbt-date to the repository where it is maintained, [godatadriven/dbt-date](https://github.com/godatadriven/dbt-date), and no longer says that the package is unsupported.
+- The website links dbt-date to the repository where it is maintained, [godatadriven/dbt-date](https://github.com/godatadriven/dbt-date), and no longer says that the package is unsupported.

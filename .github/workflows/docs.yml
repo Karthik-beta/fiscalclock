@@ -16,21 +16,28 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  markdown-lint:
+  # One job, because each of these checks takes seconds and waiting for a runner
+  # takes longer. Every step runs even when one before it failed, so one run
+  # shows every problem. The links come last: lychee writes files that the
+  # other checks would read.
+  docs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      # A run that is not for a pull request compares with nothing, so it does everything.
+      - name: Can the change affect the evidence or the vectors?
+        id: jobs
+        run: echo "jobs=$(python3 -I scripts/changed_jobs.py "$EVENT" "$BASE")" >> "$GITHUB_OUTPUT"
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
       - uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
-
-  spelling:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+        if: ${{ !cancelled() }}
       - uses: streetsidesoftware/cspell-action@ce1816e4ce36532956ac6e983737392774b6e169 # v9.2.0
+        if: ${{ !cancelled() }}
         with:
           incremental_files_only: false
           config: cspell.json
@@ -41,31 +48,86 @@ jobs:
             **/*.yml
             **/*.yaml
             **/*.toml
-
-  links:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        if: ${{ !cancelled() }}
+      - name: yamllint
+        if: ${{ !cancelled() }}
+        run: uvx yamllint==1.38.0 --strict .
+      - name: Issue forms match GitHub's schema
+        if: ${{ !cancelled() }}
+        run: >-
+          uvx check-jsonschema==0.39.0 --builtin-schema vendor.github-issue-forms
+          $(find .github/ISSUE_TEMPLATE -name '*.yml' ! -name config.yml)
+      - name: Issue template chooser matches GitHub's schema
+        if: ${{ !cancelled() }}
+        run: uvx check-jsonschema==0.39.0 --builtin-schema vendor.github-issue-config .github/ISSUE_TEMPLATE/config.yml
+      - name: Workflows match GitHub's schema
+        if: ${{ !cancelled() }}
+        run: uvx check-jsonschema==0.39.0 --builtin-schema vendor.github-workflows .github/workflows/*.yml
+      - name: Discussion forms match GitHub's schema
+        if: ${{ !cancelled() }}
+        run: uvx check-jsonschema==0.39.0 --builtin-schema vendor.github-discussion .github/DISCUSSION_TEMPLATE/*.yml
+      - name: Dependabot config matches GitHub's schema
+        if: ${{ !cancelled() }}
+        run: uvx check-jsonschema==0.39.0 --builtin-schema vendor.dependabot .github/dependabot.yml
+      - name: Workflows pass the zizmor security audits
+        if: ${{ !cancelled() }}
+        run: uvx zizmor==1.32.0 --offline .github/workflows
+      - name: Every file has copyright and licence information (REUSE)
+        if: ${{ !cancelled() }}
+        run: uvx --from "reuse[charset-normalizer]==6.3.0" reuse lint
+      - name: Files that OpenSSF Scorecard reads keep their scores
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/check_scores.py
+      # Settings and activity can lower a score with no change to the files.
+      # .github/scores.json holds the highest results so far.
+      - name: The published Scorecard and Best Practices results are not lower than the baseline
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        run: python3 -I scripts/check_scores.py --online
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: ${{ !cancelled() && contains(fromJSON(steps.jobs.outputs.jobs), 'verification') }}
         with:
-          persist-credentials: false
-          fetch-depth: 2
+          python-version: "3.13"
+      - name: Verification output matches the committed output
+        if: ${{ !cancelled() && contains(fromJSON(steps.jobs.outputs.jobs), 'verification') }}
+        run: python -I research/verification/verify_claims.py | diff -u research/verification/expected_output.txt -
+      - name: Conformance vectors match their generators
+        if: ${{ !cancelled() && contains(fromJSON(steps.jobs.outputs.jobs), 'verification') }}
+        run: python -I conformance/generators/check.py
+      - name: pandas FY5253 vectors match their generator
+        if: ${{ !cancelled() && contains(fromJSON(steps.jobs.outputs.jobs), 'verification') }}
+        run: uv run --no-project --with pandas==3.0.6 python -I conformance/generators/pandas_vectors.py --check
+      - name: Every vector's definition meets the definition schema, and structural errors fail it
+        if: ${{ !cancelled() && contains(fromJSON(steps.jobs.outputs.jobs), 'verification') }}
+        run: uv run --no-project --with jsonschema==4.26.0 python -I scripts/check_definition_schema.py
+      - name: Evidence register is well formed
+        if: ${{ !cancelled() && contains(fromJSON(steps.jobs.outputs.jobs), 'verification') }}
+        run: python -I research/evidence/check_quotes.py --offline
+      - name: Evidence page matches the register
+        if: ${{ !cancelled() && contains(fromJSON(steps.jobs.outputs.jobs), 'verification') }}
+        run: python -I research/evidence/render_evidence.py --check
+      - name: Every quoted source still contains its quote
+        # Third-party pages change, so this runs weekly rather than on every pull request.
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        run: python -I research/evidence/check_quotes.py
       # Third-party sites go down and release links 404 until the release
       # exists, so only the weekly and manual runs check every external link.
       # Pull requests check the external links in the files they change.
       - name: Links to files in the repository
+        if: ${{ !cancelled() }}
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           args: --config lychee.toml --no-progress --offline "./**/*.md"
           fail: true
       - name: List the Markdown files this pull request changes
         id: changed
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
           git -c core.quotePath=off diff --name-only --diff-filter=d HEAD^1 HEAD -- '*.md' '*.mdx' > "$RUNNER_TEMP/changed.txt"
           cat "$RUNNER_TEMP/changed.txt"
           if [ -s "$RUNNER_TEMP/changed.txt" ]; then echo "any=true" >> "$GITHUB_OUTPUT"; fi
       - name: External links in the changed files
-        if: steps.changed.outputs.any == 'true'
+        if: ${{ !cancelled() && steps.changed.outputs.any == 'true' }}
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           # Root-relative links such as /guides/labels/ in MDX pages resolve to
@@ -77,7 +139,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Every external link in Markdown files
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           args: --config lychee.toml --no-progress "./**/*.md"
@@ -85,70 +147,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Every external link in the website's MDX pages
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           args: --config lychee.toml --no-progress --base-url https://fiscalclock.karthik.nz/ "./**/*.mdx"
           fail: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  yaml:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: yamllint
-        run: uvx yamllint==1.38.0 --strict .
-      - name: Issue forms match GitHub's schema
-        run: >-
-          uvx check-jsonschema==0.39.0 --builtin-schema vendor.github-issue-forms
-          $(find .github/ISSUE_TEMPLATE -name '*.yml' ! -name config.yml)
-      - name: Issue template chooser matches GitHub's schema
-        run: uvx check-jsonschema==0.39.0 --builtin-schema vendor.github-issue-config .github/ISSUE_TEMPLATE/config.yml
-      - name: Workflows match GitHub's schema
-        run: uvx check-jsonschema==0.39.0 --builtin-schema vendor.github-workflows .github/workflows/*.yml
-      - name: Discussion forms match GitHub's schema
-        run: uvx check-jsonschema==0.39.0 --builtin-schema vendor.github-discussion .github/DISCUSSION_TEMPLATE/*.yml
-      - name: Dependabot config matches GitHub's schema
-        run: uvx check-jsonschema==0.39.0 --builtin-schema vendor.dependabot .github/dependabot.yml
-      - name: Workflows pass the zizmor security audits
-        run: uvx zizmor==1.32.0 --offline .github/workflows
-      - name: Every file has copyright and licence information (REUSE)
-        run: uvx --from "reuse[charset-normalizer]==6.3.0" reuse lint
-      - name: Files that OpenSSF Scorecard reads keep their scores
-        run: python3 -I scripts/check_scores.py
-      # Settings and activity can lower a score with no change to the files.
-      # .github/scores.json holds the highest results so far.
-      - name: The published Scorecard and Best Practices results are not lower than the baseline
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: python3 -I scripts/check_scores.py --online
-
-  verification:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
-      - name: Verification output matches the committed output
-        run: python -I research/verification/verify_claims.py | diff -u research/verification/expected_output.txt -
-      - name: Conformance vectors match their generators
-        run: python -I conformance/generators/check.py
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: pandas FY5253 vectors match their generator
-        run: uv run --no-project --with pandas==3.0.6 python -I conformance/generators/pandas_vectors.py --check
-      - name: Every vector's definition meets the definition schema, and structural errors fail it
-        run: uv run --no-project --with jsonschema==4.26.0 python -I scripts/check_definition_schema.py
-      - name: Evidence register is well formed
-        run: python -I research/evidence/check_quotes.py --offline
-      - name: Evidence page matches the register
-        run: python -I research/evidence/render_evidence.py --check
-      - name: Every quoted source still contains its quote
-        # Third-party pages change, so this runs weekly rather than on every pull request.
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: python -I research/evidence/check_quotes.py

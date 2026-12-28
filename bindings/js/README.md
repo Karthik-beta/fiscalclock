@@ -71,6 +71,7 @@ Method and getter names are camelCase. The objects they return keep the core's s
 | `overlapping(level, start, endExclusive)` | The `Period`s at `level` that share a day with `[start, endExclusive)`, in order. |
 | `toDate(level, date)` | A `ToDate`: the `Period` at `level` containing `date`, its `start`, the day after `date` as `end_exclusive`, and `days`. |
 | `trailing(level, date, n)` | The `n` `Period`s at `level` ending with the one containing `date`, oldest first. |
+| `check(rows, ends)` | `{ rows, counts }`: whether each row's `start` and `end` are those of the period its `label`, or its `level`, `year` and `index`, names. `ends` is `"inclusive"` or `"exclusive"` and has no default. |
 | `explain(date)` | `{ date, calendar_id, steps }`: the rules applied to locate `date`, step by step. |
 | `describe()` | `{ calendar_id, description }`: the whole definition as one paragraph of English, for a person to confirm. |
 | `callJson(op, args)` | The core's JSON text for operation `op` with the JSON text `args`. |

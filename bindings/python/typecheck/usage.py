@@ -12,6 +12,8 @@ from __future__ import annotations
 import datetime
 
 from fiscalclock import (
+    CheckResult,
+    CheckRow,
     Description,
     DimensionRow,
     ErrorCode,
@@ -68,6 +70,23 @@ def named_results(cal: FiscalCalendar) -> None:
     cal.trailing("week", day, "4")  # type: ignore[arg-type]
     days_text: str = so_far.days  # type: ignore[assignment]
     print(days_text)
+
+    dataset: list[CheckRow] = [
+        {"label": "FY2025", "start": day, "end": "2026-02-28"},
+        {"level": "quarter", "year": 2025, "index": 1, "start": day, "end": "2025-05-31"},
+    ]
+    checked: CheckResult = cal.check(dataset, "inclusive")
+    for row in checked["rows"]:
+        if row["status"] == "ambiguous":
+            print(row["candidates"][0]["scheme"])
+        elif row["status"] == "unknown":
+            row["period"]["start"]  # type: ignore[index]
+        else:
+            last_day: str = row["period"]["last_day"]
+            print(last_day)
+    print(checked["counts"]["match"])
+    cal.check(dataset)  # type: ignore[call-arg]
+    cal.check(dataset, "last_day")  # type: ignore[arg-type]
 
     explained: Explanation = cal.explain(day)
     step_level: Level = explained["steps"][0]["level"]

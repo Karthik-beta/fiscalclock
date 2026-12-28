@@ -9,8 +9,8 @@ fiscalclock is a library. It takes a calendar definition (JSON), dates, labels a
 So the security requirements are:
 
 1. **Availability.** No input makes a call panic, hang, recurse without bound or allocate without bound. Every failure is an error object with a code from [spec/api-v1.md](spec/api-v1.md).
-2. **Integrity of results.** A valid input gives the result the specification defines, the same in Rust, Python and JavaScript; an input with more than one reading is an error, never a guess.
-3. **Integrity of the packages.** What users install from crates.io, PyPI and npm is what this repository's reviewed source built.
+2. **Integrity of results.** A valid input gives the result the specification defines, the same in Rust, Python, JavaScript, C and .NET; an input with more than one reading is an error, never a guess.
+3. **Integrity of the packages.** What users install from crates.io, PyPI, npm and GitHub releases, and from NuGet once it is set up, is what this repository's reviewed source built.
 4. **The documentation site** at <https://fiscalclock.karthik.nz> runs no script it did not ship, even when a playground URL carries a crafted definition.
 
 ## Threat model
@@ -27,8 +27,8 @@ Out of scope: an attacker who controls the process that calls fiscalclock, and w
 ## Trust boundaries
 
 1. **The public API.** Every argument crossing into the core through `fiscalclock::json` or the typed API is untrusted. The core validates it before computing anything.
-2. **The bindings.** The Python and JavaScript bindings convert host-language values to the core's JSON API and return its JSON unchanged (design rule 9). They hold no calendar logic, so they cannot bypass validation. They reject timestamps and other non-civil date types with `TIMESTAMP_REJECTED` (design rule 4).
-3. **The build and release pipeline.** Source on `main` → GitHub Actions → crates.io, PyPI, npm and GitHub releases. Only reviewed, CI-passing commits reach `main`, and only the maintainer can create release tags.
+2. **The bindings.** The Python, JavaScript and .NET bindings convert host-language values to the core's JSON API and return its JSON unchanged (design rule 9). They hold no calendar logic, so they cannot bypass validation. They reject timestamps and other non-civil date types (design rule 4): with `TIMESTAMP_REJECTED` in Python and JavaScript, and at compile time in .NET.
+3. **The build and release pipeline.** Source on `main` → GitHub Actions → crates.io, PyPI, npm, GitHub releases and, once it is set up, NuGet. Only reviewed, CI-passing commits reach `main`, and only the maintainer can create release tags.
 4. **The website.** A static site; definitions run in the visitor's browser through the WebAssembly build, and no server receives them.
 
 ## Secure design principles applied
@@ -43,9 +43,9 @@ Out of scope: an attacker who controls the process that calls fiscalclock, and w
 
 | Weakness (CWE) | Countermeasure | Evidence |
 | --- | --- | --- |
-| Memory safety (CWE-119 family) | The core is safe Rust only. The C ABI, `crates/ffi`, uses `unsafe` only to read the pointers it is given and to free what it returned; each use states why it is sound. | `#![forbid(unsafe_code)]` in [crates/core/src/lib.rs](crates/core/src/lib.rs); the boundary tests in `crates/ffi/src/lib.rs`. |
+| Memory safety (CWE-119 family) | The core is safe Rust only. The C ABI, `crates/ffi`, uses `unsafe` only to read the pointers it is given and to free what it returned; each use states why it is sound. The .NET package calls it with NUL-terminated copies of its text, and a `SafeHandle` frees each calendar once. | `#![forbid(unsafe_code)]` in [crates/core/src/lib.rs](crates/core/src/lib.rs); the boundary tests in `crates/ffi/src/lib.rs`; [bindings/dotnet/src/Native.cs](bindings/dotnet/src/Native.cs) and its tests. |
 | Uncontrolled recursion (CWE-674) | The label parser matches templates without recursion. | [#74](https://github.com/Karthik-beta/fiscalclock/pull/74); fuzz target `parse_label`. |
-| Uncontrolled resource consumption (CWE-400) | Bounded inputs: offsets within ±1,000,000,000, `years` at most 10,000 years, a date dimension at most 146,097 days and 128 MiB of label text; at most 32 naming schemes, and 256 characters per label template or era text; dates end at 9999-12-31. | `OFFSET_LIMIT`, `MAX_SCHEMES` and `MAX_TEXT_CHARS` in [definition.rs](crates/core/src/definition.rs); `MAX_YEARS`, `MAX_DIMENSION_DAYS` and `MAX_LABEL_BYTES` in [calendar.rs](crates/core/src/calendar.rs); `INVALID_ARGUMENT` rows in [spec/api-v1.md](spec/api-v1.md). |
+| Uncontrolled resource consumption (CWE-400) | Bounded inputs: offsets within ±1,000,000,000, `years` at most 10,000 years, a date dimension at most 146,097 days and 128 MiB of label text; `check` at most 10,000 rows and 100,000 candidates; at most 32 naming schemes, and 256 characters per label template or era text; dates end at 9999-12-31. | `OFFSET_LIMIT`, `MAX_SCHEMES` and `MAX_TEXT_CHARS` in [definition.rs](crates/core/src/definition.rs); `MAX_YEARS`, `MAX_DIMENSION_DAYS` and `MAX_LABEL_BYTES` in [calendar.rs](crates/core/src/calendar.rs); `MAX_ROWS` and `MAX_CANDIDATES` in [check.rs](crates/core/src/check.rs); `INVALID_ARGUMENT` rows in [spec/api-v1.md](spec/api-v1.md). |
 | Integer overflow (CWE-190) | Inputs too large for the internal types return `OUT_OF_RANGE` or `PERIOD_NOT_FOUND` instead of wrapping. | [#44](https://github.com/Karthik-beta/fiscalclock/pull/44) (shifting by `i64::MIN`); unit and property tests in `crates/core/tests/`. |
 | Panics on unexpected input (CWE-248) | Design rule 7: no code path panics. Coverage-guided fuzzing checks it. | 48.19 CPU hours over three targets with nothing found as of 6 Dec 2026 ([fuzz/README.md](fuzz/README.md#cpu-hours-so-far)). |
 | Improper input validation (CWE-20) | Validation accepts only what [spec/definition-v1.md](spec/definition-v1.md) defines and rejects the rest with closed error codes; Python rejects lone surrogates and every value it cannot represent with a coded error. | [#72](https://github.com/Karthik-beta/fiscalclock/pull/72), [#46](https://github.com/Karthik-beta/fiscalclock/pull/46); conformance vectors in [conformance/vectors/](conformance/vectors/). |
@@ -73,13 +73,18 @@ The week proofs do not depend on how the year's bounds were found, so they also 
 
 **Joined by argument.** A proof over a whole `week_based` rule did not finish in 25 minutes, and one over the weekday of every week did not finish in 15, so those proofs are split. The comments in `timeline/proofs.rs` argue how the parts give the whole property. Kani does not check that argument, nor that each fiscal year ends where the next starts (both come from the same expression) or that `Timeline::year_in` passes its own bounds to the week code.
 
-**Negative controls.** The harnesses named `control_…` repeat the assertions of a `timeline.rs` proof with one thing made wrong: a candidate hidden from `search_key`, a different rounding rule, or weeks counted from the wrong day. Each passes only if Kani finds a failing input, so the job fails if those assertions stop noticing the mistake. The proofs of `date.rs` and of `fixed_date` years have no control.
+**Negative controls.** A proof can pass because it checks nothing, so each Kani proof is also run on code with a mistake in it. [kani_controls.py](scripts/kani_controls.py) makes one mistake at a time in `date.rs` or `timeline.rs`, such as taking `y - 2` out of `search_key` or letting the last week end a day after the year. It requires Kani to find an input for which one of that proof's own assertions fails; a compile error or a timeout does not count. [kani-controls.yml](.github/workflows/kani-controls.yml) runs all of them weekly, and `kani` fails if a proof has no control. In addition, the harnesses named `control_…` run the assertions of five `timeline.rs` proofs with a wrong input, on every run of `kani`.
+
+A control shows that its proof notices one mistake, not every mistake. The steps joined by argument have no control: no proof covers `week_boundary` or the `week_bounds` of a `week_based` rule as a whole, so a mistake there is left to the tests.
+
+The Lean theorems have controls too. [lean_controls.py](scripts/lean_controls.py) makes one mistake in the model's definitions for each of the 20 theorems that [formal/README.md](formal/README.md#what-is-proved) lists. A proof can also break only because its steps no longer match, so Lean must first show, with a counterexample, that the theorem is false for the changed model. The proof of the theorem, or of a lemma it uses, must then fail; an edit that does not build or a timeout does not count. [lean-controls.yml](.github/workflows/lean-controls.yml) runs all of them weekly, and `lean` fails if a theorem has no control. Each theorem has one mistake, so the mistakes under the theorems about periods are in `calendar_months` and `week_pattern` periods, not in `stub`, `anchored` or `table` ones.
 
 **Assumed.** The definition passed validation, and Kani, its solver and the Rust compiler are correct.
 
 **Not proved for the Rust code.** Tests cover these:
 
 - that regular periods and quarters tile the year, and that the period of a date is right, for every subdivision type;
+- that a `fixed_date` year starts on the exact day that `start` and `short_month` name (its calendar year and its length are proved);
 - the lookup of years in a table, and the order of years across `exceptions.history` and transitions;
 - that validation accepts exactly the definitions the specification allows;
 - JSON parsing, labels, year numbers, `calendar_id`, explanations, `dimension` (with its weeks of a quarter and period) and `infer`;
