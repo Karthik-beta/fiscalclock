@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: The fiscalclock contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Kani (https://model-checking.github.io/kani/) proves the harnesses in
-# crates/core/src/date/proofs.rs (ADR-0040) and crates/core/src/timeline/proofs.rs
-# (ADR-0054).
+# Kani (https://model-checking.github.io/kani/) proves the harnesses in the
+# *proofs.rs files of crates/core/src/date (ADR-0040) and
+# crates/core/src/timeline (ADR-0054), one job for each file. The proofs in
+# slow_proofs.rs take more than 15 minutes, so each has its own job, which pull
+# requests skip. Start this workflow by hand on a release candidate.
 # The harnesses marked should_panic are negative controls: they pass only if Kani
 # finds the failure they contain. kani-controls.yml breaks the code under each
 # proof. ASSURANCE.md lists what is proved.
@@ -27,15 +29,23 @@ concurrency:
   group: kani-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  CARGO_TERM_COLOR: always
+  KANI_VERSION: "0.69.0"
+
 jobs:
   kani:
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        proofs:
+          - date::proofs
+          - timeline::proofs
+          - timeline::period_proofs
+    timeout-minutes: 90
     permissions:
       contents: read
-    env:
-      CARGO_TERM_COLOR: always
-      KANI_VERSION: "0.69.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,5 +58,35 @@ jobs:
           rustup default stable
           cargo install kani-verifier --version "$KANI_VERSION" --locked
           cargo kani setup
+      # The slowest of these took 10 minutes. Two solvers at a time fit in memory.
       - name: Prove every harness
-        run: cargo kani -p fiscalclock -j --output-format=terse -Z unstable-options --harness-timeout 15m
+        run: |
+          cargo kani -p fiscalclock --harness ${{ matrix.proofs }}:: -j 2 --output-format=terse -Z unstable-options --harness-timeout 25m
+
+  slow:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # The slowest took 98 minutes.
+        proof:
+          - timeline::slow_proofs::period_of_is_the_fiscal_month_that_contains_the_date
+          - timeline::slow_proofs::year_in_gives_a_fixed_date_year_its_fiscal_months
+          - timeline::slow_proofs::year_in_starts_the_first_anchored_period_with_the_year
+    timeout-minutes: 240
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust and Kani
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          cargo install kani-verifier --version "$KANI_VERSION" --locked
+          cargo kani setup
+      - name: Prove the harness
+        run: |
+          cargo kani -p fiscalclock --exact --harness ${{ matrix.proof }} --output-format=terse -Z unstable-options --harness-timeout 200m

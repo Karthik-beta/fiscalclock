@@ -68,7 +68,7 @@ RULES = [
     # Rust. The proofs compile only under Kani, but rustfmt reads them.
     (r"fuzz/.*", "fuzz"),
     (r"(.*/)?Cargo\.(toml|lock)", f"{CORE} deny"),
-    (r"crates/core/src/(date|timeline)/proofs\.rs", "rust"),
+    (r"crates/core/src/(date|timeline)/(\w+_)?proofs\.rs", "rust"),
     (r"crates/core/tests/(?!conformance\.rs).*", "rust coverage"),
     (r"crates/core/.*", CORE),
     (r"crates/mcp/tests/conformance/.*", "python"),
@@ -109,7 +109,7 @@ def self_test():
         ([".github/ISSUE_TEMPLATE/bug_report.yml", ".github/workflows/kani.yml"], ""),
         (["crates/core/src/date.rs"], CORE),
         (["README.md", "crates/core/src/date.rs"], CORE),
-        (["crates/core/src/timeline/proofs.rs"], "rust"),
+        (["crates/core/src/timeline/proofs.rs", "crates/core/src/timeline/slow_proofs.rs"], "rust"),
         (["crates/core/tests/properties.rs"], "rust coverage"),
         (["crates/core/tests/conformance.rs"], CORE),
         (["bindings/python/tests/test_api.py"], f"{COMPARE} python"),
