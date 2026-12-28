@@ -1,1 +1,1 @@
-- The Python source distribution no longer contains the test files. They read files that only the repository has, so they could not run from it. The wheels are unchanged.
+- The Python source distribution no longer contains the test files. Most of them read files that only the repository has, so they could not run from it. The wheels are unchanged.

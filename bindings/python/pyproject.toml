@@ -48,7 +48,7 @@ Changelog = "https://github.com/Karthik-beta/fiscalclock/blob/main/CHANGELOG.md"
 python-source = "python"
 module-name = "fiscalclock._fiscalclock"
 features = ["pyo3/extension-module"]
-# The tests need files from the repository that the sdist does not have, so they cannot run from it.
+# Most tests need files from the repository that the sdist does not have, so they cannot run from it.
 exclude = [
     { path = "**/tests/**", format = "sdist" },
     { path = "**/typecheck/**", format = "sdist" },
