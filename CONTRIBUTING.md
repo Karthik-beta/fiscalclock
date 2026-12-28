@@ -12,7 +12,7 @@ Thank you for helping. fiscalclock computes dates that people use in financial r
 
 - Pick an issue labelled [`good first issue`](https://github.com/Karthik-beta/fiscalclock/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22): each one can be done from the issue and its links alone. Issues labelled [`help wanted`](https://github.com/Karthik-beta/fiscalclock/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) are larger.
 - Comment on the issue to say you are taking it, so two people do not do the same work. Ask questions in the issue; there are no wrong ones.
-- You do not need any of the tools installed. CI runs every check on your pull request, and a red check is not a problem: push a fix, or ask for help in the pull request. To find small mistakes sooner, you can run `python -I scripts/check.py --changed` before you push. It takes about a minute and skips the checks whose tools you do not have.
+- You do not need any of the tools installed. CI runs the checks that your change needs on your pull request, and a red check is not a problem: push a fix, or ask for help in the pull request. To find small mistakes sooner, you can run `python -I scripts/check.py --changed` before you push. It takes about a minute and skips the checks whose tools you do not have.
 - A cited real-world calendar needs no Rust at all: see [Contributing a real-world calendar](#contributing-a-real-world-calendar-as-a-conformance-vector) below.
 
 ## How to propose a change
@@ -48,7 +48,7 @@ Add the vector as a function in `conformance/generators/spec_cited_vectors.py` (
 
 ## Run the checks
 
-[AGENTS.md](AGENTS.md#build-test-and-lint) lists the tools to install and the checks CI runs. `python -I scripts/check.py` runs every check and prints one PASS or FAIL line per command; `python -I scripts/check.py rust python` runs only the named groups, and `--changed` only what your change needs. CI runs them all on your pull request, so running them first is optional.
+[AGENTS.md](AGENTS.md#build-test-and-lint) lists the tools to install and the checks CI runs. `python -I scripts/check.py` runs every check and prints one PASS or FAIL line per command; `python -I scripts/check.py rust python` runs only the named groups, and `--changed` only what your change needs. CI runs those your change needs on your pull request, so running them first is optional.
 
 ## Automated review
 

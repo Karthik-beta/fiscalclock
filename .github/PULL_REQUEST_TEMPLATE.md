@@ -18,5 +18,5 @@ Closes #
 
 - [ ] The pull request links an issue, or says why none is needed.
 - [ ] A decision record (ADR) is linked if the change needs one ([when it does](https://github.com/Karthik-beta/fiscalclock/blob/main/CONTRIBUTING.md#when-a-decision-record-adr-is-required)).
-- [ ] New facts and changed expected results have a source: a link, or a check that others can repeat.
+- [ ] New facts and changed expected results have a source: a link, or a check that others can repeat. fiscalclock's own output does not count.
 - [ ] I have reviewed this change and can explain what it does, and any AI help is described above.
