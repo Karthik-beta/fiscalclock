@@ -17,7 +17,7 @@
 
   <PropertyGroup>
     <PackageId>Fiscalclock</PackageId>
-    <Version>0.5.0</Version>
+    <Version>0.6.0-rc.1</Version>
     <Authors>The fiscalclock contributors</Authors>
     <Description>Fiscal calendar engine: fiscal years, quarters, periods, weeks and labels from a JSON calendar definition.</Description>
     <PackageLicenseExpression>MIT OR Apache-2.0</PackageLicenseExpression>
