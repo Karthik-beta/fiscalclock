@@ -143,3 +143,29 @@ jobs:
             jq -e '.readme | contains("\n## ")'
         env:
           VERSION: ${{ steps.release.outputs.version }}
+      # Releases from before the package, or before NuGet was set up, are not on NuGet.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: vars.NUGET_USER != '' && hashFiles('release-assets/Fiscalclock.*.nupkg') != ''
+        with:
+          global-json-file: bindings/dotnet/global.json
+      - name: Verify the NuGet package and run its tests
+        if: vars.NUGET_USER != '' && hashFiles('release-assets/Fiscalclock.*.nupkg') != ''
+        run: |
+          mkdir bindings/dotnet/packages
+          curl --fail --silent --show-error --output "bindings/dotnet/packages/Fiscalclock.$VERSION.nupkg" \
+            "https://api.nuget.org/v3-flatcontainer/fiscalclock/$VERSION/fiscalclock.$VERSION.nupkg"
+          python -I - <<'EOF'
+          import os, zipfile
+          name = f"Fiscalclock.{os.environ['VERSION']}.nupkg"
+          def files(path):
+              with zipfile.ZipFile(path) as z:
+                  return {n: z.read(n) for n in z.namelist()}
+          published = files(f"bindings/dotnet/packages/{name}")
+          # nuget.org signs every package, which adds this one file.
+          assert published.pop(".signature.p7s")
+          assert published == files(f"release-assets/{name}")
+          EOF
+          cd bindings/dotnet
+          FromPackage=true dotnet run --project tests --configuration Release
+        env:
+          VERSION: ${{ steps.release.outputs.version }}

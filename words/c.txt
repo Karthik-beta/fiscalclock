@@ -1,0 +1,7 @@
+# Words for cspell, in alphabetical order
+cbindgen
+cdylib
+libfiscalclock
+printf
+staticlib
+stdint

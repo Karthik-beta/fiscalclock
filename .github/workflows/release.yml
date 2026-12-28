@@ -30,6 +30,9 @@ on:
       - "bindings/js/package.json"
       - "bindings/js/package-lock.json"
       - "bindings/js/scripts/**"
+      - "bindings/dotnet/global.json"
+      - "bindings/dotnet/src/**"
+      - "bindings/dotnet/tests/Fiscalclock.Tests.csproj"
       - "scripts/check_packages.py"
       - "scripts/smoke.py"
       - "scripts/smoke.mjs"
@@ -154,6 +157,39 @@ jobs:
           dist_tag=latest
           case "$GITHUB_REF_NAME" in *-*) dist_tag=next ;; esac
           npm publish ./npm-dist/fiscalclock-*.tgz --provenance --access public --tag "$dist_tag"
+
+  # NuGet never holds up the others. This job is skipped until the maintainer has
+  # set the repository variable NUGET_USER, the last step of the setup in
+  # RELEASING.md, and github-release does not wait for it.
+  publish-nuget:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.NUGET_USER != ''
+    runs-on: ubuntu-24.04
+    environment:
+      name: nuget
+      url: https://www.nuget.org/packages/Fiscalclock
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nuget
+          path: nuget-dist
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Get a temporary NuGet key with trusted publishing
+        id: nuget-login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ vars.NUGET_USER }}
+      # --skip-duplicate: a version already on NuGet is a warning, so the job can be re-run.
+      - name: Publish to NuGet
+        run: >-
+          dotnet nuget push nuget-dist/Fiscalclock.*.nupkg --skip-duplicate
+          --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
 
   github-release:
     needs: [publish-crates-io, publish-pypi, publish-npm]
