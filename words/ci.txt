@@ -2,6 +2,7 @@
 Brepro
 cooldown
 cyclonedx
+deflake
 ecosyste
 esac
 intoto

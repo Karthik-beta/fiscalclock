@@ -50,6 +50,10 @@ Add the vector as a function in `conformance/generators/spec_cited_vectors.py` (
 
 [AGENTS.md](AGENTS.md#build-test-and-lint) lists the tools to install and the checks CI runs. `python -I scripts/check.py` runs every check and prints one PASS or FAIL line per command; `python -I scripts/check.py rust python` runs only the named groups, and `--changed` only what your change needs. CI runs those your change needs on your pull request, so running them first is optional.
 
+## Flaky tests
+
+A test is flaky when it fails and passes on the same commit. If a check on your pull request fails in a test that you did not touch, look for it in the [Flaky tests issue](https://github.com/Karthik-beta/fiscalclock/issues?q=is%3Aissue+is%3Aopen+in%3Atitle+%22Flaky+tests%22), which a weekly workflow writes. [AGENTS.md](AGENTS.md#when-ci-fails) says how a flaky test is fixed.
+
 ## Code review
 
 Every change reaches `main` through a pull request. The `main` ruleset requires the `ci-passed` check, an up-to-date branch, resolved review threads and one approving review, given after the last push by somebody other than the person who pushed. Until the project has a second maintainer, the maintainer merges with the administrator bypass ([GOVERNANCE.md](GOVERNANCE.md#maintainers)).
