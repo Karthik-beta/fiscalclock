@@ -42,7 +42,7 @@ if sys.version_info < (3, 11):
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))  # -I leaves the script's folder out
-import changed_jobs  # noqa: E402
+import changed_jobs
 
 CHECK = ROOT / "target" / "check"
 VENV = CHECK / "venv"
