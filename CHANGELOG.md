@@ -23,7 +23,6 @@ This release adds the `check` operation, a dbt package, a .NET package and a pan
 ### Changed
 
 - The [definition format spec](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/definition-v1.md) states four rules that it left open: week 1 of a table year that ends before the next `week.starts_on` day, both dates of the supported range being included, target dates in calendar years 0 and 10000, and stub periods that would end before they start. No result changes.
-- The documentation site runs its examples and playground against the stable 0.5.0 packages. The README, install guide, security policy and coding agent guide describe 0.5.0, and the guide for people coming from the fiscalyear package covers `fiscalclock.compat.fiscalyear`.
 - The comparison page covers retail-calendar and ThreeTen-Extra too, and its statements about other tools are quoted in the evidence register and rechecked weekly.
 - The Python source distribution no longer contains the test files. Most of them read files that only the repository has, so they could not run from it. The wheels are unchanged.
 
