@@ -43,6 +43,7 @@ jobs:
           - date::proofs
           - timeline::proofs
           - timeline::period_proofs
+          - timeline::table_proofs
     timeout-minutes: 90
     permissions:
       contents: read
@@ -58,7 +59,7 @@ jobs:
           rustup default stable
           cargo install kani-verifier --version "$KANI_VERSION" --locked
           cargo kani setup
-      # The slowest of these took 10 minutes. Two solvers at a time fit in memory.
+      # The slowest of these took 13 minutes. Two solvers at a time fit in memory.
       - name: Prove every harness
         run: |
           cargo kani -p fiscalclock --harness ${{ matrix.proofs }}:: -j 2 --output-format=terse -Z unstable-options --harness-timeout 25m
