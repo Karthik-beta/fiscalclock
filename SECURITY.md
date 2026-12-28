@@ -6,7 +6,7 @@ fiscalclock computes dates from data. A security problem here could be a crash o
 
 ## Supported versions
 
-Security fixes go into the latest minor release only. As of 27 Dec 2026, the latest stable release is [0.5.0](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.5.0).
+Security fixes go into the latest minor release only. As of 28 Dec 2026, the latest stable release is [0.6.0](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.6.0).
 
 | Version | Supported |
 | --- | --- |
@@ -17,14 +17,14 @@ Security fixes go into the latest minor release only. As of 27 Dec 2026, the lat
 
 ## Verify a release download
 
-For 0.5.0, download an attested artifact from the [release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.5.0) and substitute its path for `<file>` in this command.
+For 0.6.0, download an attested artifact from the [release](https://github.com/Karthik-beta/fiscalclock/releases/tag/v0.6.0) and substitute its path for `<file>` in this command.
 
 ```sh
 gh attestation verify <file> --repo Karthik-beta/fiscalclock \
   --signer-workflow Karthik-beta/fiscalclock/.github/workflows/build.yml
 ```
 
-To verify against the downloaded Sigstore bundle, add `--bundle fiscalclock-0.5.0.sigstore.json`. [RELEASING.md](RELEASING.md#3-what-runs-before-publishing) documents how the attestations are signed and which signer to use for older releases.
+To verify against the downloaded Sigstore bundle, add `--bundle fiscalclock-0.6.0.sigstore.json`. [RELEASING.md](RELEASING.md#3-what-runs-before-publishing) documents how the attestations are signed and which signer to use for older releases.
 
 ## Reporting a vulnerability
 
