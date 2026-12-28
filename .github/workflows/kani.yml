@@ -61,12 +61,12 @@ jobs:
           sudo mkswap /trial-swap > /dev/null && sudo swapon /trial-swap || true
           total=$(free -k | awk '/^Mem|^Swap/ {t += $2} END {print t}')
           ulimit -v $((total - 3000000))
-          cargo kani -p fiscalclock --only-codegen > /dev/null
+          cargo kani -p fiscalclock -Z stubbing --only-codegen > /dev/null
           for h in $HARNESSES; do
             echo "=== $h"
             /usr/bin/time -f "=== $h: %e s, %M KB" -o "$RUNNER_TEMP/time" \
               cargo kani -p fiscalclock --exact --harness "$h" --output-format=terse \
-              -Z unstable-options --harness-timeout "$LIMIT" > "$RUNNER_TEMP/out" 2>&1 && r=PROVED || r=FAILED
+              -Z unstable-options -Z stubbing --harness-timeout "$LIMIT" > "$RUNNER_TEMP/out" 2>&1 && r=PROVED || r=FAILED
             grep -aE "Failed Checks|^ File|VERIFICATION:-|Verification Time|CBMC|unwinding|memory|^error" "$RUNNER_TEMP/out" || tail -30 "$RUNNER_TEMP/out"
             echo "::notice::$r $(tail -1 "$RUNNER_TEMP/time")"
           done

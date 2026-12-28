@@ -555,3 +555,75 @@ fn trial_year_in_fixed_date_bounds() {
 fn trial_period_of_fiscal_month_kissat() {
     check_period_of_months();
 }
+
+/// The one year that `year_in` makes of a `stub` rule, to check in parts.
+fn with_stub_year(check: impl Fn(&FiscalYear<'_>, (Date, Date), &StubYear, Weekday)) {
+    let (month, day, short_month) = any_fixed_start();
+    let (y, week_start) = (any_year(), any_weekday());
+    let weeks: u32 = kani::any_where(|n| (1..=52).contains(n));
+    let (anchor_month, anchor_day, anchor_rule) = (any_month(), any_anchor_day(), any_rule());
+    let stub = || StubYear {
+        month,
+        day,
+        short_month,
+        anchor_month,
+        anchor_day,
+        anchor_rule,
+        periods: vec![weeks],
+        quarters: Vec::new(),
+        special_periods: 0,
+    };
+    let timeline = one_year_of_rule(Structure::Stub(stub()), y, week_start);
+    let fy = timeline.year_in(0, Key(0));
+    let rule = stub();
+    let bounds = fixed_bounds(month, day, short_month, y);
+    check(&fy, bounds, &rule, week_start);
+    core::mem::forget((timeline, rule));
+}
+
+fn check_stub_bounds(fy: &FiscalYear<'_>, bounds: (Date, Date), _: &StubYear, _: Weekday) {
+    assert!((fy.start, fy.end) == bounds);
+}
+
+fn check_stub_grid(fy: &FiscalYear<'_>, _: (Date, Date), stub: &StubYear, week_start: Weekday) {
+    let Division::Stub { grid, .. } = fy.division else {
+        panic!("not a stub year");
+    };
+    assert!(grid.add(7 * stub.periods[0] as i32) == stub_anchor(stub, week_start, fy.start).add(1));
+}
+
+#[kani::proof]
+#[kani::unwind(14)]
+fn trial_year_in_stub_bounds() {
+    with_stub_year(check_stub_bounds);
+}
+
+#[kani::proof]
+#[kani::unwind(14)]
+fn trial_year_in_stub_grid() {
+    with_stub_year(check_stub_grid);
+}
+
+#[kani::proof]
+#[kani::unwind(14)]
+#[kani::solver(kissat)]
+fn trial_year_in_stub_bounds_kissat() {
+    with_stub_year(check_stub_bounds);
+}
+
+#[kani::proof]
+#[kani::unwind(14)]
+#[kani::solver(kissat)]
+fn trial_year_in_stub_grid_kissat() {
+    with_stub_year(check_stub_grid);
+}
+
+#[kani::proof]
+#[kani::unwind(14)]
+#[kani::solver(kissat)]
+fn trial_year_in_stub_kissat() {
+    with_stub_year(|fy, bounds, stub, week_start| {
+        check_stub_bounds(fy, bounds, stub, week_start);
+        check_stub_grid(fy, bounds, stub, week_start);
+    });
+}
