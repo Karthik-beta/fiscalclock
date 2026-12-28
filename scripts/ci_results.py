@@ -10,15 +10,23 @@
 **Legs.** A pull request and a push to main run the legs of LEGS without
 ``full``. The nightly run and a manual run are full runs: every job, every leg.
 
-**Reuse.** Only a pull request reuses a result, and only when everything that can
-change it is the same: the files that changed_jobs.py says the job reads, the
-job's definition, its legs, stable Rust and the runner image. The results are one
-file in the Actions cache. GitHub lets a pull request's run read only its own
-merge ref's caches and those of its base and default branch, so another pull
-request's file never arrives; ``usable`` checks the ref in the file as well. A
-file that is missing, damaged or from elsewhere reuses nothing. The images of the
-Windows and macOS legs and the newest patch of Python and Node.js are not known
-in advance, so a result also expires after a day.
+**Reuse.** Only a pull request from a branch of this repository reuses a result,
+and only when everything that can change it is the same: the files that
+changed_jobs.py says the job reads, the job's definition, its legs, stable Rust
+and the runner image. The results are one file in the Actions cache. GitHub lets
+a pull request's run read only its own merge ref's caches and those of its base
+and default branch, so another pull request's file never arrives; ``usable``
+checks the ref in the file as well. A file that is missing, damaged or from
+elsewhere reuses nothing. The images of the Windows and macOS legs and the
+newest patch of Python and Node.js are not known in advance, so a result also
+expires after a day.
+
+**Trust.** Code in a pull request can write any result into its own merge ref's
+cache, from a commit that a later one removes, so the final diff would not show
+it. So a pull request from a fork restores, reuses and saves nothing, and runs
+every job it needs: ci.yml's conditions say so, and ``may_reuse`` checks it
+again. A branch of this repository needs write access. No pull request can write
+main's results.
 
 Standard library only. Every run first tests this script on made-up runs.
 """
@@ -86,6 +94,11 @@ def usable(text, ref, now):
         return {}
 
 
+def may_reuse(event, own_branch, stamp):
+    """Whether this run may reuse results: ci.yml sets own_branch to "true" for a branch of this repository."""
+    return event == "pull_request" and own_branch == "true" and bool(stamp)
+
+
 def reused(needed, hashes, passed):
     """The needed jobs whose result on the same inputs is known."""
     reuse = {job for job in needed - NEVER_REUSED if hashes.get(job) in passed}
@@ -147,6 +160,14 @@ def self_test():
     every = {"rust", "mcp", "js", "identical-output"}
     assert reused(every, {job: job for job in every}, {"rust", "mcp", "js"}) == {"js"}
     assert reused(every, {job: job for job in every}, every) == every
+    # A fork, a run on main, and a run that does not know its toolchain reuse nothing.
+    assert may_reuse("pull_request", "true", "rust 1")
+    for refused in (("pull_request", "false", "rust 1"), ("pull_request", None, "rust 1"), ("pull_request", "true", ""),
+                    ("push", "true", "rust 1"), ("schedule", "true", "rust 1"), ("workflow_dispatch", "true", "rust 1")):
+        assert not may_reuse(*refused), refused
+    # Every step that restores or saves the results checks where the pull request comes from.
+    steps = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8").split("      - uses: actions/cache/")[1:]
+    assert len(steps) == 3 and all("head.repo.full_name == github.repository" in step.split("with:")[0] for step in steps)
     # A job that is skipped passes only when it was reused or not needed.
     results = {"changes": "success", "consistency": "success", "rust": "success", "js": "skipped", "dbt": "skipped"}
     assert judge({"rust", "js"}, {"js"}, results) == {}
@@ -172,7 +193,8 @@ def plan(event, base, known):
     needed = set(changed_jobs.ALL.split()) if files is None else changed_jobs.jobs_for(files)
     needed -= {"verification"} if event == "pull_request" else {"verification", "semver"}
     hashes = current_hashes(event)
-    reuse = reused(needed, hashes, known) if event == "pull_request" and os.environ["STAMP"] else set()
+    allowed = may_reuse(event, os.environ.get("MAY_REUSE"), os.environ["STAMP"])
+    reuse = reused(needed, hashes, known) if allowed else set()
     run = needed - reuse
     counts = {job: len(rows) if job in run else 0 for job, rows in legs(event).items()}
     return {"needed": sorted(needed), "reused": sorted(reuse), "jobs": sorted(run), "legs": legs(event),

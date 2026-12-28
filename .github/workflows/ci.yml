@@ -57,9 +57,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       # The key never matches; the prefix finds this pull request's latest file, or else main's.
-      # A re-run of the whole run reuses nothing.
+      # A re-run of the whole run reuses nothing, nor does a pull request from a fork (ci_results.py says why).
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.event_name == 'pull_request' && github.run_attempt == 1
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.run_attempt == 1
         with:
           path: results.json
           key: results-${{ github.run_id }}-
@@ -90,6 +90,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
           RESULTS: results.json
+          MAY_REUSE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
 
   rust:
     needs: [changes, consistency]
@@ -813,7 +814,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         with:
           path: results.json
           key: results-${{ github.run_id }}-
@@ -826,7 +827,7 @@ jobs:
           RESULTS: results.json
       # Also after a failure: the jobs that passed need not run again.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always() && (github.event_name == 'pull_request' || github.event_name == 'push')
+        if: always() && (github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
         with:
           path: results.json
           key: results-${{ github.run_id }}-${{ github.run_attempt }}
