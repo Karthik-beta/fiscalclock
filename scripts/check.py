@@ -8,8 +8,8 @@ last 20 lines of a failing log are printed. The python group builds the wheel in
 its own virtual environment at target/check/venv, with the maturin version that
 .github/workflows/ci.yml pins. Lint commands take their file lists from
 git ls-files, so untracked copies are never linted. The transcripts group
-compares the files the rust, mcp, python, js, c and dotnet groups write in the same
-run, so name those groups too.
+compares the files the rust, mcp, python, js, c, dotnet and go groups write in the
+same run, so name those groups too.
 
 ``--changed`` runs only what the files changed since origin/main can affect, by
 the rules of changed_jobs.py, which CI uses too. It runs the light commands and
@@ -69,6 +69,7 @@ HINTS = {
     "cspell": "npm install --global cspell",
     "lychee": "cargo install lychee --locked",
     "dotnet": "install the .NET 10 SDK",
+    "go": "install Go 1.26 or later",
     "lake": "Lean is not installed, so no proof was checked. Install elan (https://github.com/leanprover/elan), "
             "which fetches the version in formal/lean-toolchain, or leave the proofs to CI",
 }
@@ -81,6 +82,7 @@ def pinned(path, pattern):
     return match.group(1)
 
 
+WASM2GO = pinned(".github/workflows/go.yml", r'WASM2GO_VERSION: "([^"]+)"')
 CBINDGEN = pinned(".github/workflows/ci.yml", r'CBINDGEN_VERSION: "([^"]+)"')
 WASM_BINDGEN = pinned("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"')
 MSRV = pinned("crates/core/Cargo.toml", r'^rust-version = "([^"]+)"')
@@ -211,6 +213,8 @@ GROUPS = {
         Step("deny", ["cargo", "deny", "--locked", "check"]),
         Step("bench", ["cargo", "run", "--release", "--locked", "-p", "fiscalclock-bench"]),
         Step("bench_compare", [sys.executable, "-I", "scripts/check_bench.py", "--self-test"]),
+        Step("behaviour", [sys.executable, "-I", "scripts/behaviour.py", "compare", "origin/main"]),
+        Step("behaviour_self_test", [sys.executable, "-I", "scripts/behaviour.py", "--self-test"]),
     ],
     "cli": [
         Step("cli_test", ["cargo", "test", "--release", "-p", "fiscalclock-cli", "--locked"]),
@@ -251,6 +255,10 @@ GROUPS = {
                                  "-p", "test_pandas.py"]),
         Step("py_typecheck_pandas", [VENV_PYTHON, "-m", "mypy", "--strict",
                                      "bindings/python/typecheck/usage_pandas.py"]),
+        Step("py_arrow", [VENV_PYTHON, "-m", "pip", "install", "--require-hashes", "-r", ".github/requirements/arrow.txt"]),
+        Step("py_arrow_tests", [VENV_PYTHON, "-m", "unittest", "discover", "-s", "bindings/python/tests/arrow"]),
+        Step("py_typecheck_arrow", [VENV_PYTHON, "-m", "mypy", "--strict", "bindings/python/typecheck/usage_arrow.py"]),
+        Step("py_arrow_bench", [VENV_PYTHON, "-I", "bench/arrow.py"]),
     ],
     "js": [
         Step("wasm_bindgen_version", functools.partial(cargo_tool_version, tool="wasm-bindgen", crate="wasm-bindgen-cli",
@@ -282,6 +290,16 @@ GROUPS = {
         Step("dotnet_package_tests", ["dotnet", "run", "--project", "tests", "--configuration", "Release"],
              cwd="bindings/dotnet", env={"FromPackage": "true"}, clean=ROOT / "bindings/dotnet/tests/obj"),
     ],
+    "go": [
+        Step("go_module", ["cargo", "build", "--release", "-p", "fiscalclock-ffi", "--locked",
+                           "--target", "wasm32-unknown-unknown"]),
+        Step("go_core", ["go", "run", f"github.com/ncruces/wasm2go@v{WASM2GO}", "-pkg", "core",
+                         "-o", "internal/core/core.go",
+                         Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
+                         / "wasm32-unknown-unknown" / "release" / "fiscalclock.wasm"], cwd="bindings/go", gate=True),
+        Step("go_vet", ["go", "vet", "."], cwd="bindings/go"),
+        Step("go_test", ["go", "test", "."], cwd="bindings/go"),
+    ],
     "transcripts": [
         Step("transcript_python", functools.partial(transcripts_match, language="python"),
              "target/transcripts/rust.txt equals target/transcripts/python.txt"),
@@ -291,6 +309,8 @@ GROUPS = {
              "target/transcripts/rust.txt equals target/transcripts/c.txt"),
         Step("transcript_dotnet", functools.partial(transcripts_match, language="dotnet"),
              "target/transcripts/rust.txt equals target/transcripts/dotnet.txt"),
+        Step("transcript_go", functools.partial(transcripts_match, language="go"),
+             "target/transcripts/rust.txt equals target/transcripts/go.txt"),
         Step("transcript_mcp_python", functools.partial(transcripts_match, language="python", prefix="mcp-"),
              "target/transcripts/mcp-rust.txt equals target/transcripts/mcp-python.txt"),
         Step("transcript_mcp_js", functools.partial(transcripts_match, language="js", prefix="mcp-"),
@@ -309,6 +329,7 @@ GROUPS = {
         Step("package_readmes", [sys.executable, "-I", "scripts/check_packages.py"]),
         Step("changelog", [sys.executable, "-I", "scripts/changelog.py", "check"]),
         Step("headers", [sys.executable, "-I", "scripts/check_headers.py"]),
+        Step("unsafe", [sys.executable, "-I", "scripts/check_unsafe.py"]),
     ],
     "website": [
         Step("node_version", node_version, "node --version is 24 or later", gate=True),
@@ -385,12 +406,13 @@ ALWAYS = {"docs", "consistency"}
 GROUP_JOBS = {"evidence": "verification", "workflows": "docs", "links": "weekly"}
 STEP_JOBS = {
     "msrv": "msrv", "msrv_conformance": "msrv", "deny": "deny", "bench": "bench", "bench_compare": "bench",
+    "behaviour": "behaviour", "behaviour_self_test": "behaviour",
     "py_binding_types": "consistency", "versions": "consistency", "package_readmes": "consistency",
-    "changelog": "consistency", "headers": "consistency",
+    "changelog": "consistency", "headers": "consistency", "unsafe": "consistency",
 }
 # Steps that build nothing and take seconds. --changed runs only these.
 LIGHT_GROUPS = {"evidence", "docs", "links", "workflows"}
-LIGHT = {"fmt", "bench_compare", "py_binding_types", "lean_controls_fit"}
+LIGHT = {"fmt", "bench_compare", "behaviour_self_test", "py_binding_types", "lean_controls_fit"}
 HEAVY = {"generators"}  # minutes of Python
 # These check the whole Lean model, so --changed always leaves them to CI.
 WHOLE_MODEL = {"lean_axioms", "lean_replay", "lean_compare_build", "lean_compare"}
@@ -399,17 +421,20 @@ WHOLE_MODEL = {"lean_axioms", "lean_replay", "lean_compare_build", "lean_compare
 # example RUST-002 for clippy. Codes are stable: add at the end, and never reorder.
 CODES = {
     "RUST": "fmt clippy test previous_vectors json_api definition_schema doc wasm_build package msrv msrv_conformance "
-            "deny bench bench_compare",
+            "deny bench bench_compare behaviour behaviour_self_test",
     "CLI": "cli_test cli_package cli_load",
     "MCP": "mcp_test mcp_schemas",
     "PY": "py_venv py_maturin py_wheel py_install py_hypothesis py_tests py_binding_types py_mypy py_typecheck "
-          "py_typecheck_310 py_pandas py_pandas_tests py_typecheck_pandas",
+          "py_typecheck_310 py_pandas py_pandas_tests py_typecheck_pandas py_arrow py_arrow_tests py_typecheck_arrow "
+          "py_arrow_bench",
     "JS": "wasm_bindgen_version js_install js_build js_tests js_typecheck",
     "C": "c_test c_build c_suite cbindgen_version c_header",
     "NET": "dotnet_native dotnet_restore dotnet_tests dotnet_pack dotnet_package_tests",
-    "SAME": "transcript_python transcript_js transcript_c transcript_dotnet transcript_mcp_python transcript_mcp_js",
+    "GO": "go_module go_core go_vet go_test",
+    "SAME": "transcript_python transcript_js transcript_c transcript_dotnet transcript_mcp_python transcript_mcp_js "
+            "transcript_go",
     "EVID": "verify_claims generators pandas_vectors vectors_schema quotes render_evidence versions package_readmes "
-            "changelog headers",
+            "changelog headers unsafe",
     "SITE": "node_version site_install site_build site_check site_tests site_examples site_links",
     "FUZZ": "fuzz_fmt fuzz_clippy fuzz_seeds fuzz_validate_json fuzz_validate_structured fuzz_parse_label "
             "fuzz_parent_dimension fuzz_cli_args fuzz_describe fuzz_infer fuzz_mcp",
@@ -422,11 +447,13 @@ CODES = {
 }
 CODE_OF = {name: f"{prefix}-{number:03}" for prefix, names in CODES.items() for number, name in enumerate(names.split(), 1)}
 RULE_PREFIXES = {"EVID", "DOCS", "LINK", "FLOW"}
-RULES = {"fmt", "clippy", "doc", "package", "deny", "cli_package", "py_binding_types", "py_typecheck", "py_typecheck_310",
-         "py_typecheck_pandas", "js_typecheck", "c_header", "site_check", "site_links", "fuzz_fmt", "fuzz_clippy"}
+RULES = {"fmt", "clippy", "go_vet", "doc", "package", "deny", "behaviour", "cli_package", "py_binding_types", "py_typecheck", "py_typecheck_310",
+         "py_typecheck_pandas", "py_typecheck_arrow", "js_typecheck", "c_header", "site_check", "site_links", "fuzz_fmt", "fuzz_clippy"}
 FIXES = {
     "fmt": "Run cargo fmt --all.",
     "fuzz_fmt": f"Run cargo {FUZZ_NIGHTLY} fmt in fuzz/.",
+    "behaviour": "Restore the old answers, or, if the change is right by a published source, link the issue that explains it and add "
+                 "a changelog fragment.",
     "cspell": "Correct the word, or add it to the file for its area in words/, in alphabetical order.",
     "changed_links": "Correct the link, or try again if the site is down.",
     "generators": "Run python -I conformance/generators/generate.py. Never edit a vector by hand.",
@@ -435,7 +462,7 @@ FIXES = {
                 "crates/ffi/src/lib.rs.",
 }
 # In these groups a step uses what the steps before it built or installed.
-IN_ORDER = {"python", "js", "c", "dotnet", "website"}
+IN_ORDER = {"python", "js", "c", "dotnet", "go", "website"}
 DOCS = {"FUZZ": "fuzz/README.md", "LEAN": "formal/README.md", "EVID": "AGENTS.md#evidence-rules",
         "FLOW": "AGENTS.md#security-scores"}
 

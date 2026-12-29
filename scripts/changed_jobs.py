@@ -28,8 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # The packages' jobs. identical-output compares the transcript of each binding
 # that ran with the ones from rust and mcp, so it never runs without those two.
 COMPARE = "rust mcp identical-output"
-CORE = f"{COMPARE} cli msrv semver bench python js c dotnet fuzz coverage"
-VECTORS = f"{COMPARE} cli msrv python js c dotnet fuzz coverage verification"
+CORE = f"{COMPARE} cli msrv semver bench behaviour python js c dotnet go fuzz coverage"
+VECTORS = f"{COMPARE} cli msrv behaviour python js c dotnet go fuzz coverage verification"
 # Every job with a condition. `verification` is docs.yml's evidence and vector
 # checks; the others are jobs of ci.yml.
 ALL = f"{CORE} deny dbt verification"
@@ -49,24 +49,26 @@ RULES = [
     (r"\.github/(ISSUE_TEMPLATE|DISCUSSION_TEMPLATE)/.*|\.github/(CODEOWNERS|dependabot\.yml|scores\.json|zizmor\.yml)", ""),
     # A workflow tests its own changes; ci.yml matches no rule, so it runs everything.
     (r"\.github/workflows/docs\.yml", "verification"),
+    (r"\.github/workflows/go\.yml", "go"),  # ci.yml calls it
     (r"\.github/workflows/(?!ci\.yml).*", ""),
-    (r"\.github/requirements/(hypothesis|maturin|mypy|pandas|pandas-oldest)\.txt", "python"),
+    (r"\.github/requirements/(arrow|hypothesis|maturin|mypy|pandas|pandas-oldest)\.txt", "python"),
     (r"\.github/requirements/dbt\.txt|integrations/dbt/.*", "dbt"),
     (r"integrations/(duckdb|excel|powerbi)/.*|\.github/requirements/fiscalclock\.txt", ""),  # duckdb.yml and bi-trials.yml
     (r"\.cargo/mutants\.toml", ""),
     (r"\.gitignore", "rust"),  # cargo package reads it
     (r"deny\.toml", "deny"),
     # Scripts of other workflows, and those the consistency job always runs.
-    (r"scripts/(changelog|check|check_binding_types|check_headers|check_packages|check_scores|check_versions|flaky|pr|release_notes|same_files|smoke)\.(py|mjs)", ""),
+    (r"scripts/(changelog|check|check_binding_types|check_headers|check_packages|check_scores|check_unsafe|check_versions|flaky|pr|release_notes|same_files|smoke)\.(py|mjs)", ""),
     (r"scripts/(kani|lean)_controls\.py|bindings/python/tests/soak\.py|bindings/js/scripts/soak\.mjs", ""),
     (r"scripts/check_bench\.py", "bench"),
+    (r"scripts/behaviour\.py", "behaviour"),
     (r"scripts/check_definition_schema\.py", "verification"),
     (r"scripts/previous_vectors\.py", "rust"),
     # Vectors and examples.
     (r"conformance/(generators|schema)/.*", "verification"),
     (r"conformance/vectors/cited/(nrf-53-week-years|apple-10q-2023-12-30|vishay-10q-quarter-ends)\.json", f"{VECTORS} dbt"),
     (r"conformance/(vectors/.*|cases\.jsonl)", VECTORS),
-    (r"docs/examples/.*", "cli bench python js dbt verification"),
+    (r"docs/examples/.*", "cli bench behaviour python js dbt verification"),
     (r"(.*/)?definition-v1\.schema\.json", "rust python js verification"),
     # Rust. The proofs compile only under Kani, but rustfmt reads them.
     (r"fuzz/.*", "fuzz"),
@@ -76,14 +78,17 @@ RULES = [
     (r"crates/core/.*", CORE),
     (r"crates/mcp/tests/conformance/.*", "python"),
     (r"crates/mcp/.*", f"{COMPARE} msrv python js fuzz"),
-    (r"crates/ffi/.*", f"{COMPARE} msrv c dotnet"),
+    (r"crates/ffi/.*", f"{COMPARE} msrv c dotnet go"),
     (r"crates/schema/.*", "rust"),
     (r"cli/tests/.*", "rust cli"),
     (r"cli/.*", "rust cli msrv fuzz"),
+    (r"bench/arrow\.py", "python"),
+    (r"bench/examples/.*", "rust behaviour"),
     (r"bench/.*", "rust bench"),
     (r"bindings/python/.*", f"{COMPARE} python"),
     (r"bindings/js/.*", f"{COMPARE} js"),
     (r"bindings/dotnet/.*", f"{COMPARE} dotnet"),
+    (r"bindings/go/.*", "go"),  # go.yml writes its own reference transcript
 ]
 
 
@@ -135,7 +140,9 @@ def self_test():
         (["crates/core/tests/conformance.rs"], CORE),
         (["bindings/python/tests/test_api.py"], f"{COMPARE} python"),
         (["bindings/dotnet/src/Native.cs"], f"{COMPARE} dotnet"),
-        (["crates/ffi/src/lib.rs"], f"{COMPARE} msrv c dotnet"),
+        (["bench/examples/behaviour.rs", "scripts/behaviour.py"], "rust behaviour"),
+        (["crates/ffi/src/lib.rs"], f"{COMPARE} msrv c dotnet go"),
+        (["bindings/go/types.go"], "go"),
         (["integrations/duckdb/Cargo.toml", "integrations/excel/functions.js"], ""),
         (["integrations/dbt/macros/dimension.sql"], "dbt"),
         (["conformance/vectors/oracle/x.json"], VECTORS),
@@ -156,6 +163,11 @@ def self_test():
         (["crates/core/src/date.rs"], {"kani", "lean", "mutants"}),
         (["crates/core/src/timeline/proofs.rs"], {"kani"}),  # mutants.yml leaves proofs out with "!"
         (["bindings/js/scripts/a/b.mjs"], {"release"}),
+        # A file in the Go package starts the release dry run; its tests are not in the package.
+        (["bindings/go/types.go"], {"release"}),
+        (["bindings/go/package.sh"], {"release"}),
+        (["bindings/go/internal/core/doc.go"], {"release"}),
+        (["bindings/go/calendar_test.go", "bindings/go/typecheck/wrong.go"], set()),
     ]:
         assert workflows_for(files) & known == want, (files, workflows_for(files))
     # A job added to ci.yml with a condition needs a place in ALL, and every job a place in ci-passed.

@@ -1,0 +1,1 @@
+- The documentation site runs its examples and playground against the stable 0.6.0 packages. The README, install guide, security policy, CLI guide, warehouse and notebook guide and coding agent guide describe 0.6.0.

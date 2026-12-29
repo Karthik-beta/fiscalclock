@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -52,10 +53,14 @@ STEPS = {
     "deny": {"Dependencies meet deny.toml": "deny"},
     "bench": {"The comparison passes and fails on recorded timings": "bench_compare",
               "Benchmarks, compared with the base, in the job summary": "bench"},
+    "behaviour": {"The comparison works on made-up answers": "behaviour_self_test",
+                  "Answers, compared with the base, in the job summary": "behaviour"},
     "python": {"Build and install the wheel": "py_wheel", "Tests": "py_tests",
                "Consumer-side type check of the installed package": "py_typecheck",
                "pandas accessor tests and type check": "py_pandas_tests",
-               "pandas accessor tests with the oldest pandas the extra allows": "py_pandas_tests"},
+               "pandas accessor tests with the oldest pandas the extra allows": "py_pandas_tests",
+               "Arrow bulk path tests": "py_arrow_tests",
+               "Arrow bulk path type check and benchmark, written to the job summary": "py_typecheck_arrow"},
     "js": {"Build": "js_build", "Tests": "js_tests",
            "Consumer-side type check under nodenext, bundler and node10": "js_typecheck"},
     "c": {"NULL, invalid UTF-8, panics and shared handles at the boundary": "c_test", "Build the libraries": "c_build",
@@ -65,9 +70,14 @@ STEPS = {
                "Tests, and the conformance cases replay": "dotnet_tests",
                "The same tests on the packed NuGet package": "dotnet_package_tests"},
     "fuzz": {"Formatting and Clippy": "fuzz_clippy"},
+    # The jobs of go.yml, which ci.yml calls as "go / core" and "go / test (...)".
+    "core": {"The package's levels, error codes and columns equal the core's": "py_binding_types",
+             "Build the module": "go_module", "Translate it to Go": "go_core"},
+    "test": {"Vet": "go_vet", "Tests, and the conformance cases replay": "go_test"},
     "consistency": {"Every package has the same version": "versions", "Every package README is present": "package_readmes",
                     "Every changelog fragment is well formed": "changelog",
                     "Every source file has a copyright line and an SPDX licence identifier": "headers",
+                    "Only the C library uses unsafe code": "unsafe",
                     "Binding types match the core and the error catalogue in the spec": "py_binding_types"},
     "docs": {"Run DavidAnson/markdownlint-cli2-action": "markdownlint", "Run streetsidesoftware/cspell-action": "cspell",
              "yamllint": "yamllint", "Issue forms match GitHub's schema": "schema_issue_forms",
@@ -319,6 +329,16 @@ def build_report(runs, base, head, number):
     return {**check.report(base, failures, head), "overlaps": overlaps(number) if number else []}
 
 
+def behaviour(runs):
+    """What the behaviour job of these runs found (scripts/behaviour.py), or None if it did not run."""
+    for run in runs:
+        with tempfile.TemporaryDirectory() as folder:
+            got = gh("run", "download", str(run["id"]), "--repo", REPO, "--name", "behaviour", "--dir", folder, ok=False)
+            if got is not None:
+                return json.loads((Path(folder) / "behaviour.json").read_text(encoding="utf-8"))
+    return None
+
+
 def text(report):
     """The report as Markdown, for the job summary and the terminal."""
     lines = [f"head: `{report['head']}`", f"behind main: {report['behind_main']}",
@@ -326,7 +346,10 @@ def text(report):
              "overlaps: " + ("; ".join(f"#{one['pr']} ({', '.join(one['files'])})" for one in report["overlaps"]) or "none"),
              f"failures: {len(report['failures'])}",
              *(f"{one['workflow']}: {one['state']}" for one in report.get("waiting", ()))]
-    out = "\n".join(f"- {line}" for line in lines) + "\n"
+    found = report.get("behaviour")
+    if found:
+        lines += [f"behaviour: {found['headline']}", *(f"  - {one['calendar']}, {one['when']}: {one['change']}" for one in found.get("examples", ()))]
+    out = "\n".join(line if line.startswith("  - ") else f"- {line}" for line in lines) + "\n"
     for one in report["failures"]:
         out += f"\n### {one['code']} {one['job']}: {one['step'] or 'the whole job'}\n\n"
         for key in ("kind", "where", "theorem", "goal", "differs", "reproduce", "fix", "docs"):
@@ -368,6 +391,7 @@ def explain(number, as_json):
     runs = latest_runs(head)
     report = build_report([run for run in runs if run["conclusion"] not in ("success", "skipped", "cancelled")], base, head, number)
     report["waiting"] = [{"workflow": run["name"], "state": state} for run in runs if (state := unfinished(run))]
+    report["behaviour"] = behaviour([run for run in runs if run["name"] == "ci"])
     print(json.dumps(report, indent=2) if as_json else text(report))
 
 
@@ -377,6 +401,7 @@ def ci_report():
     match = re.fullmatch(r"refs/pull/(\d+)/merge", os.environ["GITHUB_REF"])
     number = int(match[1]) if match else None
     report = build_report([run], fetch(number), run["head_sha"], number)
+    report["behaviour"] = behaviour([run])
     Path("report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
         summary.write(text(report))
@@ -570,6 +595,11 @@ def self_test():
     rebuild, = failures_of(job("build / wheels (linux, x)", step("The rebuilt wheels are identical, byte for byte", 5, 6)), log, repository)
     assert (rebuild["code"], rebuild["differs"]) == ("CI-004", "fiscalclock/_core.pyd"), rebuild
     assert rebuild["reproduce"] == 'python -I scripts/same_files.py "a.whl" $TWO $HOME', rebuild
+    # build.yml's go job has no step in check.py; go.yml's jobs do.
+    packaged, = failures_of(job("build / go", step("A rebuild from an empty target folder gives an identical package", 5, 6)), log, repository)
+    assert (packaged["code"], packaged["differs"]) == ("CI-004", "fiscalclock/_core.pyd"), packaged
+    replay, = failures_of(job("go / test (ubuntu-24.04, 1.27)", step("Tests, and the conformance cases replay", 5, 6)), log, repository)
+    assert (replay["code"], replay["reproduce"]) == ("GO-004", "python -I scripts/check.py go"), replay
     setup, = failures_of(job("rust", step("Install Rust", 8, 9)), log, repository)
     assert (setup["code"], setup["kind"]) == ("CI-002", "infrastructure"), setup
     cut, = failures_of(job("fuzz", conclusion="cancelled"), log, repository)
@@ -642,6 +672,9 @@ def self_test():
         assert unfinished({"status": "completed", "conclusion": "failure"}) is None
         empty = {"head": "x", "behind_main": 0, "conflicts": [], "overlaps": [], "failures": []}
         assert "- ci: waiting to start" in text({**empty, "waiting": [{"workflow": "ci", "state": "waiting to start"}]})
+        shown = text({**empty, "behaviour": {"headline": "7 of 9 answers changed", "examples": [
+            {"calendar": "x.json", "when": "2028-01-30", "change": "week 52 became week 53"}]}})
+        assert "- behaviour: 7 of 9 answers changed\n  - x.json, 2028-01-30: week 52 became week 53\n" in shown, shown
         files = {1: ["a", "b"], 2: ["b", "c"], 3: ["d"]}
         state["graphql"] = {"data": {"repository": {"pullRequests": {"nodes": [
             {"number": n, "files": {"nodes": [{"path": p} for p in paths]}} for n, paths in files.items()]}}}}

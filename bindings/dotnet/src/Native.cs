@@ -17,39 +17,40 @@ internal sealed class CalendarHandle() : SafeHandleZeroOrMinusOneIsInvalid(ownsH
 }
 
 /// <summary>The C ABI in crates/ffi/include/fiscalclock.h: strings in, the core's JSON out.</summary>
-internal static partial class Native
+// DllImport, not LibraryImport: that generates unsafe C# code.
+internal static class Native
 {
     private const string Library = "fiscalclock_native";
     private const uint AbiMajor = 1;
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    [LibraryImport(Library)]
-    private static partial uint fiscalclock_abi_version();
+    [DllImport(Library)]
+    private static extern uint fiscalclock_abi_version();
 
-    [LibraryImport(Library)]
-    private static partial nint fiscalclock_version();
+    [DllImport(Library)]
+    private static extern nint fiscalclock_version();
 
-    [LibraryImport(Library)]
-    private static partial nint fiscalclock_validate(byte[]? definition);
+    [DllImport(Library)]
+    private static extern nint fiscalclock_validate(byte[]? definition);
 
-    [LibraryImport(Library)]
-    private static partial CalendarHandle fiscalclock_calendar_new(byte[]? definition, out nint errors);
+    [DllImport(Library)]
+    private static extern CalendarHandle fiscalclock_calendar_new(byte[]? definition, out nint errors);
 
-    [LibraryImport(Library)]
-    private static partial nint fiscalclock_calendar_call(CalendarHandle calendar, byte[]? op, byte[]? args);
+    [DllImport(Library)]
+    private static extern nint fiscalclock_calendar_call(CalendarHandle calendar, byte[]? op, byte[]? args);
 
-    [LibraryImport(Library)]
-    private static partial nint fiscalclock_call(byte[]? definition, byte[]? op, byte[]? args);
+    [DllImport(Library)]
+    private static extern nint fiscalclock_call(byte[]? definition, byte[]? op, byte[]? args);
 
-    [LibraryImport(Library)]
-    private static partial nint fiscalclock_infer(byte[]? args);
+    [DllImport(Library)]
+    private static extern nint fiscalclock_infer(byte[]? args);
 
-    [LibraryImport(Library)]
-    internal static partial void fiscalclock_calendar_free(nint calendar);
+    [DllImport(Library)]
+    internal static extern void fiscalclock_calendar_free(nint calendar);
 
-    [LibraryImport(Library)]
-    private static partial void fiscalclock_string_free(nint text);
+    [DllImport(Library)]
+    private static extern void fiscalclock_string_free(nint text);
 
     internal static string Version()
     {
