@@ -59,6 +59,7 @@ assert cal.parse("Q4 FY2023") == here.quarter
 | Member | Returns |
 | --- | --- |
 | `locate(date)` | The `Location` of `date`: its year, quarter, period and week. |
+| `locate_arrow(dates)` | A table: `locate` for every date of a Polars or pyarrow column (see [Columns of dates](#columns-of-dates)). |
 | `period(level, year, index=None)` | The `Period` with those coordinates. Omit `index` for a year. |
 | `shift(period, n)` | The `Period` `n` steps away at the same level. |
 | `parent(period)` | The enclosing `Period` one level up. |
@@ -106,6 +107,51 @@ print(call_json(json.dumps(definition), "format", args))
 # {"label":"Q4 FY2023","scheme":"fy"}
 # {"label":"Q4 FY2023","scheme":"fy"}
 ```
+
+## Columns of dates
+
+`locate_arrow` locates a whole column in one call. It takes a Polars `Series` and returns a Polars `DataFrame`, or takes a pyarrow `Array` or `ChunkedArray` of type date32 and returns a pyarrow `Table`. Neither library is a dependency of this package. Convert a column of another library first: `polars.Series(column)` and `pyarrow.chunked_array(column)` read any object with the [Arrow PyCapsule Interface](https://arrow.apache.org/docs/format/CDataInterface/PyCapsuleInterface.html).
+
+```python
+import polars as pl
+
+sold_on = pl.Series("sold_on", [dt.date(2023, 1, 29), None, dt.date(2024, 2, 3)])
+rows = pl.DataFrame(cal.locate_arrow(sold_on))
+assert rows["week"].to_list() == [1, None, 53]
+```
+
+The rows are in the order of the dates, and a null date gives a row of nulls. The columns are the fields of `Location`:
+
+| Columns | Type |
+| --- | --- |
+| `date` | date32 |
+| `fiscal_year`, `quarter`, `period`, `week` | int32 |
+| `day_of_year`, `day_of_quarter`, `day_of_period`, `day_of_week` | int32 |
+| `<level>_start`, `<level>_end_exclusive`, `<level>_last_day` for each level | date32 |
+| `year_has_extra_week`, `quarter_has_extra_week`, `period_has_extra_week`, `week_is_extra_week` | bool |
+| `days_in_year`, `days_in_quarter`, `days_in_period`, `days_in_week` | int32 |
+| `year_weeks`, `quarter_weeks`, `period_weeks`, `week_weeks` | int32, null where `Period.weeks` is `None` |
+
+A timestamp column raises `TIMESTAMP_REJECTED`, and any other type `INVALID_ARGUMENT`, both at `dates`. Convert the column to the dates you mean first. The first date outside the calendar's supported range raises `OUT_OF_RANGE` at `dates[i]`, where `i` is its row, counted from 0 across all chunks. There are no label columns: join the rows of `dimension` on the date for those.
+
+One call takes at most 10,000,000 rows, because the whole result, about 120 bytes per row, is in memory at once, and pyarrow can need more than twice that while a chunk is converted. A longer column raises `INVALID_ARGUMENT` at `dates`: locate it in slices.
+
+### Polars
+
+`pip install "fiscalclock[polars]"` adds a `fiscalclock` namespace to Polars Series and expressions. It is registered when you import `fiscalclock.polars`; `import fiscalclock` alone never imports Polars. It needs Python 3.11 or later, as Polars 2.2 does. The calendar is passed on each use:
+
+```python
+import fiscalclock.polars
+
+rows = sold_on.fiscalclock.locate(cal)
+
+sales = pl.LazyFrame({"sold_on": sold_on})
+at = pl.col("sold_on").fiscalclock.locate(cal)
+weeks = sales.with_columns(at.struct.field("fiscal_year", "week")).collect()
+assert weeks["week"].to_list() == [1, None, 53]
+```
+
+On a Series, `locate` gives the table above as a DataFrame. On an expression it gives one struct column with the same fields, in eager and lazy frames. Polars may pass a lazy column in parts, and then `i` in `dates[i]` counts from the start of the part. Type checkers cannot see the namespace, so typed code can write `fiscalclock.polars.FiscalExpr(pl.col("sold_on")).locate(cal)`, and `FiscalSeries` for a Series.
 
 ## pandas
 

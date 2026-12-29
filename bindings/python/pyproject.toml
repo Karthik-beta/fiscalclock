@@ -33,6 +33,7 @@ classifiers = [
 
 [project.optional-dependencies]
 pandas = ["pandas>=2.2"]
+polars = ["polars>=2.2"]
 
 [project.scripts]
 fiscalclock-mcp = "fiscalclock._mcp:main"

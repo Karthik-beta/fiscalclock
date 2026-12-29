@@ -253,6 +253,10 @@ GROUPS = {
                                  "-p", "test_pandas.py"]),
         Step("py_typecheck_pandas", [VENV_PYTHON, "-m", "mypy", "--strict",
                                      "bindings/python/typecheck/usage_pandas.py"]),
+        Step("py_arrow", [VENV_PYTHON, "-m", "pip", "install", "--require-hashes", "-r", ".github/requirements/arrow.txt"]),
+        Step("py_arrow_tests", [VENV_PYTHON, "-m", "unittest", "discover", "-s", "bindings/python/tests/arrow"]),
+        Step("py_typecheck_arrow", [VENV_PYTHON, "-m", "mypy", "--strict", "bindings/python/typecheck/usage_arrow.py"]),
+        Step("py_arrow_bench", [VENV_PYTHON, "-I", "bench/arrow.py"]),
     ],
     "js": [
         Step("wasm_bindgen_version", functools.partial(cargo_tool_version, tool="wasm-bindgen", crate="wasm-bindgen-cli",
@@ -407,7 +411,8 @@ CODES = {
     "CLI": "cli_test cli_package cli_load",
     "MCP": "mcp_test mcp_schemas",
     "PY": "py_venv py_maturin py_wheel py_install py_hypothesis py_tests py_binding_types py_mypy py_typecheck "
-          "py_typecheck_310 py_pandas py_pandas_tests py_typecheck_pandas",
+          "py_typecheck_310 py_pandas py_pandas_tests py_typecheck_pandas py_arrow py_arrow_tests py_typecheck_arrow "
+          "py_arrow_bench",
     "JS": "wasm_bindgen_version js_install js_build js_tests js_typecheck",
     "C": "c_test c_build c_suite cbindgen_version c_header",
     "NET": "dotnet_native dotnet_restore dotnet_tests dotnet_pack dotnet_package_tests",
@@ -427,7 +432,7 @@ CODES = {
 CODE_OF = {name: f"{prefix}-{number:03}" for prefix, names in CODES.items() for number, name in enumerate(names.split(), 1)}
 RULE_PREFIXES = {"EVID", "DOCS", "LINK", "FLOW"}
 RULES = {"fmt", "clippy", "doc", "package", "deny", "behaviour", "cli_package", "py_binding_types", "py_typecheck", "py_typecheck_310",
-         "py_typecheck_pandas", "js_typecheck", "c_header", "site_check", "site_links", "fuzz_fmt", "fuzz_clippy"}
+         "py_typecheck_pandas", "py_typecheck_arrow", "js_typecheck", "c_header", "site_check", "site_links", "fuzz_fmt", "fuzz_clippy"}
 FIXES = {
     "fmt": "Run cargo fmt --all.",
     "fuzz_fmt": f"Run cargo {FUZZ_NIGHTLY} fmt in fuzz/.",

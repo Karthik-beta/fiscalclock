@@ -1,0 +1,1 @@
+- Python: `import fiscalclock.polars` adds a `fiscalclock` namespace to Polars Series and expressions, whose `locate(calendar)` gives the fiscal columns of each date in eager and lazy frames. Polars is optional (`pip install "fiscalclock[polars]"`) and `import fiscalclock` does not import it ([ADR-0057](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0057-arrow-bulk-path)).

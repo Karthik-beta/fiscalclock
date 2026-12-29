@@ -154,6 +154,10 @@ python -m mypy --strict --python-version 3.10 bindings/python/typecheck/usage.py
 python -m pip install --require-hashes -r .github/requirements/pandas.txt
 python -m unittest discover -s bindings/python/tests -p test_pandas.py
 python -m mypy --strict bindings/python/typecheck/usage_pandas.py
+python -m pip install --require-hashes -r .github/requirements/arrow.txt
+python -m unittest discover -s bindings/python/tests/arrow
+python -m mypy --strict bindings/python/typecheck/usage_arrow.py
+python -I bench/arrow.py
 ```
 
 Command-line interface (the load check needs [uv](https://docs.astral.sh/uv/)):
