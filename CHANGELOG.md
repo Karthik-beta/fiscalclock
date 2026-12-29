@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.7.0-rc.1] - 2026-12-29
+## [0.7.0] - 2026-12-30
+
+This release adds a Go package, and locates whole Polars and pyarrow columns in one call from Python.
 
 ### Added
 
@@ -14,10 +16,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A Go package that runs the core without cgo, translated to Go through WebAssembly. Install it with `go get github.com/Karthik-beta/fiscalclock-go`; [that repository](https://github.com/Karthik-beta/fiscalclock-go) holds the released copies. CI replays every conformance case through it on Linux, macOS and Windows and compares the output with Rust's byte for byte. Each release attaches its files as `fiscalclock-go-<version>.tar.gz`, with a CycloneDX SBOM, `fiscalclock-go-<version>.cdx.json`.
 - Python: `import fiscalclock.polars` adds a `fiscalclock` namespace to Polars Series and expressions, whose `locate(calendar)` gives the fiscal columns of each date in eager and lazy frames. Polars is optional (`pip install "fiscalclock[polars]"`) and `import fiscalclock` does not import it ([ADR-0057](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0057-arrow-bulk-path)).
 - The website guide to warehouses and Power BI links to the example that sets up a date table in Power BI Desktop, with its column types, sort order and hierarchy.
-
-### Changed
-
-- The documentation site runs its examples and playground against the stable 0.6.0 packages. The README, install guide, security policy, CLI guide, warehouse and notebook guide and coding agent guide describe 0.6.0.
 
 ## [0.6.0] - 2026-12-28
 
@@ -184,8 +182,8 @@ This release adds an MCP server, `describe` and `infer`, a C ABI, and a compatib
 - Python package `fiscalclock` (CPython 3.10 and later, and free-threaded CPython 3.14) and npm package `fiscalclock` (Node.js 22 and later, and browsers), both returning the Rust core's JSON byte for byte.
 - Conformance vectors from independent generators and cited sources, shared by all three packages.
 
-[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.7.0-rc.1...HEAD
-[0.7.0-rc.1]: https://github.com/Karthik-beta/fiscalclock/compare/v0.6.0...v0.7.0-rc.1
+[Unreleased]: https://github.com/Karthik-beta/fiscalclock/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Karthik-beta/fiscalclock/compare/v0.3.0...v0.4.0
