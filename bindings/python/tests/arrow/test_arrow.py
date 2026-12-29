@@ -8,6 +8,7 @@ own folder, which the discovery of ``bindings/python/tests`` does not enter.
 
 import datetime as dt
 import gc
+import importlib.util
 import itertools
 import json
 import os
@@ -268,6 +269,20 @@ class Memory(unittest.TestCase):
         for _ in range(40):
             use()
         self.assertLess(resident() - before, 100_000_000)
+
+
+class TestSoakCases(unittest.TestCase):
+    """``soak.py`` runs weekly and on a release candidate; this finds a missing case on the pull request."""
+
+    def test_every_public_operation_has_soak_cases_that_do_what_they_say(self):
+        spec = importlib.util.spec_from_file_location("soak", ROOT / "bindings" / "python" / "tests" / "soak.py")
+        soak = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(soak)
+        cases, _ = soak.build_cases()
+        soak.check_complete(cases)
+        for name, (good, bad) in cases.items():
+            with self.subTest(name):
+                self.assertEqual([soak.failed(call) for call in good + bad], [False] * len(good) + [True] * len(bad))
 
 
 if __name__ == "__main__":

@@ -9,6 +9,8 @@
 //
 //   node --expose-gc scripts/soak.mjs [--calls=N] [--group=NAME]
 //
+// --check only checks that every operation has a case; `npm test` runs that.
+//
 // What each measure can and cannot catch:
 //   wasm  memory.buffer.byteLength, the WebAssembly linear memory. It holds all
 //         Rust allocations and never shrinks; it grows in 64 KiB pages, so a
@@ -198,6 +200,7 @@ const { values } = parseArgs({
     warmup: { type: "string", default: "10000" },
     group: { type: "string" },
     only: { type: "string" },
+    check: { type: "boolean" },
   },
 });
 const calls = Number(values.calls);
@@ -206,7 +209,9 @@ assert.ok(Number.isInteger(calls) && calls > 1 && Number.isInteger(warmup) && wa
 assert.equal(typeof globalThis.gc, "function", "run with node --expose-gc");
 const cases = buildCases();
 
-if (values.only) {
+if (values.check) {
+  checkComplete(cases);
+} else if (values.only) {
   const [good, bad] = cases[values.only];
   for (const thunk of good) assert.ok(!failed(thunk), `${values.only}: a call meant to succeed failed`);
   for (const thunk of bad) assert.ok(failed(thunk), `${values.only}: a call meant to fail succeeded`);

@@ -48,6 +48,7 @@ jobs:
           python -m pip install --require-hashes -r .github/requirements/maturin.txt
           maturin build --release --locked --out wheels --manifest-path bindings/python/Cargo.toml --interpreter python
           python -m pip install --no-index wheels/*.whl
+          python -m pip install --require-hashes -r .github/requirements/arrow.txt
       - name: Soak
         run: python bindings/python/tests/soak.py --calls "$CALLS" --group ${{ matrix.group }} | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
