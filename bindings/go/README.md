@@ -8,7 +8,13 @@ All computation happens in the fiscalclock Rust core, compiled to WebAssembly an
 
 ## Install
 
-The package is not published yet, so `go get` does not work yet. To try it, you need Rust 1.85 or later with the `wasm32-unknown-unknown` target, and Go 1.26 or later. From a clone of the repository:
+```sh
+go get github.com/Karthik-beta/fiscalclock-go
+```
+
+It needs Go 1.26 or later. [`fiscalclock-go`](https://github.com/Karthik-beta/fiscalclock-go) holds the released copies; the code is developed in [`bindings/go`](https://github.com/Karthik-beta/fiscalclock/tree/main/bindings/go) of the main repository.
+
+To build it from a clone of the main repository, you also need Rust 1.85 or later with the `wasm32-unknown-unknown` target:
 
 ```sh
 cargo build --release --locked -p fiscalclock-ffi --target wasm32-unknown-unknown
@@ -17,7 +23,7 @@ go run github.com/ncruces/wasm2go@v0.5.0 -pkg core -o internal/core/core.go ../.
 go test -short .
 ```
 
-To use it from another module, add `replace github.com/Karthik-beta/fiscalclock-go => <path to bindings/go>` to that module's `go.mod`.
+To use that build from another module, add `replace github.com/Karthik-beta/fiscalclock-go => <path to bindings/go>` to that module's `go.mod`.
 
 CI tests it on Linux x86_64 and arm64, macOS arm64 and Windows x86_64.
 

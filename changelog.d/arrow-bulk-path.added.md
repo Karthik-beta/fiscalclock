@@ -1,1 +1,0 @@
-- Python: `FiscalCalendar.locate_arrow` locates every date of a Polars `Series` or a pyarrow `Array` or `ChunkedArray` in one call, and returns the fields of `Location` as a table of the same library. One call takes at most 10,000,000 rows. Neither library is a dependency ([ADR-0057](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0057-arrow-bulk-path)).

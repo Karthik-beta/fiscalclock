@@ -90,11 +90,9 @@ The first release after the setup creates the package. To publish an earlier ver
 
 ### Publish the Go package
 
-Go has no registry to upload to: `go get` reads a tagged commit. The second repository, `fiscalclock-go`, holds only released copies ([ADR-0059](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0059-go-package)). As of 29 Dec 2026 it does not exist.
+Go has no registry to upload to: `go get` reads a tagged commit. The second repository, [`fiscalclock-go`](https://github.com/Karthik-beta/fiscalclock-go), holds only released copies ([ADR-0059](https://github.com/Karthik-beta/fiscalclock/wiki/ADR-0059-go-package)).
 
-1. **Before the tag.** The package's README is part of the attested file, so the release pull request replaces "The package is not published yet" in [`bindings/go/README.md`](bindings/go/README.md) with the `go get` command.
-2. **After the GitHub release exists.** In `fiscalclock-go`, open **Actions**, **publish**, **Run workflow**, enter the version without the `v`, and approve the job. It downloads `fiscalclock-go-<version>.tar.gz` from the release, checks its attestation, tests it, commits it and pushes the tag `v<version>`.
-3. **Check it** from an empty folder: `go mod init example.com/check`, then `go get github.com/Karthik-beta/fiscalclock-go@v<version>`.
+After the GitHub release exists, in `fiscalclock-go`, open **Actions**, **publish**, **Run workflow**, enter the version without the `v`, and approve the job. It downloads `fiscalclock-go-<version>.tar.gz` from the release, checks its attestation, tests it, commits it and pushes the tag `v<version>`. Its last job installs that version with `go get` in a new module and runs the package's example.
 
 Never move or delete a tag there: Go's checksum database keeps the first content that it saw for a version ([Go Modules Reference](https://go.dev/ref/mod#checksum-database)). Fix a faulty version with a new one.
 
