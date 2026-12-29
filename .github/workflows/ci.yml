@@ -835,7 +835,7 @@ jobs:
           persist-credentials: false
       - name: Licence copies in the packages match the repository's
         run: |
-          for pkg in crates/core bindings/python bindings/js cli; do
+          for pkg in crates/core bindings/python bindings/js bindings/go cli; do
             cmp LICENSE-MIT "$pkg/LICENSE-MIT"
             cmp LICENSE-APACHE "$pkg/LICENSE-APACHE"
           done
@@ -878,6 +878,12 @@ jobs:
       - name: The package builds, and its table equals dimension
         run: python -I integrations/dbt/integration_tests/check.py
 
+  # The Go package: go.yml builds, tests and replays it.
+  go:
+    needs: [changes, consistency]
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'go')
+    uses: $/.github/workflows/go.yml
+
   # One stable name for a ruleset to require. A skipped job counts as passing
   # for a required check, so requiring identical-output alone would let a
   # failed python or js job through. A skipped job passes here only when the
@@ -885,7 +891,7 @@ jobs:
   # before it failed does not.
   ci-passed:
     if: always()
-    needs: [changes, rust, cli, mcp, msrv, semver, deny, bench, behaviour, python, js, c, dotnet, identical-output, fuzz, coverage, consistency, dbt]
+    needs: [changes, rust, cli, mcp, msrv, semver, deny, bench, behaviour, python, js, c, dotnet, identical-output, fuzz, coverage, consistency, dbt, go]
     runs-on: ubuntu-24.04
     outputs:
       bad: ${{ steps.verdict.outputs.bad }}

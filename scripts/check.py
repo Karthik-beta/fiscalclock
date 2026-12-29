@@ -8,8 +8,8 @@ last 20 lines of a failing log are printed. The python group builds the wheel in
 its own virtual environment at target/check/venv, with the maturin version that
 .github/workflows/ci.yml pins. Lint commands take their file lists from
 git ls-files, so untracked copies are never linted. The transcripts group
-compares the files the rust, mcp, python, js, c and dotnet groups write in the same
-run, so name those groups too.
+compares the files the rust, mcp, python, js, c, dotnet and go groups write in the
+same run, so name those groups too.
 
 ``--changed`` runs only what the files changed since origin/main can affect, by
 the rules of changed_jobs.py, which CI uses too. It runs the light commands and
@@ -69,6 +69,7 @@ HINTS = {
     "cspell": "npm install --global cspell",
     "lychee": "cargo install lychee --locked",
     "dotnet": "install the .NET 10 SDK",
+    "go": "install Go 1.26 or later",
     "lake": "Lean is not installed, so no proof was checked. Install elan (https://github.com/leanprover/elan), "
             "which fetches the version in formal/lean-toolchain, or leave the proofs to CI",
 }
@@ -81,6 +82,7 @@ def pinned(path, pattern):
     return match.group(1)
 
 
+WASM2GO = pinned(".github/workflows/go.yml", r'WASM2GO_VERSION: "([^"]+)"')
 CBINDGEN = pinned(".github/workflows/ci.yml", r'CBINDGEN_VERSION: "([^"]+)"')
 WASM_BINDGEN = pinned("Cargo.lock", r'name = "wasm-bindgen"\nversion = "([^"]+)"')
 MSRV = pinned("crates/core/Cargo.toml", r'^rust-version = "([^"]+)"')
@@ -288,6 +290,16 @@ GROUPS = {
         Step("dotnet_package_tests", ["dotnet", "run", "--project", "tests", "--configuration", "Release"],
              cwd="bindings/dotnet", env={"FromPackage": "true"}, clean=ROOT / "bindings/dotnet/tests/obj"),
     ],
+    "go": [
+        Step("go_module", ["cargo", "build", "--release", "-p", "fiscalclock-ffi", "--locked",
+                           "--target", "wasm32-unknown-unknown"]),
+        Step("go_core", ["go", "run", f"github.com/ncruces/wasm2go@v{WASM2GO}", "-pkg", "core",
+                         "-o", "internal/core/core.go",
+                         Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
+                         / "wasm32-unknown-unknown" / "release" / "fiscalclock.wasm"], cwd="bindings/go", gate=True),
+        Step("go_vet", ["go", "vet", "."], cwd="bindings/go"),
+        Step("go_test", ["go", "test", "."], cwd="bindings/go"),
+    ],
     "transcripts": [
         Step("transcript_python", functools.partial(transcripts_match, language="python"),
              "target/transcripts/rust.txt equals target/transcripts/python.txt"),
@@ -297,6 +309,8 @@ GROUPS = {
              "target/transcripts/rust.txt equals target/transcripts/c.txt"),
         Step("transcript_dotnet", functools.partial(transcripts_match, language="dotnet"),
              "target/transcripts/rust.txt equals target/transcripts/dotnet.txt"),
+        Step("transcript_go", functools.partial(transcripts_match, language="go"),
+             "target/transcripts/rust.txt equals target/transcripts/go.txt"),
         Step("transcript_mcp_python", functools.partial(transcripts_match, language="python", prefix="mcp-"),
              "target/transcripts/mcp-rust.txt equals target/transcripts/mcp-python.txt"),
         Step("transcript_mcp_js", functools.partial(transcripts_match, language="js", prefix="mcp-"),
@@ -416,7 +430,9 @@ CODES = {
     "JS": "wasm_bindgen_version js_install js_build js_tests js_typecheck",
     "C": "c_test c_build c_suite cbindgen_version c_header",
     "NET": "dotnet_native dotnet_restore dotnet_tests dotnet_pack dotnet_package_tests",
-    "SAME": "transcript_python transcript_js transcript_c transcript_dotnet transcript_mcp_python transcript_mcp_js",
+    "GO": "go_module go_core go_vet go_test",
+    "SAME": "transcript_python transcript_js transcript_c transcript_dotnet transcript_mcp_python transcript_mcp_js "
+            "transcript_go",
     "EVID": "verify_claims generators pandas_vectors vectors_schema quotes render_evidence versions package_readmes "
             "changelog headers unsafe",
     "SITE": "node_version site_install site_build site_check site_tests site_examples site_links",
@@ -431,7 +447,7 @@ CODES = {
 }
 CODE_OF = {name: f"{prefix}-{number:03}" for prefix, names in CODES.items() for number, name in enumerate(names.split(), 1)}
 RULE_PREFIXES = {"EVID", "DOCS", "LINK", "FLOW"}
-RULES = {"fmt", "clippy", "doc", "package", "deny", "behaviour", "cli_package", "py_binding_types", "py_typecheck", "py_typecheck_310",
+RULES = {"fmt", "clippy", "go_vet", "doc", "package", "deny", "behaviour", "cli_package", "py_binding_types", "py_typecheck", "py_typecheck_310",
          "py_typecheck_pandas", "py_typecheck_arrow", "js_typecheck", "c_header", "site_check", "site_links", "fuzz_fmt", "fuzz_clippy"}
 FIXES = {
     "fmt": "Run cargo fmt --all.",
@@ -446,7 +462,7 @@ FIXES = {
                 "crates/ffi/src/lib.rs.",
 }
 # In these groups a step uses what the steps before it built or installed.
-IN_ORDER = {"python", "js", "c", "dotnet", "website"}
+IN_ORDER = {"python", "js", "c", "dotnet", "go", "website"}
 DOCS = {"FUZZ": "fuzz/README.md", "LEAN": "formal/README.md", "EVID": "AGENTS.md#evidence-rules",
         "FLOW": "AGENTS.md#security-scores"}
 

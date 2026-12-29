@@ -306,8 +306,67 @@ jobs:
           path: nuget-dist/*.nupkg
           if-no-files-found: error
 
+  # The Go package (ADR-0059): the files that fiscalclock-go would
+  # publish. go.yml tests the package on every platform, in ci.
+  go:
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update --target wasm32-unknown-unknown
+          rustup default stable
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+      - name: Build and package
+        run: bash bindings/go/package.sh dist
+      - name: The package works on its own, without cgo
+        run: |
+          mkdir unpacked
+          tar -xzf dist/*.tar.gz -C unpacked
+          cd unpacked
+          go vet .
+          go test -v .
+        env:
+          CGO_ENABLED: "0"
+          GOFLAGS: -mod=readonly
+          GOTOOLCHAIN: local
+      # go.yml tests its own translation of the core. This replays every case on
+      # the one in the file that the release publishes.
+      - name: The packaged module replays every conformance case as Rust does
+        run: |
+          cargo test --release --locked -p fiscalclock --test conformance
+          # Two folders below the root, as the test expects of bindings/go.
+          cp -r unpacked bindings/packaged
+          cp bindings/go/calendar_test.go bindings/packaged/
+          (cd bindings/packaged && go test -run TestConformanceReplay -v .)
+          cmp target/transcripts/rust.txt target/transcripts/go.txt
+          rm -rf bindings/packaged
+        env:
+          CGO_ENABLED: "0"
+          GOFLAGS: -mod=readonly
+          GOTOOLCHAIN: local
+      - name: A rebuild from an empty target folder gives an identical package
+        run: |
+          rm -rf target
+          bash bindings/go/package.sh rebuild
+          python3 -I scripts/same_files.py dist/*.tar.gz rebuild/*.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
   # One CycloneDX SBOM per CLI binary and C package: the crates compiled into
-  # it on its platform.
+  # it on its platform. And one for the Go package: the crates compiled into the
+  # WebAssembly that package.sh translates to Go.
   sbom:
     needs: check
     runs-on: ubuntu-24.04
@@ -341,6 +400,9 @@ jobs:
           }
           sboms cli fiscalclock-cli x86_64-unknown-linux-musl aarch64-unknown-linux-musl aarch64-apple-darwin x86_64-pc-windows-msvc
           sboms crates/ffi fiscalclock-c x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu aarch64-apple-darwin x86_64-pc-windows-msvc
+          # The Go package is the same on every platform, so its SBOM names no target.
+          sboms crates/ffi fiscalclock-go wasm32-unknown-unknown
+          mv "$dist/fiscalclock-go-$version-wasm32-unknown-unknown.cdx.json" "$dist/fiscalclock-go-$version.cdx.json"
           ls "$dist"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -545,7 +607,7 @@ jobs:
           if-no-files-found: error
 
   smoke:
-    needs: [crate, wheels, sdist, npm, cli, c, nuget, sbom]
+    needs: [crate, wheels, sdist, npm, cli, c, go, nuget, sbom]
     strategy:
       fail-fast: false
       matrix:
@@ -588,7 +650,7 @@ jobs:
         if: matrix.os == 'ubuntu-24.04'
         run: |
           python -m pip install --require-hashes -r .github/requirements/maturin.txt
-          python -m pip wheel --no-build-isolation --no-deps -w from-sdist artefacts/fiscalclock-*.tar.gz
+          python -m pip wheel --no-build-isolation --no-deps -w from-sdist artefacts/fiscalclock-[0-9]*.tar.gz
           python -m pip install --force-reinstall from-sdist/*.whl
           python -I scripts/smoke.py
       - name: The musllinux wheel installs and works on Alpine Linux
