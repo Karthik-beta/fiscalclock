@@ -51,7 +51,7 @@ RULES = [
     (r"\.github/workflows/docs\.yml", "verification"),
     (r"\.github/workflows/go\.yml", "go"),  # ci.yml calls it
     (r"\.github/workflows/(?!ci\.yml).*", ""),
-    (r"\.github/requirements/(hypothesis|maturin|mypy|pandas|pandas-oldest)\.txt", "python"),
+    (r"\.github/requirements/(arrow|hypothesis|maturin|mypy|pandas|pandas-oldest)\.txt", "python"),
     (r"\.github/requirements/dbt\.txt|integrations/dbt/.*", "dbt"),
     (r"\.cargo/mutants\.toml", ""),
     (r"\.gitignore", "rust"),  # cargo package reads it
@@ -81,6 +81,7 @@ RULES = [
     (r"crates/schema/.*", "rust"),
     (r"cli/tests/.*", "rust cli"),
     (r"cli/.*", "rust cli msrv fuzz"),
+    (r"bench/arrow\.py", "python"),
     (r"bench/examples/.*", "rust behaviour"),
     (r"bench/.*", "rust bench"),
     (r"bindings/python/.*", f"{COMPARE} python"),

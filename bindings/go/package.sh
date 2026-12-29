@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: The fiscalclock contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Writes fiscalclock-go-<version>.tar.gz into the folder named by its argument:
-# the files that fiscalclock-go would publish (ADR-0059, proposed). build.yml
+# the files that fiscalclock-go publishes (ADR-0059). build.yml
 # runs it twice and compares the two files. Needs Rust with the
 # wasm32-unknown-unknown target, Go and GNU tar.
 set -euo pipefail

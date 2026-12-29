@@ -8,7 +8,7 @@ All computation happens in the fiscalclock Rust core, compiled to WebAssembly an
 
 ## Install
 
-The package is a proposal and is not published, so `go get` does not work yet. To try it, you need Rust 1.85 or later with the `wasm32-unknown-unknown` target, and Go 1.26 or later. From a clone of the repository:
+The package is not published yet, so `go get` does not work yet. To try it, you need Rust 1.85 or later with the `wasm32-unknown-unknown` target, and Go 1.26 or later. From a clone of the repository:
 
 ```sh
 cargo build --release --locked -p fiscalclock-ffi --target wasm32-unknown-unknown

@@ -306,7 +306,7 @@ jobs:
           path: nuget-dist/*.nupkg
           if-no-files-found: error
 
-  # The Go package (ADR-0059, proposed): the files that fiscalclock-go would
+  # The Go package (ADR-0059): the files that fiscalclock-go would
   # publish. go.yml tests the package on every platform, in ci.
   go:
     needs: check
@@ -498,6 +498,15 @@ jobs:
         run: |
           test "$(ls dist)" = "$(ls rebuild)"
           for f in dist/*.whl; do python -I scripts/same_files.py "$f" "rebuild/${f#dist/}"; done
+      # Without both builds, nothing shows what differs.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: not-identical-${{ matrix.name }}
+          path: |
+            dist/*.whl
+            rebuild/*.whl
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wheels-${{ matrix.name }}

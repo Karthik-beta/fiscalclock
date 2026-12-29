@@ -20,8 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LICENCES = {"LICENSE-APACHE", "LICENSE-MIT"}
 CRATE = {".cargo_vcs_info.json", "Cargo.lock", "Cargo.toml", "Cargo.toml.orig", "README.md", "src/", *LICENCES}
-PYTHON = {"__init__.py", "_fiscalclock.pyi", "_mcp.py", "compat/__init__.py", "compat/fiscalyear.py",
-          "definition-v1.schema.json", "pandas.py", "py.typed"}
+PYTHON = {"__init__.py", "_arrow.py", "_fiscalclock.pyi", "_mcp.py", "compat/__init__.py", "compat/fiscalyear.py",
+          "definition-v1.schema.json", "pandas.py", "polars.py", "py.typed"}
 # File name pattern, the README it carries, the file that holds it, and every file in the package.
 # A folder of source files counts as one entry, such as "src/". It may hold only the kinds of file in SOURCE,
 # and no tests.
@@ -49,7 +49,7 @@ PACKAGES = [
                                           "linux-x64/native/libfiscalclock_native.so",
                                           "osx-arm64/native/libfiscalclock_native.dylib",
                                           "win-x64/native/fiscalclock_native.dll"))}),
-    # ADR-0059 (proposed). core.go is the core translated to Go, with helper code from wasm2go.
+    # ADR-0059. core.go is the core translated to Go, with helper code from wasm2go.
     ("fiscalclock-go-[0-9]*.tar.gz", "bindings/go/README.md", "README.md", {
         "README.md", "go.mod", "calendar.go", "errors.go", "module.go", "types.go", "example_test.go", *LICENCES,
         *(f"internal/core/{name}" for name in ("doc.go", "core.go", "LICENSE-wasm2go"))}),
