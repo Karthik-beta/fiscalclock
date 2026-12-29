@@ -1,1 +1,11 @@
 # Words for cspell, in alphabetical order
+autobuild
+benchmem
+cgo
+GOARCH
+GOFLAGS
+gofmt
+goroutine
+Goroutines
+GOTOOLCHAIN
+ncruces
