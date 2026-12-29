@@ -1,0 +1,1 @@
+- The website guide to warehouses and Power BI links to the example that sets up a date table in Power BI Desktop, with its column types, sort order and hierarchy.
