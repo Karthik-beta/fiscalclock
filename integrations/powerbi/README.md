@@ -1,6 +1,6 @@
 # fiscalclock date table for Power BI (trial)
 
-A trial of 0.7: does an exported date table, with its sort order and hierarchy, load in Power BI Desktop? **Not yet answered: nobody has loaded it in Power BI Desktop.** CI checks the script against the export and parses it with Microsoft's TMDL library, which does not run the Power Query step.
+A trial of 0.7: does an exported date table, with its sort order and hierarchy, load in Power BI Desktop? **Yes**: every step of the [manual test](#manual-test) gave the expected result on 29 December 2026, in Power BI Desktop 2.161.851.0 with an export of `fiscalclock` 0.6.0. This is an example, not a supported product. CI checks the script against the export and parses it with Microsoft's TMDL library, which does not run the Power Query step.
 
 [`make_tmdl.py`](make_tmdl.py) writes one [TMDL view](https://learn.microsoft.com/en-us/power-bi/transform-model/desktop-tmdl-view) script from a CSV that fiscalclock exported. The script defines the table `FiscalDate`:
 

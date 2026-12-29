@@ -28,7 +28,12 @@ async function handle(request, response) {
     const file = path === "/icon.png" ? icon : join(root, path);
     if (path !== "/icon.png" && !file.startsWith(root.endsWith(sep) ? root : root + sep)) throw new Error("outside");
     const body = await readFile(file);
-    response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream", "Cache-Control": "no-store" });
+    response.writeHead(200, {
+      "Content-Type": types[extname(file)] ?? "application/octet-stream",
+      "Cache-Control": "no-store",
+      // Excel on the web reads functions.json from its own origin; without this it registers no function.
+      "Access-Control-Allow-Origin": "*",
+    });
     response.end(body);
   } catch {
     response.writeHead(404).end();
