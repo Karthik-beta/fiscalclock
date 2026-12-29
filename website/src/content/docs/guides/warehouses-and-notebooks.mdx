@@ -9,7 +9,7 @@ import dateTableOut from "../../../../examples/recipes/date_table.out?raw";
 import snowflakeUdfPy from "../../../../examples/recipes/snowflake_udf.py?raw";
 import snowflakeUdfOut from "../../../../examples/recipes/snowflake_udf.out?raw";
 
-**None of these recipes has been run in Snowflake, Databricks, Fabric or Power BI.** The project has no accounts there. The Python functions are tested outside those products, against the published package. The SQL, the Spark lines and the steps in each product come from the vendor's documentation, read as of 2026-12-27.
+**None of these recipes has been run in Snowflake, Databricks or Fabric.** The project has no accounts there. In Power BI Desktop, only the [table script](#power-bi) has been run. The Python functions are tested outside those products, against the published package. The SQL, the Spark lines and the steps in each product come from the vendor's documentation, read as of 2026-12-27.
 
 ## Export the date table first
 
@@ -122,6 +122,8 @@ Fabric's [runtimes](https://learn.microsoft.com/en-us/fabric/data-engineering/ru
 ## Power BI
 
 **Load the table.** In Power BI Desktop, get the data from the CSV file, set the date columns to the Date type, and relate `fiscal_date[date]` to the date column of your fact table. No Python is needed, here or at refresh.
+
+**Or let a script set it up.** An [example in the repository](https://github.com/Karthik-beta/fiscalclock/tree/main/integrations/powerbi) writes a TMDL script, Power BI's text format for a model, from the CSV file. Pasted into TMDL view, it loads the table with the column types, the sort order of the labels, a hierarchy from year to date and the date-table mark. It needs Python and a copy of the repository. It was run in Power BI Desktop 2.161.851.0 on 2026-12-29; it is an example, not a supported product.
 
 **Or use the Python script source.** Install Python 3.10 or later on the computer, then `pip install fiscalclock==0.6.0 pandas matplotlib` ([Power BI needs pandas and matplotlib](https://learn.microsoft.com/en-us/power-bi/connect-data/desktop-python-scripts)). Choose **Get data**, **Other**, **Python script**, and paste [the function below](#the-date-table-function), replacing its last three lines with these, with the full path of your definition:
 
