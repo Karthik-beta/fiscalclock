@@ -1,8 +1,11 @@
 # Words for cspell, in alphabetical order
+addin
 createdb
 createuser
 lakehouse
 Postgres
+powerbi
 runtimes
 Snowsight
+tmdl
 varchar

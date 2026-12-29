@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: The fiscalclock contributors -->
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>fiscalclock for Excel</title>
+    <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+    <script>Office.onReady();</script>
+    <script type="importmap">{ "imports": { "fiscalclock": "./node_modules/fiscalclock/dist/web.js" } }</script>
+    <script type="module" src="functions.js"></script>
+  </head>
+  <body>
+    <p>fiscalclock custom functions are loaded. Use <code>=FISCAL.LABEL(date, level, definition)</code>.</p>
+  </body>
+</html>
