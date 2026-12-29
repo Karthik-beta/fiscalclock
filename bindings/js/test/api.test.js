@@ -3,8 +3,10 @@
 // Tests for the TypeScript layer: conversion, errors and timestamp rejection.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 import { FiscalCalendar, FiscalclockError, callJson, coreVersion, infer, inferJson, validate, validateJson } from "../dist/node.js";
@@ -281,6 +283,13 @@ test("a definition without a JSON form is INVALID_JSON", () => {
 test("lone surrogates are a coded error", () => {
   assertError(() => cal.parse("\ud800"), "INVALID_ARGUMENT", "");
   assertError(() => new FiscalCalendar({ ...NRF, spec_version: "\udfff" }), "INVALID_JSON", "");
+});
+
+// The soak runs weekly and on a release candidate; this finds a missing case on the pull request.
+test("every public operation has a soak case", () => {
+  const script = fileURLToPath(new URL("../scripts/soak.mjs", import.meta.url));
+  const { status, stderr } = spawnSync(process.execPath, ["--expose-gc", script, "--check"], { encoding: "utf8" });
+  assert.equal(status, 0, stderr);
 });
 
 test("real Temporal values, where the runtime has Temporal", { skip: typeof globalThis.Temporal === "undefined" && "no Temporal in this runtime" }, () => {

@@ -5,7 +5,8 @@
 Every operation is called ``--calls`` times (default 1,000,000), successful and
 failing calls in turn, each operation in a fresh process. Memory is sampled
 after ``--warmup`` calls (default 10,000) and after the last one, and must not
-grow by more than ``TOLERANCE``. Run against an installed wheel::
+grow by more than ``TOLERANCE``. Run against an installed wheel, with pyarrow and
+Polars (``.github/requirements/arrow.txt``)::
 
     python bindings/python/tests/soak.py [--calls N] [--group NAME]
 
@@ -26,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import functools
 import gc
 import inspect
 import json
@@ -101,6 +103,17 @@ def failed(thunk) -> bool:
     return isinstance(out, dict) and "errors" in out
 
 
+@functools.cache
+def date_columns() -> list:
+    """A week of dates as a pyarrow and a Polars column. Imported on the first call,
+    so that neither library is in the processes that soak the other operations."""
+    import polars
+    import pyarrow
+
+    days = [datetime.date(2024, 1, 29) + datetime.timedelta(n) for n in range(7)]
+    return [pyarrow.array(days), polars.Series(days)]
+
+
 def build_cases() -> tuple[dict[str, tuple[list, list]], list[object]]:
     """For each public operation, its successful and its failing calls; and the
     objects whose reference counts are watched."""
@@ -143,6 +156,10 @@ def build_cases() -> tuple[dict[str, tuple[list, list]], list[object]]:
             [lambda: cal.call_json("nope", "{}"), lambda: cal.call_json("locate", "not json")],
         ),
         "FiscalCalendar.locate": ([lambda: cal.locate(day)], [lambda: cal.locate("2024-02-30"), lambda: cal.locate(stamp)]),
+        "FiscalCalendar.locate_arrow": (
+            [lambda: cal.locate_arrow(date_columns()[0]), lambda: cal.locate_arrow(date_columns()[1])],
+            [lambda: cal.locate_arrow(date_columns()[0].cast("int32")), lambda: cal.locate_arrow([day])],
+        ),
         "FiscalCalendar.period": ([lambda: cal.period("quarter", 2023, 4)], [lambda: cal.period("quarter", 2023, 9)]),
         "FiscalCalendar.shift": ([lambda: cal.shift(quarter, 1)], [lambda: cal.shift(quarter, 10**9)]),
         "FiscalCalendar.parent": ([lambda: cal.parent(quarter)], [lambda: cal.parent(year)]),
@@ -194,7 +211,7 @@ def check_complete(cases: dict) -> None:
     assert set(cases) == public, f"no soak case, or no such member: {sorted(set(cases) ^ public)}"
     # TypedDicts subclass dict; a new class with methods needs cases here.
     classes = {n for n in fc.__all__ if isinstance(v := getattr(fc, n), type) and not issubclass(v, dict)}
-    known = {"FiscalCalendar", "FiscalclockError", "Period", "Location", "ToDate"}
+    known = {"FiscalCalendar", "FiscalclockError", "Period", "Location", "ToDate", "LocateColumns"}
     assert classes == known, f"classes changed: {sorted(classes ^ known)}"
     spec = (ROOT / "spec/api-v1.md").read_text(encoding="utf-8")
     table = spec.split("\n## Operations\n", 1)[1].split("\n\nArgument keys", 1)[0]
