@@ -98,6 +98,9 @@ jobs:
       - name: The flaky test report and deflake work on made-up runs
         if: ${{ !cancelled() }}
         run: python3 -I scripts/flaky.py --self-test
+      - name: The pull request bot works on made-up pull requests
+        if: ${{ !cancelled() }}
+        run: python3 -I scripts/pr_bot.py --self-test
       # Settings and activity can lower a score with no change to the files.
       # .github/scores.json holds the highest results so far.
       - name: The published Scorecard and Best Practices results are not lower than the baseline

@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Comments on contributors' pull requests (scripts/pr_bot.py says what). A run for
+# a pull request from a fork cannot comment, so this one runs after it, from main:
+# it reads the results through the API, and never checks out or runs the change.
+name: pr-bot
+
+on:
+  workflow_run:
+    workflows: [ci, docs, lean, website, kani]
+    types: [completed]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "The pull request to comment on"
+        required: true
+
+permissions: {}
+
+jobs:
+  checks:
+    # The maintainer and Dependabot do not work from forks, so their runs cost nothing.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name != github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # One at a time for a branch, so that two runs do not both write the first comment.
+    concurrency: pr-bot-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+    permissions:
+      contents: read
+      actions: read # the failed jobs' logs
+      pull-requests: write # the comment
+    steps:
+      # The whole history, to find conflicts with main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Say why the checks failed
+        run: python3 -I scripts/pr_bot.py checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  thanks:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write # the comment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Thank a first-time contributor
+        run: python3 -I scripts/pr_bot.py thanks
+        env:
+          GH_TOKEN: ${{ github.token }}
