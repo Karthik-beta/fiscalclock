@@ -59,6 +59,7 @@ assert cal.parse("Q4 FY2023") == here.quarter
 | Member | Returns |
 | --- | --- |
 | `locate(date)` | The `Location` of `date`: its year, quarter, period and week. |
+| `locate_arrow(dates)` | A table: `locate` for every date of a Polars or pyarrow column (see [Columns of dates](#columns-of-dates)). |
 | `period(level, year, index=None)` | The `Period` with those coordinates. Omit `index` for a year. |
 | `shift(period, n)` | The `Period` `n` steps away at the same level. |
 | `parent(period)` | The enclosing `Period` one level up. |
@@ -106,6 +107,51 @@ print(call_json(json.dumps(definition), "format", args))
 # {"label":"Q4 FY2023","scheme":"fy"}
 # {"label":"Q4 FY2023","scheme":"fy"}
 ```
+
+## Columns of dates
+
+`locate_arrow` locates a whole column in one call. It takes a Polars `Series` and returns a Polars `DataFrame`, or takes a pyarrow `Array` or `ChunkedArray` of type date32 and returns a pyarrow `Table`. Neither library is a dependency of this package. Convert a column of another library first: `polars.Series(column)` and `pyarrow.chunked_array(column)` read any object with the [Arrow PyCapsule Interface](https://arrow.apache.org/docs/format/CDataInterface/PyCapsuleInterface.html).
+
+```python
+import polars as pl
+
+sold_on = pl.Series("sold_on", [dt.date(2023, 1, 29), None, dt.date(2024, 2, 3)])
+rows = pl.DataFrame(cal.locate_arrow(sold_on))
+assert rows["week"].to_list() == [1, None, 53]
+```
+
+The rows are in the order of the dates, and a null date gives a row of nulls. The columns are the fields of `Location`:
+
+| Columns | Type |
+| --- | --- |
+| `date` | date32 |
+| `fiscal_year`, `quarter`, `period`, `week` | int32 |
+| `day_of_year`, `day_of_quarter`, `day_of_period`, `day_of_week` | int32 |
+| `<level>_start`, `<level>_end_exclusive`, `<level>_last_day` for each level | date32 |
+| `year_has_extra_week`, `quarter_has_extra_week`, `period_has_extra_week`, `week_is_extra_week` | bool |
+| `days_in_year`, `days_in_quarter`, `days_in_period`, `days_in_week` | int32 |
+| `year_weeks`, `quarter_weeks`, `period_weeks`, `week_weeks` | int32, null where `Period.weeks` is `None` |
+
+A timestamp column raises `TIMESTAMP_REJECTED`, and any other type `INVALID_ARGUMENT`, both at `dates`. Convert the column to the dates you mean first. The first date outside the calendar's supported range raises `OUT_OF_RANGE` at `dates[i]`, where `i` is its row, counted from 0 across all chunks. There are no label columns: join the rows of `dimension` on the date for those.
+
+One call takes at most 10,000,000 rows, because the whole result, about 120 bytes per row, is in memory at once, and pyarrow can need more than twice that while a chunk is converted. A longer column raises `INVALID_ARGUMENT` at `dates`: locate it in slices.
+
+### Polars
+
+`pip install "fiscalclock[polars]"` adds a `fiscalclock` namespace to Polars Series and expressions. It is registered when you import `fiscalclock.polars`; `import fiscalclock` alone never imports Polars. It needs Python 3.11 or later, as Polars 2.2 does. The calendar is passed on each use:
+
+```python
+import fiscalclock.polars
+
+rows = sold_on.fiscalclock.locate(cal)
+
+sales = pl.LazyFrame({"sold_on": sold_on})
+at = pl.col("sold_on").fiscalclock.locate(cal)
+weeks = sales.with_columns(at.struct.field("fiscal_year", "week")).collect()
+assert weeks["week"].to_list() == [1, None, 53]
+```
+
+On a Series, `locate` gives the table above as a DataFrame. On an expression it gives one struct column with the same fields, in eager and lazy frames. Polars may pass a lazy column in parts, and then `i` in `dates[i]` counts from the start of the part. Type checkers cannot see the namespace, so typed code can write `fiscalclock.polars.FiscalExpr(pl.col("sold_on")).locate(cal)`, and `FiscalSeries` for a Series.
 
 ## pandas
 
@@ -177,7 +223,7 @@ Date arguments accept only an object whose type is exactly `datetime.date`, or a
 - Shared conformance vectors are run by the Rust, Python and npm test suites. Expected results come from cited sources or from independent generators, never from fiscalclock itself. See [`conformance/`](https://github.com/Karthik-beta/fiscalclock/tree/main/conformance).
 - Week-based years are checked against Python's `date.isocalendar()` for every year from 1600 to 2399 ([`oracle_vectors.py`](https://github.com/Karthik-beta/fiscalclock/blob/main/conformance/generators/oracle_vectors.py)), and a slow day-by-day reference implementation is compared with the core for every date from 1900 to 2200 ([`differential.rs`](https://github.com/Karthik-beta/fiscalclock/blob/main/crates/core/tests/differential.rs)).
 - [Property tests](https://github.com/Karthik-beta/fiscalclock/blob/main/crates/core/tests/properties.rs) check that periods tile and nest, and that `shift` and `format`/`parse` round-trip.
-- On every push to `main`, and on every pull request that changes a file the package jobs read, [CI](https://github.com/Karthik-beta/fiscalclock/blob/main/.github/workflows/ci.yml) runs all vectors through Rust on Linux and through the Python and npm packages on Linux, macOS and Windows, and requires the 14 raw outputs to match the Rust output byte for byte.
+- Every night and before each release, [CI](https://github.com/Karthik-beta/fiscalclock/blob/main/.github/workflows/ci.yml) runs all vectors through Rust on Linux and through the Python and npm packages on Linux, macOS and Windows, and requires the 14 raw outputs to match the Rust output byte for byte. A pull request that changes a file these jobs read compares fewer versions on the same three systems.
 
 ## Supply chain
 

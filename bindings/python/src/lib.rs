@@ -2,15 +2,19 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The compiled half of the `fiscalclock` Python package.
 //!
-//! It passes JSON text between Python and the Rust core and nothing else;
+//! It passes JSON text between Python and the Rust core;
 //! `python/fiscalclock/__init__.py` converts Python values to and from that
 //! JSON. Keeping all logic in the core is what makes every language return
-//! byte-identical results.
+//! byte-identical results. `columns` passes whole columns of dates instead, as
+//! bytes.
 
 #![forbid(unsafe_code)]
 
+mod columns;
+
 use fiscalclock::{FiscalCalendar, json};
 use pyo3::prelude::*;
+use pyo3::types::PyBytes;
 
 /// `fiscalclock::json::validate`.
 #[pyfunction]
@@ -42,6 +46,8 @@ fn mcp_reply(py: Python<'_>, message: &str) -> Option<String> {
     py.detach(|| fiscalclock_mcp::reply(message))
 }
 
+type Column<'py> = (&'static str, &'static str, Bound<'py, PyBytes>);
+
 /// A validated calendar, so repeated calls skip validation.
 #[pyclass(frozen, module = "fiscalclock._fiscalclock")]
 struct Calendar(FiscalCalendar);
@@ -59,6 +65,25 @@ impl Calendar {
 
     fn call_json(&self, py: Python<'_>, op: &str, args: &str) -> String {
         py.detach(|| self.0.call_json(op, args))
+    }
+
+    /// `columns::locate_days`. Returns `(columns, None)`, each column as its
+    /// name, type and values, or `(None, errors)` with the errors JSON.
+    fn locate_days<'py>(
+        &self,
+        py: Python<'py>,
+        days: &[u8],
+        first_row: usize,
+    ) -> (Option<Vec<Column<'py>>>, Option<String>) {
+        match py.detach(|| columns::locate_days(&self.0, days, first_row)) {
+            Ok(values) => {
+                let columns = columns::COLUMNS.iter().zip(values);
+                let columns =
+                    columns.map(|(&(name, kind, _), v)| (name, kind, PyBytes::new(py, &v)));
+                (Some(columns.collect()), None)
+            }
+            Err(errors) => (None, Some(errors)),
+        }
     }
 
     #[getter]

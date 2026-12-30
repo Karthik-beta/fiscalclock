@@ -1,0 +1,15 @@
+{
+  "functions": [
+    {
+      "id": "LABEL",
+      "name": "LABEL",
+      "description": "The fiscal label of a date under your calendar definition.",
+      "parameters": [
+        { "name": "date", "description": "A date cell or YYYY-MM-DD text, without a time.", "type": "any" },
+        { "name": "level", "description": "year, quarter, period or week.", "type": "string" },
+        { "name": "definition", "description": "The calendar definition as JSON text.", "type": "string" }
+      ],
+      "result": { "type": "string" }
+    }
+  ]
+}

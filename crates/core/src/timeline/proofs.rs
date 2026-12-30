@@ -13,19 +13,19 @@ use super::*;
 
 /// Any rule key whose boundaries the core computes: the supported years, and
 /// the few on either side that `Timeline::new` and `search_key` look at.
-fn any_year() -> i32 {
+pub(super) fn any_year() -> i32 {
     let y: i32 = kani::any();
     kani::assume((-4..=10_004).contains(&y));
     y
 }
 
-fn any_month() -> u32 {
+pub(super) fn any_month() -> u32 {
     let month: u32 = kani::any();
     kani::assume((1..=12).contains(&month));
     month
 }
 
-fn any_weekday() -> Weekday {
+pub(super) fn any_weekday() -> Weekday {
     let i: u32 = kani::any();
     kani::assume(i < 7);
     Weekday::from_index(i)
@@ -33,7 +33,7 @@ fn any_weekday() -> Weekday {
 
 /// `start.month`, `start.day` and `short_month` of any valid `fixed_date`
 /// year: `short_month` is present exactly when the day is 29 or later.
-fn any_fixed_start() -> (u32, u32, Option<ShortMonth>) {
+pub(super) fn any_fixed_start() -> (u32, u32, Option<ShortMonth>) {
     let day: u32 = kani::any();
     kani::assume((1..=31).contains(&day));
     let short_month = if day <= 28 {
@@ -46,7 +46,7 @@ fn any_fixed_start() -> (u32, u32, Option<ShortMonth>) {
     (any_month(), day, short_month)
 }
 
-fn any_anchor_day() -> AnchorDay {
+pub(super) fn any_anchor_day() -> AnchorDay {
     if kani::any() {
         return AnchorDay::Last;
     }
@@ -55,7 +55,7 @@ fn any_anchor_day() -> AnchorDay {
     AnchorDay::Day(d)
 }
 
-fn any_rule() -> Rule {
+pub(super) fn any_rule() -> Rule {
     match kani::any::<u8>() {
         0 => Rule::Last,
         1 => Rule::First,
@@ -64,7 +64,7 @@ fn any_rule() -> Rule {
 }
 
 /// Any day from the first of `any_year` to the last, and some beyond.
-fn any_day() -> Date {
+pub(super) fn any_day() -> Date {
     let days: i32 = kani::any();
     kani::assume((-2_000..=3_660_000).contains(&days));
     Date::MIN.add(days)
@@ -265,13 +265,16 @@ fn anchor_targets_are_in_their_calendar_year() {
 // no part in weeks.
 
 /// Any `[start, end)` that is not empty and lies in the supported dates.
-fn any_year_dates() -> (Date, Date) {
+pub(super) fn any_year_dates() -> (Date, Date) {
     let (start, end) = (any_day(), any_day());
     kani::assume(Date::MIN <= start && start < end && end <= Date::MAX);
     (start, end)
 }
 
-fn year_with_weeks((start, end): (Date, Date), week_start: Weekday) -> FiscalYear<'static> {
+pub(super) fn year_with_weeks(
+    (start, end): (Date, Date),
+    week_start: Weekday,
+) -> FiscalYear<'static> {
     FiscalYear {
         key: Key(0),
         segment: 0,

@@ -5,7 +5,7 @@ description: Compute fiscal years, quarters, periods and weeks (fixed-date, 4-4-
 
 # Use fiscalclock from a coding agent
 
-This guide is for a coding agent working in a project that uses fiscalclock, and for the person checking its work. It describes fiscalclock 0.5.0. It is also an [Agent Skill](https://github.com/Karthik-beta/fiscalclock/blob/main/skills/fiscalclock/SKILL.md): `npx skills add Karthik-beta/fiscalclock` installs it.
+This guide is for a coding agent working in a project that uses fiscalclock, and for the person checking its work. It describes fiscalclock 0.7.0. It is also an [Agent Skill](https://github.com/Karthik-beta/fiscalclock/blob/main/skills/fiscalclock/SKILL.md): `npx skills add Karthik-beta/fiscalclock` installs it.
 
 fiscalclock computes fiscal calendars from a JSON definition. One Rust core backs the Rust crate, the Python package and the npm package, and all three return the same JSON for the same input.
 
@@ -104,6 +104,8 @@ subdivision.extra_week EXTRA_WEEK_MISSING
 ## 3. Confirm it with the user
 
 A valid definition can still describe the wrong calendar. Before you rely on it, show the user real dates computed from it and ask them to compare these with the organisation's published period end dates. Include a year with 53 weeks if the calendar has them. `cal.describe()` also gives the whole definition as one paragraph of English, in `description`, for the user to confirm.
+
+If the project already stores period labels or numbers with their start and end dates, `cal.check(rows, ends)` returns each row's status, with the expected bounds of every row that differs. State whether the stored ends are `"inclusive"` or `"exclusive"`: there is no default ([API spec](https://github.com/Karthik-beta/fiscalclock/blob/main/spec/api-v1.md)).
 
 ```python
 from pathlib import Path

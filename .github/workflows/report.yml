@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Says why a run failed, for a person or an agent that does not want to read the
+# logs: report.json as an artifact, and the same facts in the job summary
+# (AGENTS.md, "When CI fails"). ci, docs, lean, website and release call it last.
+name: report
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read # the failed jobs' logs
+      pull-requests: read # the files that other open pull requests change
+    steps:
+      # The whole history, to count the commits behind main and to find conflicts.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Say why the run failed
+        run: python3 -I scripts/pr.py report
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report
+          path: report.json
+          if-no-files-found: error
+          overwrite: true

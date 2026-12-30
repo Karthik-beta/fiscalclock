@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Negative controls of the Kani proofs (ADR-0054): scripts/kani_controls.py makes
 # one mistake at a time in the Rust core and requires the proof that covers the
-# code to fail. kani.yml proves the unchanged code.
+# code to fail. kani.yml proves the unchanged code. The controls of slow_proofs.rs
+# take hours, so pull requests skip them.
 name: kani-controls
 
 on:
@@ -18,6 +19,10 @@ permissions: {}
 
 jobs:
   controls:
+    strategy:
+      fail-fast: false
+      matrix:
+        speed: ${{ fromJSON(github.event_name == 'pull_request' && '["fast"]' || '["fast", "slow"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     permissions:
@@ -37,4 +42,6 @@ jobs:
           cargo install kani-verifier --version "$version" --locked
           cargo kani setup
       - name: Each mistake makes its proof fail
-        run: python3 -I scripts/kani_controls.py
+        env:
+          SPEED: ${{ matrix.speed }}
+        run: python3 -I scripts/kani_controls.py "--$SPEED"

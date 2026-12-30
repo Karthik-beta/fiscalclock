@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The Power BI and Excel trials of 0.7 (integrations/powerbi, integrations/excel).
+# Neither host program can run here; these jobs check what can be checked without it.
+name: bi-trials
+
+on:
+  pull_request:
+    paths:
+      - integrations/powerbi/**
+      - integrations/excel/**
+      - docs/examples/retail-4-5-4.json
+      - docs/examples/4-4-5.json
+      - docs/examples/two-schemes.json
+      - .github/requirements/fiscalclock.txt
+      - .github/workflows/bi-trials.yml
+  push:
+    branches: [main]
+    paths:
+      - integrations/powerbi/**
+      - integrations/excel/**
+      - docs/examples/retail-4-5-4.json
+      - docs/examples/4-4-5.json
+      - docs/examples/two-schemes.json
+      - .github/requirements/fiscalclock.txt
+      - .github/workflows/bi-trials.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bi-trials-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  powerbi:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --require-hashes -r .github/requirements/fiscalclock.txt
+      - name: Make a script for three definitions and check it against each export
+        run: python -I integrations/powerbi/test.py "$RUNNER_TEMP/powerbi"
+      - name: Parse the scripts with Microsoft's TMDL library
+        env:
+          # SHA-512 of the package, as nuget.org's catalogue publishes it.
+          VERSION: 19.120.4
+          SHA512: edb2fe4feaf91e9461a7824bf43b8c71881ce9f2314d94ca436e65afdedf1ae026af77e1986ecd3e09db384f86d409113c9237997f07659f7d368008ef288d83
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o tmdl.nupkg "https://api.nuget.org/v3-flatcontainer/microsoft.analysisservices/$VERSION/microsoft.analysisservices.$VERSION.nupkg"
+          echo "$SHA512  tmdl.nupkg" | sha512sum -c -
+          unzip -q tmdl.nupkg 'lib/net8.0/*' -d tmdl
+          for script in powerbi/*.tmdl; do
+            pwsh "$GITHUB_WORKSPACE/integrations/powerbi/validate.ps1" "$script" tmdl/lib/net8.0
+          done
+
+  excel:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+        working-directory: integrations/excel
+      - run: npm test
+        working-directory: integrations/excel
+      # Microsoft's validator: it sends manifest.xml to Microsoft's service and needs no account.
+      - run: npx --no-install office-addin-manifest validate manifest.xml
+        working-directory: integrations/excel

@@ -1,6 +1,6 @@
 # Operations and outputs, API version 1
 
-Status: draft for fiscalclock 0.2.0. Last reviewed: 15 Nov 2026.
+Status: draft until fiscalclock 1.0. Last changed: 27 Dec 2026.
 
 Every operation is defined once, in the Rust core, as JSON in and JSON out. The Rust crate, the Python package and the npm package expose these operations with native types at the edge, and each also returns the core's JSON unchanged, so the same definition and inputs give byte-identical JSON in every language.
 
@@ -320,4 +320,4 @@ Every candidate gives every date, so the dates do not rank one above another: th
 | `ERA_NOT_DEFINED` | format | The template has `{era}`, and no era of the scheme labels the period's fiscal year, because its number is before the first era's `first_year` ([Eras](definition-v1.md#eras)). |
 | `LABEL_NOT_RECOGNISED` | parse | No template matches the label. |
 | `AMBIGUOUS_LABEL` | parse | More than one period matches; candidates in `details`. |
-| `INTERNAL` | C ABI | An unwinding panic was caught at the C ABI boundary, or a package loaded a native library with a different major ABI version. |
+| `INTERNAL` | C ABI, Go | An unwinding panic was caught at the C ABI boundary, or a package loaded a native library with a different major ABI version. The Go package also uses it for a panic in the core. |

@@ -1,0 +1,1 @@
+- The website, its examples and playground, the README and the guides use the stable 0.7.0, and the README and the install page list the Go package.

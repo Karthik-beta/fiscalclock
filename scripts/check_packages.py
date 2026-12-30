@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Fail unless every built package has exactly the expected files and its whole README.
 
-``python -I scripts/check_packages.py <folder>`` checks the crates, wheels, sdist, npm tarball and
-NuGet package in the folder. The release workflow runs it before it signs or publishes anything. Without a folder it
+``python -I scripts/check_packages.py <folder>`` checks the crates, wheels, sdist, npm tarball,
+NuGet package and Go package in the folder. The release workflow runs it before it signs or publishes anything. Without a folder it
 checks only the READMEs in the repository and tests itself. A change that adds or removes a packaged
 file updates the lists below, so that the change is reviewed.
 """
@@ -20,11 +20,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LICENCES = {"LICENSE-APACHE", "LICENSE-MIT"}
 CRATE = {".cargo_vcs_info.json", "Cargo.lock", "Cargo.toml", "Cargo.toml.orig", "README.md", "src/", *LICENCES}
-PYTHON = {"__init__.py", "_fiscalclock.pyi", "_mcp.py", "compat/__init__.py", "compat/fiscalyear.py",
-          "definition-v1.schema.json", "pandas.py", "py.typed"}
+PYTHON = {"__init__.py", "_arrow.py", "_fiscalclock.pyi", "_mcp.py", "compat/__init__.py", "compat/fiscalyear.py",
+          "definition-v1.schema.json", "pandas.py", "polars.py", "py.typed"}
 # File name pattern, the README it carries, the file that holds it, and every file in the package.
-# A folder of source files counts as one entry, such as "src/". It may hold only the kinds of file in SOURCE.
-SOURCE = re.compile(r"\.(rs|toml|md|py|sh|yml|jsonl)$|/LICENSE-(APACHE|MIT)$")
+# A folder of source files counts as one entry, such as "src/". It may hold only the kinds of file in SOURCE,
+# and no tests.
+SOURCE = re.compile(r"^(?!.*/tests/).*(\.(rs|toml|md)|/LICENSE-(APACHE|MIT))$")
 PACKAGES = [
     ("fiscalclock-[0-9]*.crate", "crates/core/README.md", "README.md", CRATE),
     ("fiscalclock-cli-[0-9]*.crate", "cli/README.md", "README.md", CRATE),
@@ -48,6 +49,10 @@ PACKAGES = [
                                           "linux-x64/native/libfiscalclock_native.so",
                                           "osx-arm64/native/libfiscalclock_native.dylib",
                                           "win-x64/native/fiscalclock_native.dll"))}),
+    # ADR-0059. core.go is the core translated to Go, with helper code from wasm2go.
+    ("fiscalclock-go-[0-9]*.tar.gz", "bindings/go/README.md", "README.md", {
+        "README.md", "go.mod", "calendar.go", "errors.go", "module.go", "types.go", "example_test.go", *LICENCES,
+        *(f"internal/core/{name}" for name in ("doc.go", "core.go", "LICENSE-wasm2go"))}),
 ]
 
 
@@ -98,6 +103,12 @@ def package_problems(folder: Path, root: Path = ROOT) -> list[str]:
                 readme = email.message_from_bytes(readme).get_payload(decode=True)
             if text(readme) != text((root / source).read_bytes()):
                 out.append(f"{package.name}: its README is not {source}")
+    # go.mod states no version, so only the file's name can: it must be the crate's.
+    crates = [p.name.removeprefix("fiscalclock-").removesuffix(".crate") for p in folder.glob("fiscalclock-[0-9]*.crate")]
+    for package in sorted(folder.glob("fiscalclock-go-*.tar.gz")):
+        version = package.name.removeprefix("fiscalclock-go-").removesuffix(".tar.gz")
+        if crates and version not in crates:
+            out.append(f"{package.name}: its version is not {crates[0]}, the version of the crate")
     return out
 
 
@@ -144,7 +155,20 @@ def self_test() -> None:
             for folder in (n for n in package[3] if n.endswith("/")):
                 build(*package, files={f"{folder}sbom1.json": "{}"})
                 assert package_problems(built, root) == [f"{name}: {folder}sbom1.json is not expected"]
+                build(*package, files={f"{folder}tests/api.rs": "x"})
+                assert package_problems(built, root) == [f"{name}: {folder}tests/api.rs is not expected"]
             build(*package)
+        # The Go package: the loss of any one file, or of its text, and another version.
+        go = PACKAGES[-1]
+        for lost in go[3]:
+            build(*go, files={lost: None})
+            assert f"fiscalclock-go-1.tar.gz: {lost} is missing" in package_problems(built, root), lost
+            build(*go, files={lost: ""})
+            assert f"fiscalclock-go-1.tar.gz: {lost} is empty" in package_problems(built, root), lost
+        build(*go)
+        (built / "fiscalclock-go-1.tar.gz").rename(built / "fiscalclock-go-2.tar.gz")
+        assert package_problems(built, root) == ["fiscalclock-go-2.tar.gz: its version is not 1, the version of the crate"]
+        (built / "fiscalclock-go-2.tar.gz").rename(built / "fiscalclock-go-1.tar.gz")
         (built / "fiscalclock-1.tgz").unlink()
         assert len(package_problems(built, root)) == 1
         (root / "cli/README.md").write_text("", encoding="utf-8")

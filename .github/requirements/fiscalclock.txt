@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# The released fiscalclock for the power-bi job in bi-trials.yml.
+# Regenerate with:
+#   echo 'fiscalclock==0.5.0' | uv pip compile --generate-hashes --universal --python-version 3.12 --no-header - -o .github/requirements/fiscalclock.txt
+fiscalclock==0.5.0 \
+    --hash=sha256:3524095ca760ba76f748d1a78bd0be37a64adc550655c3d57ed6476c9f2e6178 \
+    --hash=sha256:3c2567793d2e947644130a865d0342dbe194f74538f9896b79f4a612b237f9ef \
+    --hash=sha256:3e0cc28b34b72c05bd456206acf85e0936dc02df2e0483149dd260e1a402e7d3 \
+    --hash=sha256:4ac7d171d27b50d720efaa303e6f50b7fd199fe396f4ac6075b270d81a031240 \
+    --hash=sha256:5b7c627ddca578cfff6e97ec5ebe731a1a6b56ff09446d741030a9206d3b8468 \
+    --hash=sha256:5e3350a84b4a50b20e8956ac5ef3833bc6895be6dcdad8663ef08100a3392626 \
+    --hash=sha256:681bc1e2d906e2b520301f42a03f12332da87280e9910ef8c1d2353858bfe2f3 \
+    --hash=sha256:685206fe2157b7e24705048f9ffb344e5bdb62d773aee3d93a53a4c8954da964 \
+    --hash=sha256:6eae6e9971f6f801e813f08e2424dbbba3a3b61f5c5f2782273f36017e75884c \
+    --hash=sha256:70e459107252dd955cbfa1a2d7e5f5b7cf68247ef1f577d2fe33d4b03d7834ea \
+    --hash=sha256:7e70cf6b9f35c8f825363855ec30287be825e9546e689fcdb52b8e2eee8a9922 \
+    --hash=sha256:81c28f3d52280b2d68ab9e94316959268e867bf42bda6cc946ace1c88852ff58 \
+    --hash=sha256:8d6f53f2576a4b653e25820a03d151c59655c36266ffe0737314f7e7969b29a5 \
+    --hash=sha256:91f30f00a77f30d605809be0bf30c0dfded71877640151cf0cf4f2b3563754b2 \
+    --hash=sha256:c0386bcf4452ec59a5b809d8942edcafe7988a0e27d6d4771f43f599e75339c9

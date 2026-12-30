@@ -33,7 +33,13 @@ on:
       - "bindings/dotnet/global.json"
       - "bindings/dotnet/src/**"
       - "bindings/dotnet/tests/Fiscalclock.Tests.csproj"
+      - "bindings/go/*.go"
+      - "!bindings/go/calendar_test.go"
+      - "bindings/go/go.mod"
+      - "bindings/go/internal/core/doc.go"
+      - "bindings/go/package.sh"
       - "scripts/check_packages.py"
+      - "scripts/same_files.py"
       - "scripts/smoke.py"
       - "scripts/smoke.mjs"
       - "scripts/release_notes.py"
@@ -213,3 +219,12 @@ jobs:
           gh release create "$GITHUB_REF_NAME" artefacts/* --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag "${prerelease[@]}"
         env:
           GH_TOKEN: ${{ github.token }}
+
+  report:
+    if: failure() && github.event_name == 'pull_request'
+    needs: build
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    uses: $/.github/workflows/report.yml

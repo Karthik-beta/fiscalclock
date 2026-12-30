@@ -50,3 +50,6 @@ research/filers/pdfs/
 # Lean build output and the manifest that lake writes (formal/)
 .lake/
 /formal/lake-manifest.json
+
+# Go: the core, compiled to WebAssembly and translated to Go
+bindings/go/internal/core/core.go

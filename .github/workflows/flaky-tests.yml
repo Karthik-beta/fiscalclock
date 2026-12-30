@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Reads the CI runs of the last 7 days and keeps one issue, "Flaky tests", up
+# to date (scripts/flaky.py says what counts as flaky).
+name: flaky-tests
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: flaky-tests
+
+jobs:
+  flaky-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # the runs, jobs and logs
+      issues: write # the tracking issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find flaky tests and update the issue
+        run: python3 -I scripts/flaky.py report --write-issue
+        env:
+          GH_TOKEN: ${{ github.token }}

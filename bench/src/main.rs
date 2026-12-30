@@ -5,6 +5,8 @@
 //! It exits 0 unless a call fails; scripts/check_bench.py compares two builds.
 //! Run with `cargo run --release -p fiscalclock-bench`.
 
+#![forbid(unsafe_code)]
+
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
