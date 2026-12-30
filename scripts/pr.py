@@ -91,6 +91,7 @@ STEPS = {
              "check.py chooses the right commands for a change": "check_self_test",
              "The flaky test report and deflake work on made-up runs": "flaky_self_test",
              "The failure report, land and the package comparison work on made-up input": "pr_self_test",
+             "The pull request bot works on made-up pull requests": "pr_bot_self_test",
              "Verification output matches the committed output": "verify_claims",
              "Conformance vectors match their generators": "generators",
              "pandas FY5253 vectors match their generator": "pandas_vectors",

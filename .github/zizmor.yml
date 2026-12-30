@@ -5,3 +5,8 @@ rules:
       # The release smoke test installs the npm tarball the same run built;
       # testing that file is the point, so it cannot come from a lockfile.
       - build.yml
+  dangerous-triggers:
+    ignore:
+      # workflow_run is dangerous when it checks out or runs the pull request.
+      # This one runs main's own script, which reads the results through the API.
+      - pr-bot.yml

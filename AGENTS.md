@@ -274,6 +274,8 @@ A pull request that changes how the packages are built also runs the release wor
 
 Every week the `flaky-tests` workflow (`python -I scripts/flaky.py report`) updates that issue from the last 7 days of runs. The `deflake` workflow, started by hand, runs one rust, python, js or site test up to 50 times on one platform. Fix a flaky test at its cause, never with retries, longer waits, skips or weaker checks, and show the fix with 50 clean `deflake` runs. Save the failing input that a random-input test prints as a permanent regression test.
 
+The `pr-bot` workflow (`scripts/pr_bot.py`) writes the failure report and the hints as one comment on a pull request from a fork, and updates it after each run. After a contributor's first merge it thanks them and, if they have not starred the repository, mentions that once. Started by hand, it comments on any open pull request. `python -I scripts/pr_bot.py checks <PR> --preview` prints the comment without posting it.
+
 `scripts/pr.py land <PR...>` merges the maintainer's own pull requests once their checks pass. Only the maintainer runs it.
 
 ## Commits and pull requests
