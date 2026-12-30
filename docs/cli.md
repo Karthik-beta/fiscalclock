@@ -15,7 +15,7 @@ cargo install fiscalclock-cli --locked
 From version 0.4.0, each [GitHub release](https://github.com/Karthik-beta/fiscalclock/releases) also carries a binary for Linux x86_64 and arm64 (static, no glibc needed), macOS arm64 and Windows x86_64, named `fiscalclock-cli-<version>-<platform>`, with a CycloneDX SBOM and a build provenance attestation. Check a binary before you run it:
 
 ```sh
-gh attestation verify fiscalclock-cli-0.6.0-x86_64-unknown-linux-musl --repo Karthik-beta/fiscalclock
+gh attestation verify fiscalclock-cli-0.7.0-x86_64-unknown-linux-musl --repo Karthik-beta/fiscalclock
 ```
 
 ## Usage

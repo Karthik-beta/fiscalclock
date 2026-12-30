@@ -32,7 +32,7 @@ GROUP BY f.fiscal_year, f.period;
 
 ## The wheels
 
-[fiscalclock 0.6.0 on PyPI](https://pypi.org/project/fiscalclock/0.6.0/#files) needs Python 3.10 or later. It has wheels for Linux (x86_64 and aarch64, for [glibc 2.28 or later](https://peps.python.org/pep-0600/) and for musl 1.2), macOS (x86_64 and arm64) and Windows (x86_64 only), as of 2026-12-28.
+[fiscalclock 0.7.0 on PyPI](https://pypi.org/project/fiscalclock/0.7.0/#files) needs Python 3.10 or later. It has wheels for Linux (x86_64 and aarch64, for [glibc 2.28 or later](https://peps.python.org/pep-0600/) and for musl 1.2), macOS (x86_64 and arm64) and Windows (x86_64 only), as of 2026-12-30.
 
 ## Snowflake
 
@@ -58,7 +58,7 @@ LANGUAGE PYTHON
 STRICT
 RUNTIME_VERSION = 3.12
 ARTIFACT_REPOSITORY = snowflake.snowpark.pypi_shared_repository
-PACKAGES = ('fiscalclock==0.6.0')
+PACKAGES = ('fiscalclock==0.7.0')
 IMPORTS = ('@fiscal_code/snowflake_udf.py')
 HANDLER = 'snowflake_udf.fiscal_columns';
 
@@ -85,7 +85,7 @@ Limits to check:
 **Or build the table in a notebook.** Install the package [for the notebook](https://docs.databricks.com/aws/en/libraries/notebooks-python-libraries) and restart Python, in a cell of its own:
 
 ```python
-%pip install fiscalclock==0.6.0
+%pip install fiscalclock==0.7.0
 dbutils.library.restartPython()
 ```
 
@@ -106,7 +106,7 @@ The supported runtimes run from [14.3 LTS upwards](https://docs.databricks.com/a
 **Or build the table in a Spark notebook.** [Install inline](https://learn.microsoft.com/en-us/fabric/data-engineering/library-management) at the start of the notebook, because the command restarts the Python interpreter:
 
 ```python
-%pip install fiscalclock==0.6.0
+%pip install fiscalclock==0.7.0
 ```
 
 Define `date_table` with [the function below](#the-date-table-function), upload the definition to the default lakehouse's files, which the notebook sees under [`/lakehouse/default/`](https://learn.microsoft.com/en-us/fabric/data-engineering/lakehouse-notebook-load-data), then save the table:
@@ -125,7 +125,7 @@ Fabric's [runtimes](https://learn.microsoft.com/en-us/fabric/data-engineering/ru
 
 **Or let a script set it up.** An [example in the repository](https://github.com/Karthik-beta/fiscalclock/tree/main/integrations/powerbi) writes a TMDL script, Power BI's text format for a model, from the CSV file. Pasted into TMDL view, it loads the table with the column types, the sort order of the labels, a hierarchy from year to date and the date-table mark. It needs Python and a copy of the repository. It was run in Power BI Desktop 2.161.851.0 on 2026-12-29; it is an example, not a supported product.
 
-**Or use the Python script source.** Install Python 3.10 or later on the computer, then `pip install fiscalclock==0.6.0 pandas matplotlib` ([Power BI needs pandas and matplotlib](https://learn.microsoft.com/en-us/power-bi/connect-data/desktop-python-scripts)). Choose **Get data**, **Other**, **Python script**, and paste [the function below](#the-date-table-function), replacing its last three lines with these, with the full path of your definition:
+**Or use the Python script source.** Install Python 3.10 or later on the computer, then `pip install fiscalclock==0.7.0 pandas matplotlib` ([Power BI needs pandas and matplotlib](https://learn.microsoft.com/en-us/power-bi/connect-data/desktop-python-scripts)). Choose **Get data**, **Other**, **Python script**, and paste [the function below](#the-date-table-function), replacing its last three lines with these, with the full path of your definition:
 
 ```python
 definition = Path(r"C:\fiscal\retail-4-5-4.json").read_text(encoding="utf-8")
