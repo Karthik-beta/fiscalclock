@@ -5,9 +5,14 @@
 - ``checks`` keeps one comment on an open pull request up to date: why its checks
   failed, how to correct and reproduce each failure, and the hints of pr.py. It
   writes nothing on a pull request that never had a problem.
-- ``thanks`` thanks a contributor on their first merged pull request, mentions the
-  star button there if they have not starred the repository, and promotes them on
-  their 3rd, 10th and 25th.
+- ``thanks`` thanks a contributor on their first merged pull request, and promotes
+  them on their 3rd, 10th and 25th.
+- ``solved`` thanks somebody on their first issue that is closed as completed, unless
+  they have a merged pull request.
+- ``starred`` puts a receipt in the place of each ask for a star after the person
+  gives one. star.py has the asks: ``checks`` (on somebody's first three pull requests,
+  once everything passes), ``thanks`` and ``solved`` make one, and only to a person who
+  has not starred the repository.
 - ``self-check`` fails while the author has not said that they read their own change
   (the self-check workflow). Everything it asks for is in the description.
 
@@ -31,45 +36,19 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # -I leaves the script's folder out
 import flaky
 import pr
+import star
 
 MARKER = "<!-- pr-bot {} -->"
 FAILED = ("failure", "timed_out", "startup_failure")
 SHOWN = 5  # failures described in full
 GUIDE = f"https://github.com/{pr.REPO}/blob/main/CONTRIBUTING.md"
 
-# The pull request's number picks the line, so neighbours differ. A fact in a joke must be true.
-STAR_LINES = (
-    "Closing entry: one {star} remains unreconciled. The auditors have agreed to look the other way.",
-    "We ran the numbers. Contributions: 1. Stars: 0. The books would balance with one {star}.",
-    "Some fiscal years have a 53rd week. This repository has room for one more {star}.",
-    "Your {star} is not overdue. It has merely been deferred to a later period.",
-    "`AMBIGUOUS_LABEL`: you clearly like this project, yet no {star} was found. Candidates: forgot, busy, saving it for Q4.",
-    "This bot can explain a failed check, but it cannot press the {star} button. It has no hands. You see the problem.",
-    "A {star} is a half-open interval: it has a start and, we hope, no end.",
-    "Depreciation schedule for one {star}: none. They hold their value.",
-    "Proposed accrual: one {star}, recognised in the period in which the pull request was merged.",
-    "Forecast for the rest of the quarter: cloudy, with a chance of one {star}.",
-    "Astronomers find new stars with telescopes. We just read the list, and yours is not on it yet: {star}.",
-    "Immaterial disclosure: one {star} is missing from the notes to the accounts.",
-    "If a pull request is merged and nobody presses {star}, did the quarter really close?",
-    "Week 53 comes back every few years. This reminder never does: {star}.",
-    "The bot asked for a raise. It was told to ask for a {star} instead.",
-    "Price of one {star}: 0.00. Payment terms: net whenever.",
-    "This library has no concept of holidays, so the {star} button is open today.",
-    "Roses are red, a quarter is thirteen weeks (sometimes fourteen), poetry is hard, {star}?",
-    "Internal audit found one irregularity: excellent work, no {star}.",
-    "This library never reads the clock, by design. If it did, it would be {star} o'clock.",
-    "Knock knock. Who's there? Week 53. Week 53 who? Exactly, everybody forgets it. Like the {star} button.",
-    "`TIMESTAMP_REJECTED`: \"I'll do it later\" is not a civil date. {star}",
-    "Your code passed every check. Your {star} did not report a status.",
-    "Assets: one merged pull request. Liabilities: one {star}. Equity: our lasting respect, either way.",
-)
-
-
 # The template's line that only a person deletes.
 SEAL = "**Unaudited.**"
 ALMOST = ("**The books are open, and one signature is missing: yours.** Only a person can do this part, and it takes a few minutes. "
           "Edit the description of the pull request; no new commit is needed.")
+EARLY = 3  # how many pull requests of one person can ask for a star before the merge
+RED = "<!-- red -->"  # in the comment from a failure until everything passes
 RANKS = {3: "Auditor", 10: "Senior Auditor", 25: "Partner"}
 
 
@@ -130,10 +109,10 @@ def failure_text(one):
     return out + f"<details><summary>Log</summary>\n\n{quoted(chr(10).join(one['log']), 6000)}\n</details>\n"
 
 
-def checks_text(head, report, waiting, hints, todo, had_comment):
+def checks_text(head, report, waiting, hints, todo, had_comment, ask=""):
     """The comment, or None when there is nothing to say."""
     failures, conflicts = report["failures"], report["conflicts"]
-    if not (failures or conflicts or hints or todo or had_comment):
+    if not (failures or conflicts or hints or todo or had_comment or ask):
         return None
     running = f" Still to finish: {', '.join(map(flaky.code, waiting))}." if waiting else ""
     if failures:
@@ -143,6 +122,8 @@ def checks_text(head, report, waiting, hints, todo, had_comment):
         out = f"**Nothing has failed so far** on `{head[:9]}`.{running}\n"
     else:
         out = f"**Every check passed** on `{head[:9]}`. The next step is a person's review.\n"
+    if ask:
+        out += f"\n{ask}"
     if conflicts:
         out += f"\nThe branch conflicts with `main` in {', '.join(map(flaky.code, conflicts[:10]))}. Merge `main` into it to resolve this.\n"
     out += "".join(map(failure_text, failures[:SHOWN]))
@@ -153,6 +134,47 @@ def checks_text(head, report, waiting, hints, todo, had_comment):
     if todo:
         out = f"{ALMOST}\n\n" + "".join(f"- {one}\n" for one in todo) + f"\n---\n\n{out}"
     return out + f"\n<sub>Stuck, or is this comment wrong? Ask here and a person will answer. [How to contribute]({GUIDE})</sub>\n"
+
+
+def post(number, kind, text, old, preview):
+    text = f"{MARKER.format(kind)}\n{text}"
+    if preview:
+        print(text)
+    elif old:
+        pr.gh("api", "-X", "PATCH", f"repos/{pr.REPO}/issues/comments/{old['id']}", "-f", f"body={text}")
+    else:
+        pr.gh("api", f"repos/{pr.REPO}/issues/{number}/comments", "-f", f"body={text}")
+
+
+def star_text(moment, user, number, old=None, **facts):
+    """The ask for somebody who has not starred the repository, a receipt for one who did after the ask, or nothing."""
+    if not contributor(user):
+        return ""
+    gazers = {one["login"] for one in pr.pages("stargazers")}
+    if user["login"] not in gazers:
+        return star.ask(moment, pr.REPO, len(gazers), (number, facts.pop("head", "")), number=number, **facts)
+    return star.receipt(star.OPEN + star.CLOSE, number) + "\n" if old and star.OPEN in old["body"] else ""
+
+
+def contributor(user):
+    return user["type"] == "User" and user["login"] != pr.REPO.split("/")[0]
+
+
+def size(pull):
+    return {"files": pull["changed_files"], "added": pull["additions"], "commits": pull["commits"]}
+
+
+def merged_by(author):
+    return {one["number"] for one in pr.pages("pulls?state=closed") if one["merged_at"] and one["user"]["login"] == author}
+
+
+def passed_text(pull, old):
+    """The ask on a pull request with nothing left to correct. After somebody's third pull request it stops."""
+    number, user = pull["number"], pull["user"]
+    if sum(one["user"]["login"] == user["login"] and one["number"] < number for one in pr.pages("pulls?state=all")) >= EARLY:
+        return ""
+    moment = "clean" if not old else "fixed" if RED in old["body"] else "passed"
+    return star_text(moment, user, number, old, head=pull["head"]["sha"], **size(pull))
 
 
 def checks(number, preview):
@@ -167,49 +189,66 @@ def checks(number, preview):
                [one["filename"] for one in files if one["status"] in ("added", "renamed")])
     messages = [one["commit"]["message"] for one in pr.pages(f"pulls/{number}/commits")]
     old = bot_comment(number, "checks")
-    text = checks_text(head, report, [run["name"] for run in runs if pr.unfinished(run)],
-                       pr.hints(pull["title"], pull["body"] or "", messages, changed),
-                       [] if pull["draft"] else unchecked(pull["body"] or ""), bool(old))
+    waiting = [run["name"] for run in runs if pr.unfinished(run)]
+    todo = [] if pull["draft"] else unchecked(pull["body"] or "")
+    failures = report["failures"]
+    passed = (runs and all(run["conclusion"] in ("success", "skipped", "neutral") for run in runs)
+              and not (report["conflicts"] or todo or pull["draft"]))
+    text = checks_text(head, report, waiting, pr.hints(pull["title"], pull["body"] or "", messages, changed), todo, bool(old),
+                       passed_text(pull, old) if passed else "")
     if text is None:
         return print("nothing to say")
-    text = f"{MARKER.format('checks')}\n{text}"
-    if preview:
-        print(text)
-    elif old:
-        pr.gh("api", "-X", "PATCH", f"repos/{pr.REPO}/issues/comments/{old['id']}", "-f", f"body={text}")
-    else:
-        pr.gh("api", f"repos/{pr.REPO}/issues/{number}/comments", "-f", f"body={text}")
+    if failures or not passed and old and RED in old["body"]:
+        text += f"{RED}\n"
+    post(number, "checks", text, old, preview)
 
 
-def thanks_text(number, count, starred):
+def thanks_text(count, ask):
     """The comment for somebody's first merged pull request, or for one that earns a rank."""
+    out = "**Merged.** Thank you for your first contribution!\n"
     if count > 1:
-        return (f"{MARKER.format('thanks')}\nMerged. That makes {count} merged pull requests, so you are hereby promoted to **{RANKS[count]}**. "
-                "The post is unpaid, but the books are better for it. Thank you!\n")
-    out = f"{MARKER.format('thanks')}\nMerged. Thank you for your first contribution!\n"
-    if not starred:
-        line = STAR_LINES[number % len(STAR_LINES)].format(star=f"[⭐ star](https://github.com/{pr.REPO})")
-        out += f"\n<sub>{line} (Entirely optional, and the bot asks only once.)</sub>\n"
-    return out
+        out = (f"**Merged.** That makes {count} merged pull requests, so you are hereby promoted to **{RANKS[count]}**. "
+               "The post is unpaid, but the books are better for it. Thank you!\n")
+    return f"{out}\n{ask}" if ask else out
 
 
 def thanks(sha, preview):
     pull = next((one for one in pr.api(f"commits/{sha}/pulls") if one["merge_commit_sha"] == sha), None)
-    author = pull and pull["user"]["login"]
-    if not pull or pull["user"]["type"] != "User" or author == pr.REPO.split("/")[0]:
+    if not pull or not contributor(pull["user"]):
         return print("not a contributor's pull request")
     number = pull["number"]
-    merged = {one["number"] for one in pr.pages("pulls?state=closed") if one["merged_at"] and one["user"]["login"] == author}
-    count = len(merged | {number})
+    count = len(merged_by(pull["user"]["login"]) | {number})
     if count != 1 and count not in RANKS:
         return print("neither their first merged pull request nor one that earns a rank")
     if bot_comment(number, "thanks"):
         return print("already thanked")
-    text = thanks_text(number, count, any(one["login"] == author for one in pr.pages("stargazers")))
-    if preview:
-        print(text)
-    else:
-        pr.gh("api", f"repos/{pr.REPO}/issues/{number}/comments", "-f", f"body={text}")
+    ask = star_text("merged" if count == 1 else "promoted", pull["user"], number, count=count, **size(pr.api(f"pulls/{number}")))
+    post(number, "thanks", thanks_text(count, ask), None, preview)
+
+
+def solved(number, preview):
+    issue = pr.api(f"issues/{number}")
+    author = issue["user"]["login"]
+    if issue["state_reason"] != "completed" or "pull_request" in issue or not contributor(issue["user"]):
+        return print("not a contributor's completed issue")
+    done = {one["number"] for one in pr.pages(f"issues?state=closed&creator={author}")
+            if one["state_reason"] == "completed" and "pull_request" not in one}
+    if done - {number} or merged_by(author) or bot_comment(number, "solved"):
+        return print("already thanked, here or elsewhere")
+    ask = star_text("solved", issue["user"], number)
+    post(number, "solved", "**Done.** Thank you for opening this issue!\n" + (f"\n{ask}" if ask else ""), None, preview)
+
+
+def starred(login, preview):
+    for one in pr.pages(f"issues?state=all&creator={login}"):
+        for comment in pr.pages(f"issues/{one['number']}/comments"):
+            text = star.receipt(comment["body"], one["number"])
+            if comment["user"]["login"] != flaky.AUTHOR or text == comment["body"]:
+                continue
+            if preview:
+                print(text)
+            else:
+                pr.gh("api", "-X", "PATCH", f"repos/{pr.REPO}/issues/comments/{comment['id']}", "-f", f"body={text}")
 
 
 def pull_of(run):
@@ -221,7 +260,14 @@ def pull_of(run):
 
 
 def self_test():
-    assert len(set(STAR_LINES)) == len(STAR_LINES) and all(line.count("{star}") == 1 for line in STAR_LINES)
+    everything = [line for lines in star.LINES.values() for line in lines]
+    assert len(set(everything)) == len(everything) and all(line.count("{star}") == 1 for line in (*everything, *star.GROWTH))
+    facts = {"number": 9, "files": 2, "added": 30, "commits": 1}
+    for moment in star.LINES:
+        asks = {star.ask(moment, pr.REPO, stars, seed, **facts, **({"count": 3} if moment == "promoted" else {}))
+                for stars in (0, 2, 112) for seed in range(300)}
+        assert len(asks) > 60 and not any("{" in one or "None" in one for one in asks), moment
+    assert [star.ordinal(n) for n in (1, 2, 3, 4, 11, 21, 112)] == ["1st", "2nd", "3rd", "4th", "11th", "21st", "112th"]
     template = (pr.ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
     assert len(unchecked(template)) == len(unchecked(f"{SEAL}\n## What I checked myself\nN/A\n## AI assistance\n<!-- None -->")) == 3
     assert len(unchecked("")) == 2  # gh pr create --body skips the template
@@ -247,7 +293,8 @@ def self_test():
 
     def fake(*args, ok=True):
         if any(arg.startswith("body=") for arg in args):
-            return posted.append(args)
+            posted.append(args)
+            return None
         path = next(arg for arg in args if arg.startswith("repos/")).removeprefix(f"repos/{pr.REPO}/").split("?")[0]
         return json.dumps([state[path]] if "--slurp" in args else state[path])
 
@@ -262,15 +309,47 @@ def self_test():
     try:
         pr.gh = fake
         mine = merged(9, "ada")
+        state["pulls/9"] = {**mine, "changed_files": 2, "additions": 30, "commits": 1, "head": {"sha": "s"}}
         state.update({"commits/m9/pulls": [mine], "pulls": [mine, merged(8, "bob")], "stargazers": [{"login": "bob"}], "issues/9/comments": []})
-        assert STAR_LINES[9].split("{star}")[0] in outcome()
+        assert star.OPEN in outcome() and "star](" in posted[0][-1]
         state["stargazers"].append({"login": "ada"})
-        assert "Thank you" in outcome() and "star" not in posted[0][-1]
+        assert "Thank you" in outcome() and star.OPEN not in posted[0][-1]
         state["pulls"].append(merged(7, "ada"))
         assert outcome() is None
         state["pulls"].append(merged(6, "ada"))
-        assert "**Auditor**" in outcome() and "star" not in posted[0][-1]
+        assert "**Auditor**" in outcome() and star.OPEN not in posted[0][-1]
+        state["stargazers"].pop()
+        assert "**Auditor**" in outcome() and star.OPEN in posted[0][-1]
+        assert passed_text({**state["pulls/9"], "number": 5}, None).startswith(star.OPEN)
+        assert passed_text({**state["pulls/9"], "number": 10}, None) == ""  # their fourth
+        assert passed_text({**state["pulls/9"], "number": 5, "user": {"login": "x[bot]", "type": "Bot"}}, None) == ""
         del state["pulls"][-2:]
+
+        asked = f"before {star.ask('merged', pr.REPO, 2, 9, **facts)} after"
+        state["issues"] = [{"number": 9}]
+        state["issues/9/comments"] = [{"id": 1, "user": {"login": "ada"}, "body": asked}, {"id": 2, "user": {"login": flaky.AUTHOR}, "body": asked},
+                                      {"id": 3, "user": {"login": flaky.AUTHOR}, "body": "no ask"}]
+        posted.clear()
+        starred("ada", False)
+        assert len(posted) == 1 and posted[0][3].endswith("/2") and "star](" not in posted[0][-1], posted
+        assert posted[0][-1].startswith("body=before ") and posted[0][-1].endswith(" after")
+        state["stargazers"].append({"login": "ada"})
+        assert star_text("passed", mine["user"], 9, {"body": asked}) in posted[0][-1]
+        state["stargazers"].pop()
+
+        def closed(author="ada", reason="completed", others=()):
+            state["issues/4"] = {"number": 4, "state_reason": reason, "user": {"login": author, "type": "User"}}
+            state["issues"], state["issues/4/comments"] = [state["issues/4"], *others], []
+            posted.clear()
+            solved(4, False)
+            return posted[0][-1] if posted else None
+
+        assert closed() is None  # their merged pull request was thanked
+        state["pulls"] = []
+        assert "**Done.**" in closed() and star.OPEN in posted[0][-1]
+        assert star.OPEN not in closed("bob")
+        assert closed(reason="not_planned") is closed(pr.REPO.split("/")[0]) is None
+        assert closed(others=[{**state["issues/4"], "number": 3, "state_reason": "completed"}]) is None
         state["issues/9/comments"] = [{"user": {"login": "ada"}, "body": MARKER.format("thanks")}]
         assert outcome()
         state["issues/9/comments"][0]["user"]["login"] = flaky.AUTHOR
@@ -292,8 +371,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--self-test", action="store_true", help="test this script with a made-up GitHub")
     parser.add_argument("--preview", action="store_true", help="print the comment and post nothing")
-    parser.add_argument("command", nargs="?", choices=("checks", "thanks", "self-check"))
-    parser.add_argument("target", nargs="?", help="a pull request's number for checks, a commit for thanks; by default, the event's")
+    parser.add_argument("command", nargs="?", choices=("checks", "thanks", "solved", "starred", "self-check"))
+    parser.add_argument("target", nargs="?", help="a pull request for checks, a commit for thanks, an issue for solved, "
+                                                         "a login for starred; by default, the event's")
     args = parser.parse_args()
     if args.self_test:
         return self_test()
@@ -304,8 +384,12 @@ def main():
     target = args.target
     if args.command == "thanks":
         return thanks(target or os.environ["GITHUB_SHA"], args.preview)
+    event = {} if target else json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    if args.command == "solved":
+        return solved(int(target or event["issue"]["number"]), args.preview)
+    if args.command == "starred":
+        return starred(target or event["sender"]["login"], args.preview)
     if not target:
-        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
         target = event["inputs"]["pr"] if event.get("inputs") else pull_of(event["workflow_run"])
     if not target:
         return print("no open pull request has this commit as its head")
