@@ -21,7 +21,19 @@ Thank you for helping. fiscalclock computes dates that people use in financial r
 2. Open an issue with the matching form. Describe the problem before the solution.
 3. If the change needs a decision record (see below), say so in the issue. A maintainer adds `status: needs-adr`.
 4. Wait for `status: ready` before starting large work, so effort is not wasted on a direction that will be declined.
-5. Open a pull request that links the issue, and answer the template's four questions.
+5. Open a pull request that links the issue, and answer the template's questions.
+
+## Check your own work
+
+Your pull request needs one thing that no tool can do for you: your own look at it. It takes a few minutes, and the `self-check` check stays red until it is done.
+
+1. **Read your own diff** from top to bottom, as if somebody else wrote it. Then delete the line in the description that says *Unaudited*.
+2. **Say what you checked** under "What I checked myself": what you opened or ran, and what you saw. One honest sentence is enough, and for a typo "I read the changed page" will do.
+3. **Say what an AI tool did**, or "None".
+
+You can fix all three by editing the description, without a new commit. A draft pull request is not checked, so open one if you want to think out loud. The bot never closes a pull request.
+
+Merged pull requests earn a rank: Auditor at 3, Senior Auditor at 10 and Partner at 25. The posts are unpaid.
 
 ## When a decision record (ADR) is required
 

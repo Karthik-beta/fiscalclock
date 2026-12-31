@@ -5,8 +5,11 @@
 - ``checks`` keeps one comment on an open pull request up to date: why its checks
   failed, how to correct and reproduce each failure, and the hints of pr.py. It
   writes nothing on a pull request that never had a problem.
-- ``thanks`` thanks a contributor once, on their first merged pull request, and
-  mentions the star button if they have not starred the repository.
+- ``thanks`` thanks a contributor on their first merged pull request, mentions the
+  star button there if they have not starred the repository, and promotes them on
+  their 3rd, 10th and 25th.
+- ``self-check`` fails while the author has not said that they read their own change
+  (the self-check workflow). Everything it asks for is in the description.
 
 ``--preview`` with a pull request or commit prints the comment and posts nothing.
 Log lines, file names, and job and step names come from the pull request, so every
@@ -20,6 +23,7 @@ a made-up GitHub.
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from urllib.parse import quote
@@ -62,6 +66,45 @@ STAR_LINES = (
 )
 
 
+# The template's line that only a person deletes.
+SEAL = "**Unaudited.**"
+ALMOST = ("**The books are open, and one signature is missing: yours.** Only a person can do this part, and it takes a few minutes. "
+          "Edit the description of the pull request; no new commit is needed.")
+RANKS = {3: "Auditor", 10: "Senior Auditor", 25: "Partner"}
+
+
+def section(body, heading):
+    """What somebody wrote under a heading of the template, without the template's own comments."""
+    text = re.sub(r"<!--.*?(-->|\Z)", "", body, flags=re.S)
+    found = re.search(rf"^## *{heading}\s*$(.*?)(?=^## |\Z)", text, re.M | re.S | re.I)
+    return found[1].strip() if found else ""
+
+
+def unchecked(body):
+    """What the author still has to do themselves. It asks for little on purpose: CI checks the rest."""
+    todo = []
+    if SEAL in body:
+        todo.append("**Read your own diff** from top to bottom, then delete the line that says *Unaudited*.")
+    if len(section(body, "What I checked myself")) < 15:
+        todo.append("**Say what you checked**, under a heading `## What I checked myself`: what you opened or ran, and what you saw. "
+                    "One honest sentence in your own words is enough, in any language.")
+    if not section(body, "AI assistance"):
+        todo.append("**Say what an AI tool did**, under a heading `## AI assistance`, or write \"None\". AI help is welcome.")
+    return todo
+
+
+def self_check():
+    """The self-check workflow: fails while the author has something left to do."""
+    todo = unchecked(json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))["pull_request"]["body"] or "")
+    text = "Nothing is left to sign. Thank you.\n"
+    if todo:
+        text = f"{ALMOST}\n\n" + "".join(f"- {one}\n" for one in todo)
+    print(text)
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+        summary.write(text)
+    return bool(todo)
+
+
 def bot_comment(number, kind):
     """The bot's own comment of a kind, or None. Anybody can write the marker, so the author counts too."""
     return next((one for one in pr.pages(f"issues/{number}/comments")
@@ -87,10 +130,10 @@ def failure_text(one):
     return out + f"<details><summary>Log</summary>\n\n{quoted(chr(10).join(one['log']), 6000)}\n</details>\n"
 
 
-def checks_text(head, report, waiting, hints, had_comment):
+def checks_text(head, report, waiting, hints, todo, had_comment):
     """The comment, or None when there is nothing to say."""
     failures, conflicts = report["failures"], report["conflicts"]
-    if not (failures or conflicts or hints or had_comment):
+    if not (failures or conflicts or hints or todo or had_comment):
         return None
     running = f" Still to finish: {', '.join(map(flaky.code, waiting))}." if waiting else ""
     if failures:
@@ -107,6 +150,8 @@ def checks_text(head, report, waiting, hints, had_comment):
         out += f"\n{len(failures) - SHOWN} more are in the summaries of the failed runs.\n"
     if hints:
         out += "\n### Suggestions\n\nThese do not block the pull request.\n\n" + "".join(f"- {hint}\n" for hint in hints)
+    if todo:
+        out = f"{ALMOST}\n\n" + "".join(f"- {one}\n" for one in todo) + f"\n---\n\n{out}"
     return out + f"\n<sub>Stuck, or is this comment wrong? Ask here and a person will answer. [How to contribute]({GUIDE})</sub>\n"
 
 
@@ -115,7 +160,7 @@ def checks(number, preview):
     if pull["state"] != "open":
         return print(f"#{number} is closed")
     head = pull["head"]["sha"]
-    runs = pr.latest_runs(head)
+    runs = [run for run in pr.latest_runs(head) if run["name"] != "self-check"]  # todo says what it found
     report = pr.build_report([run for run in runs if run["conclusion"] in FAILED], pr.fetch(number), head, None)
     files = pr.pages(f"pulls/{number}/files")
     changed = ([one.get("previous_filename", one["filename"]) for one in files if one["status"] != "added"],
@@ -123,7 +168,8 @@ def checks(number, preview):
     messages = [one["commit"]["message"] for one in pr.pages(f"pulls/{number}/commits")]
     old = bot_comment(number, "checks")
     text = checks_text(head, report, [run["name"] for run in runs if pr.unfinished(run)],
-                       pr.hints(pull["title"], pull["body"] or "", messages, changed), bool(old))
+                       pr.hints(pull["title"], pull["body"] or "", messages, changed),
+                       [] if pull["draft"] else unchecked(pull["body"] or ""), bool(old))
     if text is None:
         return print("nothing to say")
     text = f"{MARKER.format('checks')}\n{text}"
@@ -135,7 +181,11 @@ def checks(number, preview):
         pr.gh("api", f"repos/{pr.REPO}/issues/{number}/comments", "-f", f"body={text}")
 
 
-def thanks_text(number, starred):
+def thanks_text(number, count, starred):
+    """The comment for somebody's first merged pull request, or for one that earns a rank."""
+    if count > 1:
+        return (f"{MARKER.format('thanks')}\nMerged. That makes {count} merged pull requests, so you are hereby promoted to **{RANKS[count]}**. "
+                "The post is unpaid, but the books are better for it. Thank you!\n")
     out = f"{MARKER.format('thanks')}\nMerged. Thank you for your first contribution!\n"
     if not starred:
         line = STAR_LINES[number % len(STAR_LINES)].format(star=f"[⭐ star](https://github.com/{pr.REPO})")
@@ -149,12 +199,13 @@ def thanks(sha, preview):
     if not pull or pull["user"]["type"] != "User" or author == pr.REPO.split("/")[0]:
         return print("not a contributor's pull request")
     number = pull["number"]
-    merged = [one["number"] for one in pr.pages("pulls?state=closed") if one["merged_at"] and one["user"]["login"] == author]
-    if set(merged) - {number}:
-        return print("not their first merged pull request")
+    merged = {one["number"] for one in pr.pages("pulls?state=closed") if one["merged_at"] and one["user"]["login"] == author}
+    count = len(merged | {number})
+    if count != 1 and count not in RANKS:
+        return print("neither their first merged pull request nor one that earns a rank")
     if bot_comment(number, "thanks"):
         return print("already thanked")
-    text = thanks_text(number, any(one["login"] == author for one in pr.pages("stargazers")))
+    text = thanks_text(number, count, any(one["login"] == author for one in pr.pages("stargazers")))
     if preview:
         print(text)
     else:
@@ -171,13 +222,20 @@ def pull_of(run):
 
 def self_test():
     assert len(set(STAR_LINES)) == len(STAR_LINES) and all(line.count("{star}") == 1 for line in STAR_LINES)
+    template = (pr.ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
+    assert len(unchecked(template)) == len(unchecked(f"{SEAL}\n## What I checked myself\nN/A\n## AI assistance\n<!-- None -->")) == 3
+    assert len(unchecked("")) == 2  # gh pr create --body skips the template
+    signed = "## What I checked myself\r\n\r\nI read the page twice.\r\n\r\n## AI assistance\r\n\r\nNone"
+    assert unchecked(signed) == [] and len(unchecked(f"> {SEAL} Delete\n{signed}")) == 1
+    assert "signature is missing" in checks_text("a" * 40, {"failures": [], "conflicts": []}, [], [], ["Read it."], False)
+
     evil = "@everyone ``` </details> [x](https://example.com) `"
     bad = {"job": evil, "step": evil, "kind": "test", "where": evil, "fix": "Do this.", "reproduce": evil, "log": [evil, "x" * 900]}
     clean, broken = {"failures": [], "conflicts": []}, {"failures": [bad] * 7, "conflicts": ["a.rs"]}
-    assert checks_text("a" * 40, clean, ["ci"], [], False) is None
-    assert "Every check passed" in checks_text("a" * 40, clean, [], [], True)
-    assert "Nothing has failed so far" in checks_text("a" * 40, clean, ["ci"], [], True)
-    shown = checks_text("a" * 40, broken, [], ["Hint."], False)
+    assert checks_text("a" * 40, clean, ["ci"], [], [], False) is None
+    assert "Every check passed" in checks_text("a" * 40, clean, [], [], [], True)
+    assert "Nothing has failed so far" in checks_text("a" * 40, clean, ["ci"], [], [], True)
+    shown = checks_text("a" * 40, broken, [], ["Hint."], [], False)
     assert "7 failed steps" in shown and "2 more" in shown and "- Hint." in shown and "`a.rs`" in shown and len(shown) < 30000
     # Outside its code blocks, which four backticks close here, nothing of the pull request is live.
     outside = "".join(shown.split("````")[::2])
@@ -210,7 +268,9 @@ def self_test():
         assert "Thank you" in outcome() and "star" not in posted[0][-1]
         state["pulls"].append(merged(7, "ada"))
         assert outcome() is None
-        state["pulls"].pop()
+        state["pulls"].append(merged(6, "ada"))
+        assert "**Auditor**" in outcome() and "star" not in posted[0][-1]
+        del state["pulls"][-2:]
         state["issues/9/comments"] = [{"user": {"login": "ada"}, "body": MARKER.format("thanks")}]
         assert outcome()
         state["issues/9/comments"][0]["user"]["login"] = flaky.AUTHOR
@@ -232,13 +292,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--self-test", action="store_true", help="test this script with a made-up GitHub")
     parser.add_argument("--preview", action="store_true", help="print the comment and post nothing")
-    parser.add_argument("command", nargs="?", choices=("checks", "thanks"))
+    parser.add_argument("command", nargs="?", choices=("checks", "thanks", "self-check"))
     parser.add_argument("target", nargs="?", help="a pull request's number for checks, a commit for thanks; by default, the event's")
     args = parser.parse_args()
     if args.self_test:
         return self_test()
     if not args.command:
         parser.error("name a command")
+    if args.command == "self-check":
+        return self_check()
     target = args.target
     if args.command == "thanks":
         return thanks(target or os.environ["GITHUB_SHA"], args.preview)
@@ -251,4 +313,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

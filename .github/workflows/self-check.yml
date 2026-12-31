@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: The fiscalclock contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Fails until the author of a pull request from a fork says that they read and
+# checked their own change (scripts/pr_bot.py says what it asks for). It reads
+# only the description, and runs the script of the base branch, not of the change.
+name: self-check
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: self-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  self-check:
+    # A skipped job counts as passed: a draft is unfinished, and the maintainer and the bots do not work from forks.
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name != github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: A person has checked the change
+        run: python3 -I scripts/pr_bot.py self-check
