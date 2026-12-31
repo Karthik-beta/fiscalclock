@@ -5,15 +5,17 @@ description: Compute fiscal years, quarters, periods and weeks (fixed-date, 4-4-
 
 # Use fiscalclock from a coding agent
 
-This guide is for a coding agent working in a project that uses fiscalclock, and for the person checking its work. It describes fiscalclock 0.7.0. It is also an [Agent Skill](https://github.com/Karthik-beta/fiscalclock/blob/main/skills/fiscalclock/SKILL.md): `npx skills add Karthik-beta/fiscalclock` installs it.
+This guide is for a coding agent working in a project that uses fiscalclock, and for the person checking its work. It describes fiscalclock 0.7.0. It is also an [Agent Skill](https://github.com/Karthik-beta/fiscalclock/blob/main/skills/fiscalclock/SKILL.md); the [README](https://github.com/Karthik-beta/fiscalclock#readme) says how a person adds it.
 
 fiscalclock computes fiscal calendars from a JSON definition. One Rust core backs the Rust crate, the Python package and the npm package, and all three return the same JSON for the same input.
 
-## Install
+## Packages
 
-- Python 3.10 or later: `pip install fiscalclock`
-- Node.js 22 or later, or a browser: `npm install fiscalclock`
-- Rust 1.85 or later: `cargo add fiscalclock`
+This guide assumes the project already depends on fiscalclock. If it does not, ask the user before adding a dependency. The packages are all named `fiscalclock`:
+
+- Python 3.10 or later: on [PyPI](https://pypi.org/project/fiscalclock/)
+- Node.js 22 or later, or a browser: on [npm](https://www.npmjs.com/package/fiscalclock)
+- Rust 1.85 or later: on [crates.io](https://crates.io/crates/fiscalclock)
 
 The Python and npm packages also include an [MCP server](https://github.com/Karthik-beta/fiscalclock/blob/main/docs/mcp.md), for an agent that looks up dates without writing code.
 
