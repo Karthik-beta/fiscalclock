@@ -2,6 +2,7 @@
 addin
 createdb
 createuser
+godatadriven
 lakehouse
 Postgres
 powerbi

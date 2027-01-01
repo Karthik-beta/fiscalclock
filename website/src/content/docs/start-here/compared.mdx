@@ -22,7 +22,7 @@ pandas has date offsets for 52/53-week years. [`FY5253Quarter`](https://pandas.p
 
 ## dbt-date
 
-[dbt-date](https://github.com/calogica/dbt-date) is a package of dbt macros. Its `get_fiscal_periods` macro "Returns a query to build a fiscal period calendar based on the 4-5-4 week retail period concept." Its README says: "This package is no longer actively supported."
+[dbt-date](https://github.com/godatadriven/dbt-date) is a package of dbt macros. Its `get_fiscal_periods` macro "Returns a query to build a fiscal period calendar based on the 4-5-4 week retail period concept."
 
 - **Use dbt-date** when your warehouse models already depend on it and a 4-5-4 retail calendar is what you need.
 - **Use fiscalclock** to build the date table for any of your calendars, then load it into the warehouse ([Date dimension](/guides/date-dimension/)).

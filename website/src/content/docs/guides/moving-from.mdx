@@ -42,7 +42,7 @@ The `_seq` columns are running numbers too, but they start from a different poin
 
 ## dbt-date
 
-[`get_fiscal_periods`](https://github.com/calogica/dbt-date/blob/main/macros/fiscal_date/get_fiscal_periods.sql) builds a 4-5-4 retail calendar and puts week 53 in the third period of the fourth quarter, which is period 12. Its [year macro](https://github.com/calogica/dbt-date/blob/main/macros/fiscal_date/get_fiscal_year_dates.sql) ends each year on the week end closest to the end of `year_end_month`. The package's [README](https://github.com/calogica/dbt-date#readme) says it is no longer actively supported.
+[`get_fiscal_periods`](https://github.com/godatadriven/dbt-date/blob/main/macros/fiscal_date/get_fiscal_periods.sql) builds a 4-5-4 retail calendar and puts week 53 in the third period of the fourth quarter, which is period 12. Its [year macro](https://github.com/godatadriven/dbt-date/blob/main/macros/fiscal_date/get_fiscal_year_dates.sql) ends each year on the week end closest to the end of `year_end_month`.
 
 | dbt-date argument | In the definition |
 | --- | --- |
