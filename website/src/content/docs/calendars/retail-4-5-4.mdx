@@ -18,7 +18,30 @@ import childrenJsOut from "../../../../examples/js/children.out?raw";
 import childrenRs from "../../../../examples/rust/src/bin/children.rs?raw";
 import childrenRsOut from "../../../../examples/rust/src/bin/children.out?raw";
 
-The [4-5-4 calendar](https://nrf.com/resources/4-5-4-calendar) that the US National Retail Federation (NRF) publishes divides a year of whole weeks into four quarters, each made of periods of 4, 5 and 4 weeks. Because a year of whole weeks drifts against the calendar, most years have 52 weeks and some have 53. fiscalclock has no built-in retail calendar: you describe the calendar as a definition, and fiscalclock computes its years, periods and labels.
+A 4-5-4 calendar splits a retail year into four quarters of 13 weeks, each made of periods of 4, 5 and 4 weeks. In the National Retail Federation (NRF) version, weeks run Sunday to Saturday and the year ends on the Saturday nearest 31 January, so fiscal 2026 runs from 1 Feb 2026 to 30 Jan 2027.
+
+## Dates for fiscal 2026 and 2027
+
+Each range is the first and last day of the period.
+
+| Period | Weeks | Fiscal 2026 | Fiscal 2027 |
+| --- | --- | --- | --- |
+| 1 (February) | 4 | 1 Feb 2026 to 28 Feb 2026 | 31 Jan 2027 to 27 Feb 2027 |
+| 2 (March) | 5 | 1 Mar 2026 to 4 Apr 2026 | 28 Feb 2027 to 3 Apr 2027 |
+| 3 (April) | 4 | 5 Apr 2026 to 2 May 2026 | 4 Apr 2027 to 1 May 2027 |
+| 4 (May) | 4 | 3 May 2026 to 30 May 2026 | 2 May 2027 to 29 May 2027 |
+| 5 (June) | 5 | 31 May 2026 to 4 Jul 2026 | 30 May 2027 to 3 Jul 2027 |
+| 6 (July) | 4 | 5 Jul 2026 to 1 Aug 2026 | 4 Jul 2027 to 31 Jul 2027 |
+| 7 (August) | 4 | 2 Aug 2026 to 29 Aug 2026 | 1 Aug 2027 to 28 Aug 2027 |
+| 8 (September) | 5 | 30 Aug 2026 to 3 Oct 2026 | 29 Aug 2027 to 2 Oct 2027 |
+| 9 (October) | 4 | 4 Oct 2026 to 31 Oct 2026 | 3 Oct 2027 to 30 Oct 2027 |
+| 10 (November) | 4 | 1 Nov 2026 to 28 Nov 2026 | 31 Oct 2027 to 27 Nov 2027 |
+| 11 (December) | 5 | 29 Nov 2026 to 2 Jan 2027 | 28 Nov 2027 to 1 Jan 2028 |
+| 12 (January) | 4 | 3 Jan 2027 to 30 Jan 2027 | 2 Jan 2028 to 29 Jan 2028 |
+
+## How the calendar works
+
+The [4-5-4 calendar](https://nrf.com/resources/4-5-4-calendar) that NRF publishes is built from whole weeks. Because a year of whole weeks drifts against the calendar, most years have 52 weeks and some have 53. fiscalclock has no built-in retail calendar: you describe the calendar as a definition, and fiscalclock computes its years, periods and labels.
 
 ## The definition
 
