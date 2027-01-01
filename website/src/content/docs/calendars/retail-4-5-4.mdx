@@ -4,6 +4,7 @@ description: Model the NRF 4-5-4 retail calendar, a 52/53-week year ending on th
 ---
 
 import { Code, TabItem, Tabs } from "@astrojs/starlight/components";
+import { FiscalCalendar } from "fiscalclock";
 import retail454Json from "../../../../../docs/examples/retail-4-5-4.json?raw";
 import longYearsPy from "../../../../examples/python/long_years.py?raw";
 import longYearsPyOut from "../../../../examples/python/long_years.out?raw";
@@ -18,7 +19,31 @@ import childrenJsOut from "../../../../examples/js/children.out?raw";
 import childrenRs from "../../../../examples/rust/src/bin/children.rs?raw";
 import childrenRsOut from "../../../../examples/rust/src/bin/children.out?raw";
 
-The [4-5-4 calendar](https://nrf.com/resources/4-5-4-calendar) that the US National Retail Federation (NRF) publishes divides a year of whole weeks into four quarters, each made of periods of 4, 5 and 4 weeks. Because a year of whole weeks drifts against the calendar, most years have 52 weeks and some have 53. fiscalclock has no built-in retail calendar: you describe the calendar as a definition, and fiscalclock computes its years, periods and labels.
+export const cal = new FiscalCalendar(JSON.parse(retail454Json));
+export const periodsOf = (year) => cal.children(cal.period("year", year), "period");
+export const next = periodsOf(2027);
+export const months = ["February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "January"];
+
+A 4-5-4 calendar splits a retail year into four quarters of 13 weeks, each made of periods of 4, 5 and 4 weeks. In the National Retail Federation (NRF) version, weeks run Sunday to Saturday and the year ends on the Saturday nearest 31 January, so fiscal 2026 runs from 1 Feb 2026 to 30 Jan 2027.
+
+## Dates for fiscal 2026 and 2027
+
+Each range is the first and last day of the period.
+
+<table>
+  <thead>
+    <tr><th>Period</th><th>Weeks</th><th>Fiscal 2026</th><th>Fiscal 2027</th></tr>
+  </thead>
+  <tbody>
+    {periodsOf(2026).map((p, i) => (
+      <tr><td>{p.index} ({months[i]})</td><td>{p.weeks}</td><td>{p.start} to {p.last_day}</td><td>{next[i].start} to {next[i].last_day}</td></tr>
+    ))}
+  </tbody>
+</table>
+
+## How the calendar works
+
+The [4-5-4 calendar](https://nrf.com/resources/4-5-4-calendar) that NRF publishes is built from whole weeks. Because a year of whole weeks drifts against the calendar, most years have 52 weeks and some have 53. fiscalclock has no built-in retail calendar: you describe the calendar as a definition, and fiscalclock computes its years, periods and labels.
 
 ## The definition
 

@@ -1,0 +1,1 @@
+- The 4-5-4 retail calendar page starts with a short definition and the period dates for fiscal 2026 and 2027.
